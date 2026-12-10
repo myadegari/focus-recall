@@ -1,54 +1,131 @@
+// One tasks surface, after Box (pixeler/Box): the period title in the middle, the
+// day/week/month/year/all pills beside the add button, and one switch for list ↔ board.
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronLeftIcon } from '../components/icons/chevron-left'
 import { ChevronRightIcon } from '../components/icons/chevron-right'
+import { ListChecksIcon } from '../components/icons/list-checks'
+import { KanbanIcon } from '../components/icons/kanban'
+import { PlusIcon } from '../components/icons/plus'
+import { CheckIcon } from '../components/icons/check'
 import { InboxIcon } from '../components/icons/inbox'
-import { useApp, QC, statusOf, today, diff, tagKey } from '../store'
-import { Button, Card, Badge, PageHeader, cn } from '../ui'
+import { useApp, QC, statusOf, today, diff, tagKey, uid } from '../store'
+import { KINDS, tasksInWindow, groupByDay, shiftPeriod, windowTitle } from '../lib/tasks'
+import { Button, Card, Badge, Chip, Input, PageHeader, cn } from '../ui'
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '../components/ui/empty'
 const COLS = [{ k: 'todo', c: 'var(--muted-foreground)' }, { k: 'doing', c: 'var(--warning)' }, { k: 'done', c: 'var(--success)' }]
 const NEXT = { todo: 'doing', doing: 'done' }, PREV = { doing: 'todo', done: 'doing' }
+const QORDER = { do: 0, plan: 1, delegate: 2, drop: 3 }
 function Due({ x }) { const { tr, fd } = useApp(); if (!x.due) return null
   const n = diff(x.due, today()), late = n < 0 && statusOf(x) != 'done'
-  return <Badge className={late ? 'border-destructive/40 bg-destructive/10 text-destructive' : ''}>{n < 0 ? tr('overdue') : n == 0 ? tr('today') : fd(x.due)}</Badge> }
+  return <Badge className={late ? 'bg-[color-mix(in_srgb,var(--destructive)_12%,transparent)] text-destructive' : ''}>{n < 0 ? tr('overdue') : n == 0 ? tr('today') : fd(x.due)}</Badge> }
 export default function Board() {
-  const { S, tr, nf, ttl, setStatus } = useApp()
-  const d = today()
-  // the done column is today's finished work; older work is in the history, and tasks from before
-  // doneAt existed still belong somewhere
-  const col = k => S.tasks.filter(x => statusOf(x) == k && (k != 'done' || !x.doneAt || x.doneAt == d)).sort((a, b) => (a.due || '9') > (b.due || '9') ? 1 : -1)
+  const { S, up, tr, nf, fa, fd, ttl, setStatus } = useApp()
+  const saved = S.ui?.agenda || {}
+  const [kind, setKind] = useState(() => KINDS.includes(saved.period) ? saved.period : 'all')
+  const [mode, setMode] = useState(() => (saved.mode == 'list' ? 'list' : 'board'))
+  const [anchor, setAnchor] = useState(today()), [adding, setAdding] = useState(false), [draft, setDraft] = useState('')
+  const save = patch => up(s => { s.ui = { ...s.ui, agenda: { period: kind, mode, ...patch } } })
+  const pick = k => { setKind(k); setAnchor(today()); save({ period: k }) }
+  const view = v => { setMode(v); save({ mode: v }) }
+  const list = tasksInWindow(S.tasks, kind, anchor)
+  const title = windowTitle(kind, anchor, fa, tr('perAll'))
+  const col = k => list.filter(x => statusOf(x) == k).sort((a, b) => (a.due || '9') > (b.due || '9') ? 1 : -1)
   const move = (e, k) => { e.preventDefault(); const id = e.dataTransfer.getData('t'); if (id) setStatus(id, k) }
+  const add = () => { const text = draft.trim(); if (!text) return
+    up(s => { s.tasks.push({ id: uid(), title: text, q: 'do', due: kind == 'today' ? today() : '', src: '', done: false }) })
+    setDraft(''); setAdding(false) }
+  const toggle = id => { const x = S.tasks.find(y => y.id == id); if (x) setStatus(id, statusOf(x) == 'done' ? 'todo' : 'done') }
+  const modeBtn = (m, Icon, text) => (
+    <Button variant="ghost" size="icon-sm" title={text} aria-label={text} aria-pressed={mode == m} onClick={() => view(m)}
+      className={cn('rounded-full text-muted-foreground hover:bg-transparent hover:text-foreground', mode == m && 'bg-card text-foreground shadow-field hover:bg-card hover:text-foreground')}>
+      <Icon className="size-4" />
+    </Button>)
   return (<div>
-    <PageHeader title={tr('board')} sub={tr('boardSub')} />
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      {COLS.map(({ k, c }) => (
-        <Card key={k} onDragOver={e => e.preventDefault()} onDrop={e => move(e, k)} className="relative min-h-32 overflow-hidden p-4 md:min-h-72">
-          <div className="mb-4 flex items-center gap-2.5">
-            <span className="size-2.5 rounded-full" style={{ background: c }} />
-            <h3 className="font-semibold tracking-tight">{tr(k)}</h3>
-            {k == 'done' && <span className="text-[0.75rem] text-muted-foreground">{tr('today')}</span>}
-            <Badge className="ms-auto tabular-nums">{nf(col(k).length)}</Badge>
-          </div>
-          <AnimatePresence initial={false}>
-            {col(k).map(x => (
-              <motion.div key={x.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .94 }} className="mb-2">
-                <div draggable onDragStart={e => e.dataTransfer.setData('t', x.id)} className="group/row rounded-2xl border border-transparent bg-background/30 px-3 py-2.5 transition-all hover:border-border/80 hover:bg-accent/60">
-                  <div className="flex items-start gap-2.5">
-                    <span className="mt-[7px] size-1.5 shrink-0 rounded-full" style={{ background: QC[x.q] }} />
-                    <span className={cn('min-w-0 flex-1 text-sm', k == 'done' && 'text-muted-foreground line-through')}>{ttl(x)}</span>
+    <PageHeader title={tr('agenda')} sub={tr('agendaSub')} />
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-1.5">
+        <Button variant="default" size="icon-sm" aria-label={tr('add')} title={tr('add')} onClick={() => setAdding(v => !v)} className="size-8 rounded-full"><PlusIcon className="size-4" /></Button>
+        <div className="flex items-center gap-0.5 rounded-full bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] p-[3px]">
+          {modeBtn('list', ListChecksIcon, tr('listView'))}{modeBtn('board', KanbanIcon, tr('boardView'))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-0.5">
+        {KINDS.map(k => <Chip key={k} active={kind == k} onClick={() => pick(k)}>{tr('per' + k[0].toUpperCase() + k.slice(1))}</Chip>)}
+      </div>
+    </div>
+    <div className="mb-6 flex items-center justify-center gap-1">
+      {kind != 'all' && <Button variant="ghost" size="icon-sm" aria-label={tr('prevPeriod')} title={tr('prevPeriod')} onClick={() => setAnchor(shiftPeriod(kind, anchor, -1))} className="rounded-full text-muted-foreground"><ChevronRightIcon className="size-4" /></Button>}
+      <h2 className="min-w-0 flex-1 truncate text-center text-[1.0625rem] font-semibold tracking-[-.015em]">{title}</h2>
+      {kind != 'all' && <Button variant="ghost" size="icon-sm" aria-label={tr('nextPeriod')} title={tr('nextPeriod')} onClick={() => setAnchor(shiftPeriod(kind, anchor, 1))} className="rounded-full text-muted-foreground"><ChevronLeftIcon className="size-4" /></Button>}
+    </div>
+    {adding && <Input autoFocus value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key == 'Enter') add(); if (e.key == 'Escape') setAdding(false) }}
+      placeholder={tr('addTask')} aria-label={tr('addTask')} className="mb-4 h-11" />}
+    {mode == 'board' ? (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {COLS.map(({ k, c }) => (
+          <Card key={k} onDragOver={e => e.preventDefault()} onDrop={e => move(e, k)} className="flex min-h-32 flex-col overflow-hidden md:min-h-72">
+            <div className="flex items-center gap-2.5 border-b border-border/60 px-4 py-3">
+              <span className="size-2 rounded-full" style={{ background: c }} />
+              <h3 className="section-title">{tr(k)}</h3>
+              <Badge className="ms-auto">{nf(col(k).length)}</Badge>
+            </div>
+            <div className="flex-1 space-y-1 p-2.5">
+              <AnimatePresence initial={false}>
+                {col(k).map(x => (
+                  <motion.div key={x.id} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .96 }}>
+                    <div draggable onDragStart={e => e.dataTransfer.setData('t', x.id)}
+                      className="group/row rounded-[10px] border border-transparent px-2 py-2 transition-colors hover:border-border/60 hover:bg-accent/50">
+                      <div className="flex items-start gap-2.5">
+                        <span className="mt-[7px] size-1.5 shrink-0 rounded-full" style={{ background: QC[x.q] }} />
+                        <span className={cn('min-w-0 flex-1 text-[0.8125rem] leading-snug', k == 'done' && 'text-muted-foreground line-through')}>{ttl(x)}</span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 ps-4">
+                        <span className="min-w-0 truncate text-[0.75rem] text-muted-foreground">{tr(x.q)}</span>
+                        {!!x.tag && <span className={cn('shrink-0 text-[0.75rem] font-medium', k == 'done' ? 'text-muted-foreground' : 'text-primary')}>{tr(tagKey(x.tag))}</span>}
+                        <Due x={x} />
+                        <span className="ms-auto flex shrink-0 gap-0.5 opacity-60 transition-opacity md:opacity-0 md:group-hover/row:opacity-100">
+                          {PREV[k] && <Button variant="ghost" size="icon-xs" title={tr(PREV[k])} aria-label={tr(PREV[k])} onClick={() => setStatus(x.id, PREV[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronRightIcon className="size-3.5" /></Button>}
+                          {NEXT[k] && <Button variant="ghost" size="icon-xs" title={tr(NEXT[k])} aria-label={tr(NEXT[k])} onClick={() => setStatus(x.id, NEXT[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronLeftIcon className="size-3.5" /></Button>}
+                        </span>
+                      </div>
+                    </div>
+                  </motion.div>))}
+              </AnimatePresence>
+              {!col(k).length && <Empty className="gap-2 p-4 md:p-6"><EmptyHeader><EmptyMedia variant="icon"><InboxIcon className="size-4" /></EmptyMedia><EmptyTitle className="text-[0.75rem] font-normal text-muted-foreground">{tr('none')}</EmptyTitle></EmptyHeader></Empty>}
+            </div>
+          </Card>))}
+      </div>
+    ) : (
+      <div className="space-y-5">
+        {groupByDay(list).map(({ day, items }) => (
+          <section key={day || 'none'}>
+            <div className="mb-2 flex items-center gap-2.5 px-1">
+              <h3 className="text-[0.75rem] font-semibold text-muted-foreground">{day ? fd(day) : tr('noDate')}</h3>
+              <span className="h-px flex-1 bg-border/70" />
+              <Badge>{nf(items.length)}</Badge>
+            </div>
+            <Card className="divide-y divide-border/60">
+              {items.sort((a, b) => (QORDER[a.q] ?? 9) - (QORDER[b.q] ?? 9)).map(x => (
+                <div key={x.id} className={cn('flex items-start gap-3 px-4 py-3', x.done && 'opacity-60')}>
+                  <button type="button" onClick={() => toggle(x.id)} aria-label={tr('done')}
+                    className="mt-0.5 grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full border-2 p-0"
+                    style={{ borderColor: QC[x.q], background: x.done ? QC[x.q] : 'transparent' }}>
+                    {x.done && <CheckIcon className="size-2.5 text-white" strokeWidth={3.5} />}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className={cn('text-[0.8125rem] leading-snug', x.done && 'line-through')}>{ttl(x)}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <span className="text-[0.75rem] text-muted-foreground">{tr(x.q)}</span>
+                      {!!x.tag && <span className="text-[0.75rem] font-medium text-primary">{tr(tagKey(x.tag))}</span>}
+                      <Due x={x} />
+                    </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 ps-4">
-                    <span className="min-w-0 truncate text-[0.75rem] text-muted-foreground">{tr('box')} · {tr(x.q)}</span>
-                    {!!x.tag && <span className={cn('shrink-0 text-[0.75rem] font-medium', k == 'done' ? 'text-muted-foreground' : 'text-primary')}>{tr(tagKey(x.tag))}</span>}
-                    <Due x={x} />
-                    <span className="ms-auto flex shrink-0 gap-0.5 opacity-60 transition-opacity md:opacity-0 md:group-hover/row:opacity-100">
-                      {PREV[k] && <Button variant="ghost" size="icon-xs" title={tr(PREV[k])} aria-label={tr(PREV[k])} onClick={() => setStatus(x.id, PREV[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronRightIcon className="size-3.5" /></Button>}
-                      {NEXT[k] && <Button variant="ghost" size="icon-xs" title={tr(NEXT[k])} aria-label={tr(NEXT[k])} onClick={() => setStatus(x.id, NEXT[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronLeftIcon className="size-3.5" /></Button>}
-                    </span>
-                  </div>
-                </div>
-              </motion.div>))}
-          </AnimatePresence>
-          {!col(k).length && <Empty className="gap-2 p-4 md:p-6"><EmptyHeader><EmptyMedia variant="icon"><InboxIcon className="size-4" /></EmptyMedia><EmptyTitle className="text-sm font-normal text-muted-foreground">{tr('none')}</EmptyTitle></EmptyHeader></Empty>}
-        </Card>))}
-    </div></div>)
+                </div>))}
+            </Card>
+          </section>))}
+        {!list.length && <Empty className="gap-2 p-10"><EmptyHeader><EmptyMedia variant="icon"><InboxIcon className="size-4" /></EmptyMedia><EmptyTitle className="text-[0.8125rem] font-normal text-muted-foreground">{tr('noPeriodTasks')}</EmptyTitle></EmptyHeader></Empty>}
+      </div>
+    )}
+  </div>)
 }

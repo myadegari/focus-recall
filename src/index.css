@@ -2,30 +2,32 @@
 @import "@fontsource-variable/vazirmatn";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ── Apple HIG-inspired semantic tokens ───────────────────────────────
-   Colours are named by role (systemBlue, label, systemBackground) and
-   adapt per appearance, so light and dark come from one token set.
-   Values are community-measured approximations, not Apple-published hex. */
+/* \u2500\u2500 Focus Recall \u00b7 Apple HIG-inspired semantic tokens \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+
+   Colours are named by role (background, primary, border) and adapt per
+   appearance, so light and dark come from one token set. */
+
 :root {
-  --background: #F2F2F7;               /* systemGroupedBackground */
-  --foreground: #000000;               /* label */
-  --card: #FFFFFF;                     /* secondarySystemGroupedBackground */
+  color-scheme: light;
+  --background: #F2F2F7;
+  --foreground: #000000;
+  --card: #FFFFFF;
   --popover: #FFFFFF;
   --popover-foreground: #000000;
-  --primary: #007AFF;                  /* systemBlue */
+  --primary: #007AFF;
   --primary-foreground: #FFFFFF;
-  --secondary: #E9E9EB;                /* systemGray5 */
+  --secondary: #E9E9EB;
   --secondary-foreground: #000000;
   --muted: #F2F2F7;
-  --muted-foreground: rgba(60, 60, 67, .6);   /* secondaryLabel */
+  --muted-foreground: rgba(60, 60, 67, .6);
   --accent: #EFEFF4;
   --accent-foreground: #000000;
-  --destructive: #FF3B30;              /* systemRed */
-  --success: #34C759;                  /* systemGreen */
-  --warning: #FF9500;                  /* systemOrange */
+  --destructive: #FF3B30;
+  --success: #34C759;
+  --warning: #FF9500;
   --warm: #FF9500;
-  --border: rgba(60, 60, 67, .22);     /* separator */
-  --input: rgba(118, 118, 128, .16);   /* systemGray4 fill */
+  --border: rgba(60, 60, 67, .22);
+  --input: rgba(118, 118, 128, .16);
   --ring: #007AFF;
   --field: #FFFFFF;
   --surface: rgba(255, 255, 255, .78);
@@ -37,18 +39,22 @@
   --sidebar-accent-foreground: #000000;
   --sidebar-border: rgba(60, 60, 67, .22);
   --sidebar-ring: #007AFF;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .04);
+  --shadow-2: 0 16px 40px -16px rgb(0 0 0 / .28);
 }
+
 .dark {
-  --background: #000000;               /* systemBackground (dark) */
+  color-scheme: dark;
+  --background: #000000;
   --foreground: #FFFFFF;
-  --card: #1C1C1E;                     /* secondarySystemGroupedBackground (dark) */
+  --card: #1C1C1E;
   --popover: #1C1C1E;
   --popover-foreground: #FFFFFF;
-  --primary: #0A84FF;                  /* systemBlue (dark) */
+  --primary: #0A84FF;
   --primary-foreground: #FFFFFF;
-  --secondary: #2C2C2E;                /* tertiarySystemGroupedBackground */
+  --secondary: #2C2C2E;
   --secondary-foreground: #FFFFFF;
-  --muted: #2C2C2E;                    /* fill on a card must differ from the card (#1C1C1E) */
+  --muted: #2C2C2E;
   --muted-foreground: rgba(235, 235, 245, .6);
   --accent: #2C2C2E;
   --accent-foreground: #FFFFFF;
@@ -69,6 +75,8 @@
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: rgba(84, 84, 88, .55);
   --sidebar-ring: #0A84FF;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+  --shadow-2: 0 16px 40px -16px rgb(0 0 0 / .5);
 }
 
 @theme inline {
@@ -107,66 +115,67 @@
   --color-line-field: var(--input);
   --radius-field: .625rem;
   --radius-overlay: .875rem;
-  --shadow-field: 0 1px 2px 0 rgb(0 0 0/.04);
-  --shadow-overlay: 0 16px 40px -16px rgb(0 0 0/.28);
+  --shadow-field: var(--shadow-1);
+  --shadow-overlay: var(--shadow-2);
   --animate-slide-in: slide-in .18s ease-out;
 }
 
 @layer base {
   * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
     @apply bg-background text-foreground antialiased;
     overflow: hidden;
     font-size: .9375rem;
+    line-height: 1.65;
     -webkit-font-smoothing: antialiased;
   }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb {
-    background: rgba(60, 60, 67, .24);
+    background: color-mix(in srgb, var(--foreground) 18%, transparent);
     border: 3px solid transparent;
     background-clip: content-box;
     border-radius: 999px;
   }
-  .dark ::-webkit-scrollbar-thumb { background: rgba(235, 235, 245, .2); background-clip: content-box; }
+  :focus-visible { outline: 2px solid color-mix(in srgb, var(--ring) 70%, transparent); outline-offset: 2px; }
 }
 
-/* one system family, weight and size carry the hierarchy (SF-inspired scale) */
-.large-title { font-size: 1.75rem; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+/* type ramp: display, page title, section, body, meta */
+.display { font-size: 2rem; line-height: 1.15; font-weight: 650; letter-spacing: -.025em; }
+.large-title { font-size: 1.5rem; line-height: 1.25; font-weight: 650; letter-spacing: -.022em; }
+.section-title { font-size: .9375rem; line-height: 1.4; font-weight: 650; letter-spacing: -.01em; }
+.eyebrow {
+  font-size: .6875rem; font-weight: 650; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted-foreground);
+}
+.meta { font-size: .75rem; color: var(--muted-foreground); }
 
-/* Text size choice (Normal / Large / Extra Large): all text is in rem, so the root
-   font size scales every size exactly once. No px/zoom rules remain. */
+/* text size choice scales the root once; every size above is in rem */
 html[data-text-size="large"] { font-size: 18.4px; }
 html[data-text-size="xl"] { font-size: 20.8px; }
-/* fixed heights that hold one line of text grow with it, so nothing is clipped */
 html[data-text-size="xl"] .grid > * { min-width: 0; }
-.display { letter-spacing: -.022em; line-height: 1.14; font-weight: 700; }
 ::selection { background: color-mix(in srgb, var(--primary) 22%, transparent); color: inherit; }
 
 .drag { -webkit-app-region: drag; }
 .nodrag { -webkit-app-region: no-drag; }
 
 @keyframes slide-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-/* dialog open/close — spring-ish curve, no tw-animate-css needed */
-@keyframes dialog-in { from { opacity: 0; scale: .96; } to { opacity: 1; scale: 1; } }
-@keyframes dialog-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: .97; } }
+@keyframes dialog-in { from { opacity: 0; scale: .97; translate: 0 6px; } to { opacity: 1; scale: 1; translate: 0 0; } }
+@keyframes dialog-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: .98; } }
 @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
-[data-slot=dialog-content][data-state=open] { animation: dialog-in .28s cubic-bezier(.32, 1.24, .6, 1); }
-[data-slot=dialog-content][data-state=closed] { animation: dialog-out .16s cubic-bezier(.4, 0, 1, 1); }
-[data-slot=dialog-overlay][data-state=open] { animation: overlay-in .22s ease-out; }
-[data-slot=dialog-overlay][data-state=closed] { animation: overlay-out .16s ease-in; }
-/* page swaps: the outgoing page blurs away while the new one blurs into focus.
-   The browser snapshots the old page (View Transitions), so only one copy is ever in the DOM. */
-/* the app background sits inside the snapshot, so the old content blurs and fades into that
-   colour (not into the next page) and the new one comes back out of it */
-::view-transition-group(page), ::view-transition-group(tab) { background: var(--background); animation-duration: .7s; }
-::view-transition-old(page), ::view-transition-old(tab) { animation: vt-out .28s cubic-bezier(.4, 0, 1, 1) both; }
-/* the new content waits for the old one to be gone, so it rises out of the background colour */
-::view-transition-new(page), ::view-transition-new(tab) { animation: vt-in .42s cubic-bezier(.22, 1, .36, 1) .28s both; }
-@keyframes vt-out { from { opacity: 1; filter: blur(0); } to { opacity: 0; filter: blur(9px); } }
-@keyframes vt-in { from { opacity: 0; filter: blur(9px); } to { opacity: 1; filter: blur(0); } }
-/* reduced motion: no scale or fade for dialog and overlay */
+[data-slot=dialog-content][data-state=open] { animation: dialog-in .24s cubic-bezier(.22, 1, .36, 1); }
+[data-slot=dialog-content][data-state=closed] { animation: dialog-out .14s ease-in; }
+[data-slot=dialog-overlay][data-state=open] { animation: overlay-in .2s ease-out; }
+[data-slot=dialog-overlay][data-state=closed] { animation: overlay-out .14s ease-in; }
+
+/* page swaps keep the calm: the old page fades into the paper, the new one rises */
+::view-transition-group(page), ::view-transition-group(tab) { background: var(--background); animation-duration: .62s; }
+::view-transition-old(page), ::view-transition-old(tab) { animation: vt-out .24s cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(page), ::view-transition-new(tab) { animation: vt-in .38s cubic-bezier(.22, 1, .36, 1) .24s both; }
+@keyframes vt-out { from { opacity: 1; filter: blur(0); } to { opacity: 0; filter: blur(8px); } }
+@keyframes vt-in { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: blur(0); } }
 @media (prefers-reduced-motion: reduce) {
   [data-slot=dialog-content][data-state], [data-slot=dialog-overlay][data-state] { animation: none; }
   ::view-transition-old(page), ::view-transition-new(page),

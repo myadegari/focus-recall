@@ -1,7 +1,9 @@
+// Everything the app can be told: its look, its files, its keys.
+// One row per choice, grouped by what the choice is about.
 import { useEffect, useState } from 'react'
 import { useApp, today, INT, uid } from '../store'
 import { stripHtml } from '../lib/features'
-import { Button, Card, PageHeader, cn, Switch, TimePicker } from '../ui'
+import { Button, Card, PageHeader, Chip, cn, Switch } from '../ui'
 import { KeyboardIcon } from '../components/icons/keyboard'
 import { SunIcon } from '../components/icons/sun'
 import { MoonIcon } from '../components/icons/moon'
@@ -10,14 +12,17 @@ import { BellOffIcon } from '../components/icons/bell-off'
 import { DownloadIcon } from '../components/icons/download'
 import { UploadIcon } from '../components/icons/upload'
 import { LanguagesIcon } from '../components/icons/languages'
-import * as ToastMod from '../components/ui/toast'
+
+const Row = ({ children, className }) => <div className={cn('flex min-h-14 items-center gap-3 px-4 py-3', className)}>{children}</div>
+const Title = ({ children, sub }) => (
+  <span className="min-w-0 flex-1">
+    <span className="block text-[0.9375rem] font-medium leading-snug">{children}</span>
+    {sub && <span className="mt-0.5 block text-[0.75rem] leading-relaxed text-muted-foreground">{sub}</span>}
+  </span>)
 
 export default function Settings({ onShortcuts }) {
   const { S, up, tr, nf, exportData, importData, restoreBackup, syncNow } = useApp()
-  const toast = ToastMod.useOptionalToast?.()
-  const [msg, setMsg] = useState('')
-  const [nextRun, setNextRun] = useState('')
-  const [quickOn, setQuickOn] = useState(null)
+  const [msg, setMsg] = useState(''), [quickOn, setQuickOn] = useState(null)
   const refreshQuick = () => window.api?.quickCaptureInfo?.().then(r => setQuickOn(!!r?.on)).catch(() => {})
   useEffect(() => { refreshQuick(); const id = setInterval(refreshQuick, 30000); return () => clearInterval(id) }, [])
   const toggleQuick = async () => { const next = !S.cfg.quick
@@ -25,26 +30,8 @@ export default function Settings({ onShortcuts }) {
     const r = await window.api?.setQuickCapture?.(next)
     setQuickOn(r?.ok ? next : !!S.cfg.quick)
     if (!r?.ok) setMsg(tr('qcFail')) }
-  useEffect(() => { let dead = false
-    const refresh = () => window.api?.reminderInfo?.().then(r => { if (!dead) setNextRun(r?.exists ? (r.next || '') : '') }).catch(() => {})
-    refresh(); const id = setInterval(refresh, 30000); return () => { dead = true; clearInterval(id) } }, [])
-  const doTestReminder = async () => { const r = await window.api?.reminderTest?.()
-    setMsg(r?.ok ? tr('remindSent') : tr('remindFail'))
-    toast?.toast?.({ title: r?.ok ? tr('remindSent') : tr('remindFail'), description: r?.ok ? '' : tr('remindFail') }) }
   const cfg = (k, v) => up(s => { s.cfg[k] = v })
-  const dark = S.cfg.theme == 'dark', sound = !!S.cfg.sound
-  const row = 'flex min-h-14 items-center gap-3 px-4 py-3'
-  const title = 'min-w-0 flex-1 text-[0.9375rem] font-medium'
-  const value = 'shrink-0 text-[0.8125rem] tabular-nums text-muted-foreground'
-  const iconBtn = 'shrink-0 text-muted-foreground hover:text-foreground'
-  const group = 'mb-2 px-1 text-[0.75rem] font-semibold uppercase tracking-wide text-muted-foreground'
-  const card = 'divide-y divide-border/70 overflow-hidden'
-  const ts = S.cfg.textSize || 'normal'
-  const setTs = v => cfg('textSize', v)
-  const tsBtn = v => (
-    <Button type="button" size="sm" variant={ts == v ? 'default' : 'secondary'} aria-pressed={ts == v} onClick={() => setTs(v)}
-      className="rounded-full px-3 text-[0.8125rem]">{tr(v == 'normal' ? 'tsNormal' : v == 'large' ? 'tsLarge' : 'tsXl')}</Button>
-  )
+  const dark = S.cfg.theme == 'dark', sound = !!S.cfg.sound, ts = S.cfg.textSize || 'normal'
   const importAnki = async () => {
     let raw = ''
     try { raw = window.api?.openJson ? await window.api.openJson() : await new Promise(res => {
@@ -55,9 +42,7 @@ export default function Settings({ onShortcuts }) {
     const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
     const cards = lines.map(l => {
       const parts = l.split('\t')
-      const front = stripHtml(parts[0] || '')
-      const back = stripHtml(parts.slice(1).join(' ').split('#')[0] || '')
-      return { front, back }
+      return { front: stripHtml(parts[0] || ''), back: stripHtml(parts.slice(1).join(' ').split('#')[0] || '') }
     }).filter(c => c.front)
     if (!cards.length) return
     up(s => { for (const c of cards) s.items.push({ id: uid(), title: c.front, note: c.back || undefined, date: today(), done: INT.map(() => false), src: 'anki' }) })
@@ -65,108 +50,88 @@ export default function Settings({ onShortcuts }) {
     toast?.toast?.({ title: tr('ankiDone'), description: nf(cards.length) })
   }
   const doRestore = async () => { if (await restoreBackup()) setMsg(tr('bakDone')) }
-  const times = ['', '07:00', '09:00', '12:00', '18:00', '21:00']
+  const group = 'mb-2 px-1 text-[0.6875rem] font-semibold tracking-[.07em] text-muted-foreground/80'
   return (
-    <div>
+    <div className="mx-auto max-w-[46rem]">
       <PageHeader title={tr('settings')} sub={tr('settingsSub')} />
-
-      <p className={group}>{tr('grpText')}</p>
-      <Card className={card}><div className={row}>
-        <span className={title}>{tr('textSize')}</span>
-        <span className="flex shrink-0 gap-1.5">{tsBtn('normal')}{tsBtn('large')}{tsBtn('xl')}</span>
-      </div></Card>
-
-      <p className={cn(group, 'mt-6')}>{tr('grpAppearance')}</p>
-      <Card className={card}>
-        <div className={row}>
-          <span className={title}>{tr('theme')}</span><span className={value}>{tr(dark ? 'dark' : 'light')}</span>
-          <Button variant="ghost" size="icon-sm" title={tr('theme')} aria-label={tr('theme')} className={iconBtn}
-            onClick={() => cfg('theme', dark ? 'light' : 'dark')}>
-            {dark ? <SunIcon className="size-[19px]" /> : <MoonIcon className="size-[19px]" />}
-          </Button>
-        </div>
-        <div className={row}>
-          <span className={title}>{tr('lang')}</span><span className={value}>{S.cfg.lang == 'fa' ? tr('fa') : tr('en')}</span>
-          <Button variant="ghost" size="icon-sm" title={tr('lang')} aria-label={tr('lang')} className={iconBtn}
-            onClick={() => cfg('lang', S.cfg.lang == 'fa' ? 'en' : 'fa')}>
-            <LanguagesIcon className="size-[19px]" />
-          </Button>
-        </div>
-        <div className={row}>
-          <span className={title}>{tr('sound')}</span><span className={value}>{tr(sound ? 'on' : 'off')}</span>
-          <Button variant="ghost" size="icon-sm" title={tr('sound')} aria-label={tr('sound')} aria-pressed={sound}
-            className={cn(iconBtn, sound && 'text-foreground')} onClick={() => cfg('sound', !sound)}>
-            {sound ? <BellIcon className="size-[19px]" /> : <BellOffIcon className="size-[19px]" />}
-          </Button>
-        </div>
-      </Card>
-
-      <p className={cn(group, 'mt-6')}>{tr('grpReminders')}</p>
-      <Card className={card}>
-        <div className={row}>
-          <span className={title}>{tr('reminder')}</span>
-          <span className="flex shrink-0 items-center gap-2">
-            <span className={value}>{S.cfg.remindAt || tr('remindOff')}</span>
-            <TimePicker value={S.cfg.remindAt || ''} onChange={v => cfg('remindAt', v)} times={times} offLabel={tr('remindOff')} ariaLabel={tr('remindAt')} />
-          </span>
-        </div>
-        <div className={row}>
-          <span className="min-w-0 flex-1">
-            <span className={title}>{tr('remindNext')}</span>
-            <span className="block text-[0.75rem] leading-relaxed text-muted-foreground">{tr('remindTask')}</span>
-          </span>
-          <span className={value}>{nextRun || S.cfg.remindAt || tr('remindOff')}</span>
-          <Button size="sm" variant="outline" className="shrink-0" onClick={doTestReminder}>{tr('remindTest')}</Button>
-        </div>
-        <div className={row}>
-          <span className={title}>{tr('startAtLogin')}</span>
-          <Switch checked={!!S.cfg.autostart} onCheckedChange={v => cfg('autostart', v)} aria-label={tr('startAtLogin')} />
-        </div>
-        <div className={row}>
-          <span className={title}>{tr('quickCapture')}</span>
-          <span className={value}>{tr(quickOn == null ? (S.cfg.quick ? 'qcOn' : 'qcOff') : (quickOn ? 'qcOn' : 'qcOff'))}</span>
-          <Button variant="ghost" size="icon-sm" title={tr('qcKey')} aria-label={tr('qcKey')} aria-pressed={!!S.cfg.quick} className={iconBtn}
-            onClick={toggleQuick}><KeyboardIcon className="size-[19px]" /></Button>
-        </div>
-        <p className="px-4 pb-3 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('qcKey')} · {tr('cronCapture')}</p>
-      </Card>
-
-      <p className={cn(group, 'mt-6')}>{tr('grpData')}</p>
-      <Card className={card}>
-        <div className={row}>
-          <span className={title}>{tr('exportJson')}</span>
-          <Button variant="ghost" size="icon-sm" title={tr('exportJson')} aria-label={tr('exportJson')} className={iconBtn} onClick={exportData}>
-            <DownloadIcon className="size-[19px]" />
-          </Button>
-        </div>
-        <div className={row}>
-          <span className={title}>{tr('importJson')}</span>
-          <Button variant="ghost" size="icon-sm" title={tr('importJson')} aria-label={tr('importJson')} className={iconBtn} onClick={importData}>
-            <UploadIcon className="size-[19px]" />
-          </Button>
-        </div>
-        <div className={row}>
-          <span className={title}>{tr('grpBackup')}</span>
-          <span className={value}>{tr('lastBackup')}: {S.cfg.backupAt || tr('never')}</span>
-          <Button size="sm" variant="outline" className="shrink-0" onClick={doRestore}>{tr('restoreBackup')}</Button>
-        </div>
-        <div className={row}>
-          <span className="min-w-0 flex-1">
-            <span className={title}>{tr('anki')}</span>
-            <span className="block text-[0.75rem] leading-relaxed text-muted-foreground">{tr('ankiHint')}</span>
-          </span>
-          <Button size="sm" variant="outline" className="shrink-0" onClick={importAnki}>{tr('importJson')}</Button>
-        </div>
-        {!!msg && <p className="px-4 py-3 text-[0.8125rem] text-success">{msg}</p>}
-      </Card>
-
-      <p className={cn(group, 'mt-6')}>{tr('grpHelp')}</p>
-      <Card className={card}>
-        <Button variant="ghost" onClick={onShortcuts} className={cn(row, 'h-auto w-full justify-between rounded-none text-start font-normal hover:bg-accent/50')}>
-          <span className={title}>{tr('shortcuts')}</span>
-          <span className="shrink-0 text-muted-foreground"><KeyboardIcon className="size-[19px]" /></span>
-        </Button>
-      </Card>
+      <div className="space-y-6">
+        <section>
+          <p className={group}>{tr('grpText')}</p>
+          <Card className="divide-y divide-border/60"><Row>
+            <Title>{tr('textSize')}</Title>
+            <span className="flex shrink-0 gap-1.5">
+              {[['normal', 'tsNormal'], ['large', 'tsLarge'], ['xl', 'tsXl']].map(([v, k]) => <Chip key={v} active={ts == v} onClick={() => cfg('textSize', v)}>{tr(k)}</Chip>)}
+            </span>
+          </Row></Card>
+        </section>
+        <section>
+          <p className={group}>{tr('grpAppearance')}</p>
+          <Card className="divide-y divide-border/60">
+            <Row>
+              <Title>{tr('theme')}</Title>
+              <span className="text-[0.8125rem] text-muted-foreground">{tr(dark ? 'dark' : 'light')}</span>
+              <Button variant="ghost" size="icon-sm" title={tr('theme')} aria-label={tr('theme')} className="text-muted-foreground hover:text-foreground"
+                onClick={() => cfg('theme', dark ? 'light' : 'dark')}>{dark ? <SunIcon className="size-[19px]" /> : <MoonIcon className="size-[19px]" />}</Button>
+            </Row>
+            <Row>
+              <Title>{tr('lang')}</Title>
+              <span className="text-[0.8125rem] text-muted-foreground">{S.cfg.lang == 'fa' ? tr('fa') : tr('en')}</span>
+              <Button variant="ghost" size="icon-sm" title={tr('lang')} aria-label={tr('lang')} className="text-muted-foreground hover:text-foreground"
+                onClick={() => cfg('lang', S.cfg.lang == 'fa' ? 'en' : 'fa')}><LanguagesIcon className="size-[19px]" /></Button>
+            </Row>
+            <Row>
+              <Title>{tr('sound')}</Title>
+              <span className="text-[0.8125rem] text-muted-foreground">{tr(sound ? 'on' : 'off')}</span>
+              <Button variant="ghost" size="icon-sm" title={tr('sound')} aria-label={tr('sound')} aria-pressed={sound}
+                className={cn('text-muted-foreground hover:text-foreground', sound && 'text-foreground')} onClick={() => cfg('sound', !sound)}>
+                {sound ? <BellIcon className="size-[19px]" /> : <BellOffIcon className="size-[19px]" />}</Button>
+            </Row>
+          </Card>
+        </section>
+        <section>
+          <p className={group}>{tr('grpStartup')}</p>
+          <Card className="divide-y divide-border/60">
+            <Row><Title>{tr('startAtLogin')}</Title><Switch checked={!!S.cfg.autostart} onCheckedChange={v => cfg('autostart', v)} aria-label={tr('startAtLogin')} /></Row>
+            <Row>
+              <Title sub={`${tr('qcKey')} · ${tr('cronCapture')}`}>{tr('quickCapture')}</Title>
+              <span className="text-[0.8125rem] text-muted-foreground">{tr(quickOn == null ? (S.cfg.quick ? 'qcOn' : 'qcOff') : (quickOn ? 'qcOn' : 'qcOff'))}</span>
+              <Button variant="ghost" size="icon-sm" title={tr('qcKey')} aria-label={tr('qcKey')} aria-pressed={!!S.cfg.quick}
+                className="text-muted-foreground hover:text-foreground" onClick={toggleQuick}><KeyboardIcon className="size-[19px]" /></Button>
+            </Row>
+          </Card>
+        </section>
+        <section>
+          <p className={group}>{tr('grpData')}</p>
+          <Card className="divide-y divide-border/60">
+            <Row>
+              <Title>{tr('exportJson')}</Title>
+              <Button variant="ghost" size="icon-sm" title={tr('exportJson')} aria-label={tr('exportJson')} className="text-muted-foreground hover:text-foreground" onClick={exportData}><DownloadIcon className="size-[19px]" /></Button>
+            </Row>
+            <Row>
+              <Title>{tr('importJson')}</Title>
+              <Button variant="ghost" size="icon-sm" title={tr('importJson')} aria-label={tr('importJson')} className="text-muted-foreground hover:text-foreground" onClick={importData}><UploadIcon className="size-[19px]" /></Button>
+            </Row>
+            <Row>
+              <Title sub={`${tr('lastBackup')}: ${S.cfg.backupAt || tr('never')}`}>{tr('grpBackup')}</Title>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={doRestore}>{tr('restoreBackup')}</Button>
+            </Row>
+            <Row>
+              <Title sub={tr('ankiHint')}>{tr('anki')}</Title>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={importAnki}>{tr('importJson')}</Button>
+            </Row>
+            {!!msg && <p className="px-4 py-3 text-[0.8125rem] text-success">{msg}</p>}
+          </Card>
+        </section>
+        <section>
+          <p className={group}>{tr('grpHelp')}</p>
+          <Card>
+            <Button variant="ghost" onClick={onShortcuts} className="h-auto w-full justify-between rounded-[16px] px-4 py-3 text-start font-normal hover:bg-accent/50">
+              <Title>{tr('shortcuts')}</Title>
+              <span className="shrink-0 text-muted-foreground"><KeyboardIcon className="size-[19px]" /></span>
+            </Button>
+          </Card>
+        </section>
+      </div>
     </div>
   )
 }

@@ -1,7 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod db;
-mod reminders;
 
 use serde_json::{json, Value};
 use tauri::{Emitter, Manager, State, Window, WindowEvent};
@@ -56,48 +55,11 @@ fn quick_capture_info(app: tauri::AppHandle) -> Value {
     json!({ "ok": true, "on": app.global_shortcut().is_registered(QUICK_SHORTCUT) })
 }
 
-// Start with Windows: only when the user turns it on for the reminder or the shortcut.
+// Start with Windows: only when the user turns it on.
 #[tauri::command]
 fn set_autostart(app: tauri::AppHandle, on: bool) {
     use tauri_plugin_autostart::ManagerExt;
     let _ = if on { app.autolaunch().enable() } else { app.autolaunch().disable() };
-}
-
-// The daily reminder runs as a Windows scheduled task (see reminders.rs), so it fires at the
-// chosen time even when the app is closed. Empty time removes the task.
-#[tauri::command]
-fn set_reminder_schedule(time: String) -> Value {
-    let time = time.trim().to_string();
-    if time.is_empty() {
-        reminders::remove_schedule();
-        return json!({ "ok": true, "time": "" });
-    }
-    match reminders::sync_schedule(&time) {
-        Ok(at) => json!({ "ok": true, "time": at }),
-        Err(error) => json!({ "ok": false, "error": error }),
-    }
-}
-
-#[tauri::command]
-fn reminder_info() -> Value {
-    reminders::schedule_info()
-}
-
-// Check the whole chain on demand: the test run shows a toast now and reports the count.
-#[tauri::command]
-fn reminder_test() -> Value {
-    let exe = std::env::current_exe();
-    match exe {
-        Ok(exe) => {
-            let sent = std::process::Command::new(exe)
-                .arg("--reminder-test")
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false);
-            json!({ "ok": sent })
-        }
-        Err(e) => json!({ "ok": false, "error": e.to_string() }),
-    }
 }
 
 // JSON backup: native dialogs, so the file lands where the user chooses.
@@ -152,17 +114,10 @@ fn report(window: &Window) {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // `--reminder` / `--reminder-test`: show the toast from the scheduled task and exit,
-    // before Tauri or any window starts. This is what makes the reminder fire while closed.
-    if reminders::early_reminder_if_requested() {
-        return Ok(());
-    }
     tauri::Builder::default()
         // Remember the window size, position, and maximized state across launches.
         .plugin(tauri_plugin_window_state::Builder::default().build())
-        // Windows reminders and the StartPomodoro alert, even when this window is hidden.
-        .plugin(tauri_plugin_notification::init())
-        // Start with Windows, so the daily reminder and Ctrl+Shift+Space work after login.
+        // Start with Windows, so Ctrl+Shift+Space works after login.
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         // Quick capture from any app: Ctrl+Shift+Space brings this window forward. No shortcut
         // is registered here; set_quick_capture registers it when the user turns it on.
@@ -189,6 +144,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 db::Store::unavailable(&dir)
             });
             app.manage(store);
+            // Older versions scheduled a daily-reminder task in Windows. This version never
+            // creates one, so delete any leftover in the background: a stale task would
+            // launch this exe for nothing, and a missing one is simply ignored.
+            std::thread::spawn(|| {
+                let _ = std::process::Command::new("schtasks")
+                    .args(["/Delete", "/F", "/TN", "Focus Recall daily reminder"])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+            });
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -203,9 +168,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             set_autostart,
             set_quick_capture,
             quick_capture_info,
-            set_reminder_schedule,
-            reminder_info,
-            reminder_test,
             save_json,
             open_json,
             theme,

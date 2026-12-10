@@ -35,7 +35,7 @@ const rawGet = k => { try { return localStorage.getItem(k) } catch { return null
 // New users follow Windows: light or dark comes from the system until they pick in the app.
 const systemTheme = () => { try { return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' } catch { return 'dark' } }
 const shape = s => ({ tasks: [], books: [], items: [], log: [], plan: {}, routines: { am: [], pm: [] }, goals: {}, ...s,
-  cfg: { theme: systemTheme(), lang: 'fa', sound: true, remindAt: '', autostart: false, quick: true, textSize: 'normal', backupAt: '', ...s.cfg }, pomo: { f: 25, s: 5, l: 15, ...s.pomo }, ui: { page: '', ...s.ui }, v: VERSION })
+  cfg: { theme: systemTheme(), lang: 'fa', sound: true, autostart: false, quick: true, textSize: 'normal', backupAt: '', ...s.cfg }, pomo: { f: 25, s: 5, l: 15, ...s.pomo }, ui: { page: '', ...s.ui }, v: VERSION })
 // The main payload first; a missing or unreadable one falls back to the last good backup.
 const readData = () => { const raw = rawGet(KEY), s = parse(raw)
   if (s) return { s: shape(s), raw, newer: (s.v || 0) > VERSION }
@@ -118,15 +118,11 @@ export function AppProvider({ children }) {
   // Runs on load and on every change, so the saved choice is what Windows has.
   useEffect(() => { if (!ready) return
     window.api?.setQuickCapture?.(S.cfg.quick !== false) }, [ready, S.cfg.quick])
-  // The chosen daily reminder: a Windows scheduled task runs this exe with --reminder at
-  // that time (see reminders.rs in the shell). It is the only source of the reminder, open
-  // or closed, so the app never shows a second toast for the same moment. This effect only
-  // keeps the Windows task in step with the saved choice, and applies the login-start switch.
+  // The login-start switch: keep the Windows setting in step with the saved choice.
   useEffect(() => {
     if (!ready) return
     window.api?.setAutostart?.(!!S.cfg.autostart)
-    window.api?.setReminderSchedule?.(S.cfg.remindAt || '')
-  }, [ready, S.cfg.remindAt, S.cfg.autostart])
+  }, [ready, S.cfg.autostart])
   // ---- JSON backup: export writes a file, import replaces everything ----
   const exportData = async () => { const text = JSON.stringify({ ...sref.current, v: VERSION }, null, 2)
     try { if (window.api?.saveJson) { if (!await window.api.saveJson('focus-recall-' + today() + '.json', text)) return false }

@@ -43,21 +43,7 @@ if (isTauri) {
       info: () => invoke('db_info'),
       backup: () => invoke('db_backup').then(r => (r && r.ok && r.json) ? r.json : null).catch(() => null),
     },
-    // Windows toast at the chosen time (and for the Pomodoro alert), even when hidden.
-    notifyNative: async (title, body) => {
-      try {
-        const n = await import('@tauri-apps/plugin-notification')
-        let granted = await n.isPermissionGranted()
-        if (!granted) granted = (await n.requestPermission()) == 'granted'
-        if (granted) n.sendNotification({ title, body })
-      } catch {}
-    },
     setAutostart: on => { invoke('set_autostart', { on: !!on }).catch(() => {}) },
-    // The daily reminder is a Windows scheduled task, so it fires at the chosen time even
-    // when the app is closed. Empty time removes the task.
-    setReminderSchedule: time => invoke('set_reminder_schedule', { time: String(time || '') }).catch(() => ({ ok: false })),
-    reminderInfo: () => invoke('reminder_info').catch(() => ({ ok: false, exists: false, next: '' })),
-    reminderTest: () => invoke('reminder_test').catch(() => ({ ok: false })),
     // Quick capture from any app; the Rust handler shows and focuses this window too.
     // The switch in Settings calls setQuickCapture, which registers or unregisters the
     // Ctrl+Shift+Space shortcut in Rust at once.

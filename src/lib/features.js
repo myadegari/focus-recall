@@ -1,6 +1,6 @@
 // Pure helpers for the newer features: reviews due, the weekly review, search, and Anki fronts.
 // Kept free of React so the tests can check the numbers directly.
-import { INT, addDays } from '../store'
+import { INT, addDays, jsDay, runsOn } from '../store'
 import { periodOf, prevPeriod, itemsOf } from './periods'
 
 // Reviews whose date has arrived and whose task is still open, oldest first.
@@ -58,4 +58,24 @@ export function stripHtml(s) {
   for (const c of String(s || '')) { if (c == '<') tag = true; else if (c == '>') tag = false; else if (!tag) out += c }
   return out.replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, ' ').trim()
+}
+
+// A day stream, after Box (pixeler/Box): one timeline of the loose ends of a day. The frog,
+// the three tasks and the routines already have their own cards on Today, so they stay out of
+// the stream and it never shows the same line twice.
+export function dayStream(S, day) {
+  const out = [], seen = new Set(), tasks = S.tasks || [], plan = S.plan?.[day] || {}
+  const add = e => { const k = e.kind + ':' + e.id; if (seen.has(k)) return; seen.add(k); out.push(e) }
+  const of = id => tasks.find(t => t.id == id)
+  const entry = (t, cat) => ({ kind: t.src == 'review' ? 'review' : 'task', id: t.id, cat, task: t, done: !!t.done })
+  const picks = [plan.frog, ...(plan.mits || [])].filter(Boolean)
+  for (const t of tasks) if (t.id != plan.frog && !picks.includes(t.id)) {
+    if (!t.done && t.due && t.due < day) add(entry(t, 'due'))
+    else if (t.due == day) add(entry(t, t.done ? 'done' : 'today'))
+  }
+  ;(S.log || []).forEach((l, i) => {
+    if (l?.d != day || !(+l.min > 0)) return
+    add({ kind: 'focus', id: 'log' + i, cat: 'done', min: +l.min, task: l.task ? of(l.task) : null })
+  })
+  return out
 }
