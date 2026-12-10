@@ -8,7 +8,7 @@ import { PlusIcon } from '../components/icons/plus'
 import { useApp, today, uid } from '../store'
 import { PERIODS, periodOf, prevPeriod, parentOf, periodLabel, itemsOf } from '../lib/periods'
 import PeriodReview from '../components/PeriodReview'
-import { Button, Card, Input, Badge, PageHeader, Tabs, TabsList, TabsTrigger, cn } from '../ui'
+import { Button, Card, Input, Badge, PageHeader, Tabs, TabsList, TabsTrigger, cn, Label } from '../ui'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select'
 import { Textarea } from '../components/ui/textarea'
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '../components/ui/empty'
@@ -20,7 +20,7 @@ function ParentPick({ item, list, onPick, className }) {
   if (!list.length) return null
   const ok = list.some(x => x.id == item.parent)
   return (<Select value={ok ? item.parent : 'none'} onValueChange={v => onPick(v == 'none' ? '' : v)}>
-    <SelectTrigger className={cn('h-7 max-w-[11rem] rounded-lg border-border/60 bg-transparent px-2 text-[12px] text-muted-foreground', className)} aria-label={tr('parentGoal')}>
+    <SelectTrigger className={cn('h-7 max-w-[11rem] rounded-lg border-border/60 bg-transparent px-2 text-[0.75rem] text-muted-foreground', className)} aria-label={tr('parentGoal')}>
       <SelectValue />
     </SelectTrigger>
     <SelectContent>
@@ -55,7 +55,7 @@ export default function Goals({ tab: given, onTab }) {
         <Card className="p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-start gap-3">
-              <div className="min-w-0"><h2 className="text-[17px] font-semibold tracking-[-.01em]">{tr('goalsFor')} {tr(TABS[tab])}</h2>
+              <div className="min-w-0"><h2 className="text-[1.0625rem] font-semibold tracking-[-.01em]">{tr('goalsFor')} {tr(TABS[tab])}</h2>
                 <p className="mt-0.5 text-xs font-semibold text-primary/90">{label}</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('goalsHint')}</p></div>
             </div>
@@ -64,24 +64,24 @@ export default function Goals({ tab: given, onTab }) {
           {!!items.length && <div className="mt-4 h-1 overflow-hidden rounded-full bg-foreground/10"><motion.span className="block h-full rounded-full bg-primary" initial={false} animate={{ width: `${done / items.length * 100}%` }} transition={{ type: 'spring', stiffness: 260, damping: 30 }} /></div>}
           <div className="mt-4 space-y-1.5">
             {items.map(i => (<div key={i.id} className="group/row flex items-center gap-2.5 rounded-2xl px-1.5 py-2 transition-colors hover:bg-accent/50">
-              <button onClick={() => tog(i.id)} aria-label={i.text} className={cn('grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full border-2 border-border transition-colors', i.done && 'border-primary bg-primary')}>
-                {i.done && <CheckIcon className="size-2.5 text-primary-foreground" strokeWidth={3.5} />}</button>
+              <Button variant="ghost" size="icon-xs" onClick={() => tog(i.id)} aria-label={i.text} className={cn('size-[18px] shrink-0 rounded-full border-2 border-border p-0 hover:bg-accent', i.done && 'border-primary bg-primary hover:bg-primary')}>
+                {i.done && <CheckIcon className="size-2.5 text-primary-foreground" strokeWidth={3.5} />}</Button>
               <span className={cn('min-w-0 flex-1 text-sm', i.done && 'text-muted-foreground line-through')}>{i.text}</span>
               <ParentPick item={i} list={above} onPick={v => patch(i.id, { parent: v })} className="hidden shrink-0 sm:inline-flex" />
-              <button onClick={() => del(i.id)} aria-label={tr('delete')} className="cursor-pointer rounded-full p-1 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></button>
+              <Button variant="ghost" size="icon-xs" onClick={() => del(i.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
             </div>))}
             {!items.length && <Empty className="gap-2 p-4 md:p-6"><EmptyHeader><EmptyMedia variant="icon"><TargetIcon className="size-4" /></EmptyMedia><EmptyTitle className="text-sm font-normal text-muted-foreground">{tr('none')}</EmptyTitle></EmptyHeader></Empty>}
           </div>
           <div className="mt-3 flex gap-2"><Input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key == 'Enter' && add()} placeholder={tr('addGoal')} className="h-10 flex-1 rounded-xl text-sm" />
             <Button onClick={add} aria-label={tr('add')} className="h-10 shrink-0 px-3.5 sm:px-5"><PlusIcon className="size-4" /><span className="hidden sm:inline">{tr('add')}</span></Button></div>
-          <label className="mt-6 block"><span className="mb-1.5 block text-[12px] text-muted-foreground">{tr('periodReview')}</span>
-            <Textarea rows={4} defaultValue={g.review || ''} onBlur={e => save({ review: e.target.value })} placeholder={tr('reviewPh')} className="resize-none rounded-[12px] py-2 text-[14px]" /></label>
+          <div className="mt-6"><Label htmlFor="goal-review" className="mb-1.5 block">{tr('periodReview')}</Label>
+            <Textarea id="goal-review" rows={4} defaultValue={g.review || ''} onBlur={e => save({ review: e.target.value })} placeholder={tr('reviewPh')} className="resize-none rounded-[12px] py-2 text-[0.875rem]" /></div>
         </Card>
         <PeriodReview k={before} target={cur} />
       </div>) : (<div className="space-y-4">
         <Card className="p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0"><h2 className="text-[17px] font-semibold tracking-[-.01em]">{tr('alignTitle')}</h2>
+            <div className="min-w-0"><h2 className="text-[1.0625rem] font-semibold tracking-[-.01em]">{tr('alignTitle')}</h2>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('alignSub')}</p></div>
             {!!all.length && <Badge className={cn('mt-1 shrink-0 tabular-nums', linked.length == all.length && 'bg-success/15 text-success')}>{nf(linked.length)} / {nf(all.length)} {tr('alignOf')}</Badge>}
           </div>
@@ -89,25 +89,25 @@ export default function Goals({ tab: given, onTab }) {
             {PERIODS.map(p => { const k = periodOf(p, d), list = itemsOf(S.goals, k), n = list.filter(i => i.done).length
               const up_ = itemsOf(S.goals, parentOf(k))
               return (<div key={p} className="rounded-2xl border border-border/70 bg-background/30 p-3.5">
-                <p className="text-[12px] text-muted-foreground">{tr(TABS[p])}</p>
-                <p className="mt-0.5 text-[13px] font-semibold">{periodLabel(k, fa)}</p>
-                <div className="mt-2 flex items-baseline gap-1"><b className="text-lg font-bold tabular-nums">{nf(n)}</b><span className="text-[12px] tabular-nums text-muted-foreground">/ {nf(list.length)}</span></div>
+                <p className="text-[0.75rem] text-muted-foreground">{tr(TABS[p])}</p>
+                <p className="mt-0.5 text-[0.8125rem] font-semibold">{periodLabel(k, fa)}</p>
+                <div className="mt-2 flex items-baseline gap-1"><b className="text-lg font-bold tabular-nums">{nf(n)}</b><span className="text-[0.75rem] tabular-nums text-muted-foreground">/ {nf(list.length)}</span></div>
                 <div className="mt-2 h-1 overflow-hidden rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${list.length ? n / list.length * 100 : 0}%` }} /></div>
-                <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">{up_.length ? `${tr('parentGoal')}: ${up_.map(i => i.text).slice(0, 2).join(' · ')}` : tr('noParent')}</p>
+                <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">{up_.length ? `${tr('parentGoal')}: ${up_.map(i => i.text).slice(0, 2).join(' · ')}` : tr('noParent')}</p>
               </div>) })}
           </div>
-          <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{all.length && linked.length == all.length ? tr('allAligned') : tr('orphans')}</p>
+          <p className="mt-3 text-[0.75rem] leading-relaxed text-muted-foreground">{all.length && linked.length == all.length ? tr('allAligned') : tr('orphans')}</p>
         </Card>
         <Card className="p-5 md:p-6">
-          <h2 className="text-[15px] font-semibold tracking-[-.01em]">{tr('orphans')}</h2>
+          <h2 className="text-[0.9375rem] font-semibold tracking-[-.01em]">{tr('orphans')}</h2>
           <div className="mt-3 space-y-1">
             {orphans.map(i => { const above_ = itemsOf(S.goals, parentOf(i.k))
               return (<div key={i.k + i.id} className="flex flex-wrap items-center gap-2 rounded-xl px-1.5 py-1.5 hover:bg-accent/50">
-                <span className="min-w-0 flex-1 text-[13px]">{i.text}</span>
-                <span className="shrink-0 text-[12px] text-muted-foreground">{periodLabel(i.k, fa)}</span>
+                <span className="min-w-0 flex-1 text-[0.8125rem]">{i.text}</span>
+                <span className="shrink-0 text-[0.75rem] text-muted-foreground">{periodLabel(i.k, fa)}</span>
                 <ParentPick item={i} list={above_} onPick={v => up(s => { const it = (s.goals[i.k]?.items || []).find(x => x.id == i.id); if (it) it.parent = v })} className="shrink-0" />
               </div>) })}
-            {!orphans.length && <p className="py-1 text-[13px] text-muted-foreground">{tr(all.length ? 'allAligned' : 'none')}</p>}
+            {!orphans.length && <p className="py-1 text-[0.8125rem] text-muted-foreground">{tr(all.length ? 'allAligned' : 'none')}</p>}
           </div>
         </Card>
       </div>)}

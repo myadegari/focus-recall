@@ -4,6 +4,7 @@
 // full title-bar height, with only the Close button turning red on hover.
 import { useEffect, useState } from 'react'
 import appIcon from '../../src-tauri/icons/32x32.png'
+import { Button } from '../ui'
 
 const Icon = ({ d }) => (
   <svg viewBox="0 0 10 10" aria-hidden="true" className="size-[10px]" fill="none" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges"><path d={d} /></svg>
@@ -27,7 +28,7 @@ export default function TitleBar() {
     return () => { live = false; off?.() }
   }, [])
   if (!win) return null
-  const btn = 'grid h-full w-[46px] shrink-0 place-items-center text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+  const btn = 'h-full w-[46px] shrink-0 rounded-none text-foreground/80 hover:bg-foreground/10 hover:text-foreground'
   return (
     // The shell itself toggles maximize on a double click of a drag region, so no handler here.
     // Overlaid rather than stacked: the rail is `fixed inset-y-0 h-svh`, so a title bar that took
@@ -35,12 +36,12 @@ export default function TitleBar() {
     <div data-tauri-drag-region className="fixed inset-x-0 top-0 z-50 flex h-[38px] select-none items-center justify-between border-b border-sidebar-border bg-[var(--surface)] backdrop-blur-2xl backdrop-saturate-150">
       <div data-tauri-drag-region className="flex items-center gap-2 px-3">
         <img src={appIcon} alt="" className="size-4 shrink-0" draggable={false} />
-        <span className="text-[12px] font-medium tracking-[-.01em] text-muted-foreground">Focus Recall</span>
+        <span className="text-[0.75rem] font-medium tracking-[-.01em] text-muted-foreground">Focus Recall</span>
       </div>
       <div className="flex h-full items-stretch">
-        <button className={btn} title="Minimize" aria-label="Minimize" onClick={() => win.minimize()}>{MIN}</button>
-        <button className={btn} title={max ? 'Restore' : 'Maximize'} aria-label={max ? 'Restore' : 'Maximize'} onClick={() => { win.toggleMaximize(); setMax(v => !v) }}>{max ? RESTORE : MAX}</button>
-        <button className={btn + ' hover:bg-[#e81123] hover:text-white'} title="Close" aria-label="Close" onClick={() => win.close()}>{CLOSE}</button>
+        <Button variant="ghost" className={btn} title="Minimize" aria-label="Minimize" onClick={() => win.minimize()}>{MIN}</Button>
+        <Button variant="ghost" className={btn} title={max ? 'Restore' : 'Maximize'} aria-label={max ? 'Restore' : 'Maximize'} onClick={() => { win.toggleMaximize(); setMax(v => !v) }}>{max ? RESTORE : MAX}</Button>
+        <Button variant="ghost" className={btn + ' hover:bg-[#e81123] hover:text-white'} title="Close" aria-label="Close" onClick={() => win.close()}>{CLOSE}</Button>
       </div>
     </div>
   )

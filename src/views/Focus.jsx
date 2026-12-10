@@ -22,7 +22,7 @@ export default function Focus() {
             <motion.circle initial={false} cx="130" cy="130" r="110" fill="none" strokeWidth="10" strokeLinecap="round" stroke="var(--primary)" strokeDasharray={C} animate={{ strokeDashoffset: C * (P.left / total) }} transition={{ duration: .9, ease: 'linear' }} /></svg>
           <div className="absolute inset-0 grid place-content-center gap-1 text-center">
             <div className="text-4xl font-bold tabular-nums sm:text-5xl lg:text-6xl" style={{ direction: 'ltr' }} id="tm">{fmt(P.left)}</div>
-            <span className="text-[12px] tabular-nums text-muted-foreground">{nf(pct)}{tr('pct')}</span>
+            <span className="text-[0.75rem] tabular-nums text-muted-foreground">{nf(pct)}{tr('pct')}</span>
           </div></div>
         <ButtonGroup className="w-full has-[>[data-slot=button-group]]:gap-0">
           <Button className="flex-1" onClick={toggle}>{P.run ? <PauseIcon className="size-4" /> : <PlayIcon className="size-4" />}{P.run ? tr('pause') : tr('start')}</Button>
@@ -33,7 +33,7 @@ export default function Focus() {
           <Select value={P.task || 'none'} onValueChange={v => setTask(v == 'none' ? '' : v)}><SelectTrigger className="w-full sm:max-w-[62%]" aria-label={tr('link')}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">{tr('noTask')}</SelectItem>{S.tasks.filter(x => !x.done).map(x => <SelectItem key={x.id} value={x.id}>{ttl(x)}</SelectItem>)}</SelectContent></Select></div>
       </Card>
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">{[[td.length, tr('sess')], [mins, tr('mins')]].map(([v, l]) => <Card key={l} className="p-5"><b className="block text-3xl font-bold tabular-nums">{nf(v)}</b><span className="mt-1 block text-[12px] leading-tight text-muted-foreground">{l}</span></Card>)}</div>
+        <div className="grid grid-cols-2 gap-4">{[[td.length, tr('sess')], [mins, tr('mins')]].map(([v, l]) => <Card key={l} className="p-5"><b className="block text-3xl font-bold tabular-nums">{nf(v)}</b><span className="mt-1 block text-[0.75rem] leading-tight text-muted-foreground">{l}</span></Card>)}</div>
         <Card className="flex items-center justify-between p-5"><b className="text-sm">{tr('cycle')}</b><div className="flex gap-2">{[0, 1, 2, 3].map(i => <span key={i} className={cn('size-3 rounded-full transition-colors', i < P.n % 4 ? 'bg-primary' : 'bg-foreground/15')} />)}</div></Card>
         <Card className="space-y-3 p-5"><b className="text-sm">{tr('cfg')}</b>
           {['f', 's', 'l'].map(k => <div key={k} className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">{tr(k)}</span><Input type="text" inputMode="numeric" aria-label={tr(k)} className="h-9 w-20 rounded-xl text-center tabular-nums" defaultValue={nf(S.pomo[k])} key={k + S.pomo[k]} onBlur={e => setDur(k, e.target.value)} /></div>)}

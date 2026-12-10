@@ -11,7 +11,7 @@ export function UnitSelect({ book, value, onChange, className }) {
   const { tr, nf } = useApp(), ls = leaves(book), ok = ls.some(l => l.key == value)
   if (!ls.length) return null
   return (<Select value={ok ? value : 'none'} onValueChange={v => onChange(v == 'none' ? '' : v)}>
-    <SelectTrigger size="sm" aria-label={tr('studyUnit')} className={cn('h-8 max-w-[13rem] rounded-lg border-border/60 bg-transparent px-2 text-[12px]', className)}>
+    <SelectTrigger size="sm" aria-label={tr('studyUnit')} className={cn('h-8 max-w-[13rem] rounded-lg border-border/60 bg-transparent px-2 text-[0.75rem]', className)}>
       <SelectValue />
     </SelectTrigger>
     <SelectContent position="popper" className="max-h-72 min-w-44">
@@ -30,7 +30,7 @@ export default function StudyPick({ book, unit, onChange, compact = false }) {
   return (<>
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       <Select value={b ? b.id : 'none'} onValueChange={v => { if (v == '__new') return setOpen(true); onChange({ book: v == 'none' ? '' : v, unit: '' }) }}>
-        <SelectTrigger size="sm" aria-label={tr('studyBook')} className={cn('h-8 max-w-[12rem] rounded-lg border-border/60 bg-transparent px-2', compact ? 'text-[12px] text-muted-foreground' : 'text-[12px]')}>
+        <SelectTrigger size="sm" aria-label={tr('studyBook')} className={cn('h-8 max-w-[12rem] rounded-lg border-border/60 bg-transparent px-2', compact ? 'text-[0.75rem] text-muted-foreground' : 'text-[0.75rem]')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent position="popper" className="min-w-44">
@@ -40,7 +40,7 @@ export default function StudyPick({ book, unit, onChange, compact = false }) {
         </SelectContent>
       </Select>
       {b && <UnitSelect book={b} value={unit} onChange={v => onChange({ book: b.id, unit: v })} />}
-      {b && !leaves(b).length && !compact && <span className="text-[12px] text-muted-foreground">{tr('noStructure')}</span>}
+      {b && !leaves(b).length && !compact && <span className="text-[0.75rem] text-muted-foreground">{tr('noStructure')}</span>}
     </div>
     <Modal open={open} onOpenChange={setOpen} title={tr('newBook')} description={tr('newBookSub')}>
       <div className="mt-4 flex gap-2">

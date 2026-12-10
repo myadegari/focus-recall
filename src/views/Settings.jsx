@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp, today, INT, uid } from '../store'
 import { stripHtml } from '../lib/features'
-import { Button, Card, PageHeader, cn, Switch } from '../ui'
+import { Button, Card, PageHeader, cn, Switch, TimePicker } from '../ui'
 import { KeyboardIcon } from '../components/icons/keyboard'
 import { SunIcon } from '../components/icons/sun'
 import { MoonIcon } from '../components/icons/moon'
@@ -34,17 +34,16 @@ export default function Settings({ onShortcuts }) {
   const cfg = (k, v) => up(s => { s.cfg[k] = v })
   const dark = S.cfg.theme == 'dark', sound = !!S.cfg.sound
   const row = 'flex min-h-14 items-center gap-3 px-4 py-3'
-  const title = 'min-w-0 flex-1 text-[15px] font-medium'
-  const value = 'shrink-0 text-[13px] tabular-nums text-muted-foreground'
+  const title = 'min-w-0 flex-1 text-[0.9375rem] font-medium'
+  const value = 'shrink-0 text-[0.8125rem] tabular-nums text-muted-foreground'
   const iconBtn = 'shrink-0 text-muted-foreground hover:text-foreground'
-  const group = 'mb-2 px-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground'
+  const group = 'mb-2 px-1 text-[0.75rem] font-semibold uppercase tracking-wide text-muted-foreground'
   const card = 'divide-y divide-border/70 overflow-hidden'
   const ts = S.cfg.textSize || 'normal'
   const setTs = v => cfg('textSize', v)
   const tsBtn = v => (
-    <button type="button" aria-pressed={ts == v} onClick={() => setTs(v)}
-      className={cn('cursor-pointer rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors',
-        ts == v ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-accent')}>{tr(v == 'normal' ? 'tsNormal' : v == 'large' ? 'tsLarge' : 'tsXl')}</button>
+    <Button type="button" size="sm" variant={ts == v ? 'default' : 'secondary'} aria-pressed={ts == v} onClick={() => setTs(v)}
+      className="rounded-full px-3 text-[0.8125rem]">{tr(v == 'normal' ? 'tsNormal' : v == 'large' ? 'tsLarge' : 'tsXl')}</Button>
   )
   const importAnki = async () => {
     let raw = ''
@@ -108,16 +107,13 @@ export default function Settings({ onShortcuts }) {
           <span className={title}>{tr('reminder')}</span>
           <span className="flex shrink-0 items-center gap-2">
             <span className={value}>{S.cfg.remindAt || tr('remindOff')}</span>
-            <select aria-label={tr('remindAt')} value={S.cfg.remindAt || ''} onChange={e => cfg('remindAt', e.target.value)}
-              className="h-9 rounded-xl border border-border/70 bg-input px-2 text-[13px] outline-none">
-              {times.map(t => <option key={t || 'off'} value={t}>{t || tr('remindOff')}</option>)}
-            </select>
+            <TimePicker value={S.cfg.remindAt || ''} onChange={v => cfg('remindAt', v)} times={times} offLabel={tr('remindOff')} ariaLabel={tr('remindAt')} />
           </span>
         </div>
         <div className={row}>
           <span className="min-w-0 flex-1">
             <span className={title}>{tr('remindNext')}</span>
-            <span className="block text-[12px] leading-relaxed text-muted-foreground">{tr('remindTask')}</span>
+            <span className="block text-[0.75rem] leading-relaxed text-muted-foreground">{tr('remindTask')}</span>
           </span>
           <span className={value}>{nextRun || S.cfg.remindAt || tr('remindOff')}</span>
           <Button size="sm" variant="outline" className="shrink-0" onClick={doTestReminder}>{tr('remindTest')}</Button>
@@ -132,7 +128,7 @@ export default function Settings({ onShortcuts }) {
           <Button variant="ghost" size="icon-sm" title={tr('qcKey')} aria-label={tr('qcKey')} aria-pressed={!!S.cfg.quick} className={iconBtn}
             onClick={toggleQuick}><KeyboardIcon className="size-[19px]" /></Button>
         </div>
-        <p className="px-4 pb-3 text-[12px] leading-relaxed text-muted-foreground">{tr('qcKey')} · {tr('cronCapture')}</p>
+        <p className="px-4 pb-3 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('qcKey')} · {tr('cronCapture')}</p>
       </Card>
 
       <p className={cn(group, 'mt-6')}>{tr('grpData')}</p>
@@ -157,19 +153,19 @@ export default function Settings({ onShortcuts }) {
         <div className={row}>
           <span className="min-w-0 flex-1">
             <span className={title}>{tr('anki')}</span>
-            <span className="block text-[12px] leading-relaxed text-muted-foreground">{tr('ankiHint')}</span>
+            <span className="block text-[0.75rem] leading-relaxed text-muted-foreground">{tr('ankiHint')}</span>
           </span>
           <Button size="sm" variant="outline" className="shrink-0" onClick={importAnki}>{tr('importJson')}</Button>
         </div>
-        {!!msg && <p className="px-4 py-3 text-[13px] text-success">{msg}</p>}
+        {!!msg && <p className="px-4 py-3 text-[0.8125rem] text-success">{msg}</p>}
       </Card>
 
       <p className={cn(group, 'mt-6')}>{tr('grpHelp')}</p>
       <Card className={card}>
-        <button type="button" onClick={onShortcuts} className={cn(row, 'w-full cursor-pointer text-start transition-colors hover:bg-accent/50')}>
+        <Button variant="ghost" onClick={onShortcuts} className={cn(row, 'h-auto w-full justify-between rounded-none text-start font-normal hover:bg-accent/50')}>
           <span className={title}>{tr('shortcuts')}</span>
           <span className="shrink-0 text-muted-foreground"><KeyboardIcon className="size-[19px]" /></span>
-        </button>
+        </Button>
       </Card>
     </div>
   )

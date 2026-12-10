@@ -8,7 +8,7 @@ import { BookOpenIcon } from '../../components/icons/book-open'
 const Row = ({ done, children }) => (<div className="flex items-start gap-2 py-0.5">
   <span className={cn('mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2 border-border', done && 'border-success bg-success')}>
     {done && <CheckIcon className="size-2 text-white" strokeWidth={3.5} />}</span>
-  <span className={cn('min-w-0 flex-1 text-[13px] leading-snug', done && 'text-muted-foreground line-through')}>{children}</span></div>)
+  <span className={cn('min-w-0 flex-1 text-[0.8125rem] leading-snug', done && 'text-muted-foreground line-through')}>{children}</span></div>)
 export default function HistPlan() {
   const { S, tr, nf, fd } = useApp(), [open, setOpen] = useState('')
   const d = today(), find = id => S.tasks.find(t => t.id == id)
@@ -21,17 +21,17 @@ export default function HistPlan() {
     return (<Card key={k} className="p-4 md:p-5">
       <div role="button" tabIndex={0} onClick={() => setOpen(on ? '' : k)} className="flex cursor-pointer flex-wrap items-center gap-2">
         <b className="text-sm">{fd(k)}</b>
-        <span className="text-[12px] tabular-nums text-muted-foreground">{nf(n)} / {nf(mits.length)} {tr('planTasksDone')}</span>
+        <span className="text-[0.75rem] tabular-nums text-muted-foreground">{nf(n)} / {nf(mits.length)} {tr('planTasksDone')}</span>
         <Badge className="ms-auto shrink-0 tabular-nums">{nf((p.ticks?.am || []).length + (p.ticks?.pm || []).length)} {tr('routines')}</Badge>
         <CircleIcon className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', on && 'rotate-90')} />
       </div>
       {on && <div className="mt-3 space-y-3 border-t border-border/60 pt-3">
-        {!!p.frog && <div><p className="mb-1 text-[12px] text-muted-foreground">{tr('planFrog')}</p><Row done={!!find(p.frog)?.done}>{find(p.frog)?.title || tr('none')}</Row></div>}
-        {!!mits.length && <div><p className="mb-1 text-[12px] text-muted-foreground">{tr('threeTasks')}</p>{mits.map(t => <Row key={t.id} done={!!t.done}>{t.title}</Row>)}</div>}
-        {!!(p.acts || []).length && <div><p className="mb-1 text-[12px] text-muted-foreground">{tr('actsTitle')}</p>{p.acts.map(x => <Row key={x.id} done={!!x.done}>{x.text}</Row>)}</div>}
-        {!!(p.skip || []).length && <div><p className="mb-1 text-[12px] text-muted-foreground">{tr('skipTitle')}</p>{p.skip.map(x => <Row key={x.id} done={!!x.done}>{x.text}</Row>)}</div>}
-        {!!(ticks.am || []).length && <div><p className="mb-1 text-[12px] text-muted-foreground">{tr('routineAm')}</p>{(ticks.am || []).map(id => <Row key={id} done>{routines.find(r => r.id == id)?.text || '—'}</Row>)}</div>}
-        {!!(ticks.pm || []).length && <div><p className="mb-1 text-[12px] text-muted-foreground">{tr('routinePm')}</p>{(ticks.pm || []).map(id => <Row key={id} done>{routines.find(r => r.id == id)?.text || '—'}</Row>)}</div>}
+        {!!p.frog && <div><p className="mb-1 text-[0.75rem] text-muted-foreground">{tr('planFrog')}</p><Row done={!!find(p.frog)?.done}>{find(p.frog)?.title || tr('none')}</Row></div>}
+        {!!mits.length && <div><p className="mb-1 text-[0.75rem] text-muted-foreground">{tr('threeTasks')}</p>{mits.map(t => <Row key={t.id} done={!!t.done}>{t.title}</Row>)}</div>}
+        {!!(p.acts || []).length && <div><p className="mb-1 text-[0.75rem] text-muted-foreground">{tr('actsTitle')}</p>{p.acts.map(x => <Row key={x.id} done={!!x.done}>{x.text}</Row>)}</div>}
+        {!!(p.skip || []).length && <div><p className="mb-1 text-[0.75rem] text-muted-foreground">{tr('skipTitle')}</p>{p.skip.map(x => <Row key={x.id} done={!!x.done}>{x.text}</Row>)}</div>}
+        {!!(ticks.am || []).length && <div><p className="mb-1 text-[0.75rem] text-muted-foreground">{tr('routineAm')}</p>{(ticks.am || []).map(id => <Row key={id} done>{routines.find(r => r.id == id)?.text || '—'}</Row>)}</div>}
+        {!!(ticks.pm || []).length && <div><p className="mb-1 text-[0.75rem] text-muted-foreground">{tr('routinePm')}</p>{(ticks.pm || []).map(id => <Row key={id} done>{routines.find(r => r.id == id)?.text || '—'}</Row>)}</div>}
       </div>}
     </Card>) })}</div>)
 }

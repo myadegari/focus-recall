@@ -15,10 +15,10 @@ export default function HistTasks() {
       <div className="mb-3 flex items-center justify-between gap-2"><b className="text-sm">{d ? fd(d) : tr('none')}</b><Badge className="tabular-nums">{nf(list.length)}</Badge></div>
       <div className="space-y-1">{list.map(t => (<div key={t.id} className="group/row flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-accent/50">
         <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: QC[t.q] || 'var(--muted-foreground)' }} />
-        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{t.title}</span>
-        <span className="shrink-0 text-[12px] text-muted-foreground">{tr(t.q || 'todo')}</span>
-        <Button size="sm" variant="ghost" onClick={() => restore(t.id)} className="h-7 shrink-0 px-2 text-[12px]">{tr('restore')}</Button>
-        <button onClick={() => del(t.id)} aria-label={tr('delete')} className="cursor-pointer rounded-full p-1 text-muted-foreground opacity-0 transition-colors hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><TrashIcon className="size-3.5" /></button>
+        <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted-foreground">{t.title}</span>
+        <span className="shrink-0 text-[0.75rem] text-muted-foreground">{tr(t.q || 'todo')}</span>
+        <Button size="sm" variant="ghost" onClick={() => restore(t.id)} className="h-7 shrink-0 px-2 text-[0.75rem]">{tr('restore')}</Button>
+        <Button variant="ghost" size="icon-xs" onClick={() => del(t.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><TrashIcon className="size-3.5" /></Button>
       </div>))}</div>
     </Card>) })}</div>)
 }

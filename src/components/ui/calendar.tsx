@@ -75,7 +75,7 @@ export function Calendar({ value, defaultValue = null, onChange, min, max, markW
   return (
     <div className={cn("rounded-[14px] border border-border bg-card p-3 shadow-overlay", compact ? "w-[min(220px,calc(100vw-2rem))]" : "w-[min(260px,calc(100vw-2rem))]", className)}>
       <div className="flex items-center justify-between gap-2 ps-1.5">
-        <span className={cn("font-semibold tracking-[-.01em]", compact ? "text-[13px]" : "text-[15px]")}>
+        <span className={cn("font-semibold tracking-[-.01em]", compact ? "text-[0.8125rem]" : "text-[0.9375rem]")}>
           {monthName} {num(view.y)}
         </span>
         <div className="flex gap-0.5">
@@ -85,7 +85,7 @@ export function Calendar({ value, defaultValue = null, onChange, min, max, markW
       </div>
       <div className={cn("mt-2 grid grid-cols-7 overflow-hidden text-center", compact ? "gap-px" : "gap-0.5")} role="grid">
         {weekdays.map((d, i) => (
-          <span key={`${d}${i}`} className={cn("py-1.5 text-[12px] font-medium text-muted-foreground/80", compact && "text-[12px]")} aria-hidden>{d}</span>
+          <span key={`${d}${i}`} className={cn("py-1.5 text-[0.75rem] font-medium text-muted-foreground/80", compact && "text-[0.75rem]")} aria-hidden>{d}</span>
         ))}
         {cells.map((d, i) => {
           if (d === null) return <span key={`e${i}`} className={compact ? "h-7" : "h-9"} />;
@@ -107,7 +107,7 @@ export function Calendar({ value, defaultValue = null, onChange, min, max, markW
               onClick={() => pick(d)}
               className={cn(
                 "flex w-full min-w-0 cursor-pointer items-center justify-center rounded-lg leading-none whitespace-nowrap tabular-nums transition-colors",
-                compact ? "h-7 text-[12px]" : "h-9 text-[13px]",
+                compact ? "h-7 text-[0.75rem]" : "h-9 text-[0.8125rem]",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-card",
                 isSel && "bg-primary font-semibold text-primary-foreground",
                 !isSel && isToday && "ring-1 ring-inset ring-foreground/40",

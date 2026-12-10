@@ -8,7 +8,7 @@ import { PlusIcon } from '../components/icons/plus'
 import { useApp, today, QC, uid, INT, DOW, tagKey, jsDay, runsOn } from '../store'
 import { useOptionalToast } from '../components/ui/toast'
 import TaskGuide from '../components/TaskGuide'
-import { Button, Card, Input, Badge, PageHeader, cn } from '../ui'
+import { Button, Card, Input, Badge, PageHeader, cn, Label } from '../ui'
 import { Textarea } from '../components/ui/textarea'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select'
 const ORDER = { do: 0, plan: 1, delegate: 2, drop: 3 }, CAP = 8, SLOTS = [0, 1, 2]
@@ -59,74 +59,73 @@ export default function Today() {
         <Card className="p-5 md:p-6">
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_14rem] md:items-center md:gap-8">
             <div className="min-w-0">
-              <h2 className="text-[17px] font-semibold tracking-[-.01em]">{tr('frog')}</h2>
-              <p className="mt-1 max-w-lg text-[13px] leading-relaxed text-muted-foreground">{tr('frogSub')}</p>
+              <h2 className="text-[1.0625rem] font-semibold tracking-[-.01em]">{tr('frog')}</h2>
+              <p className="mt-1 max-w-lg text-[0.8125rem] leading-relaxed text-muted-foreground">{tr('frogSub')}</p>
               <div className="mt-4">
                 {frog && !changing ? (
                   <div className="rounded-2xl bg-background/40 px-4 py-4 ring-1 ring-border/60">
                     <div className="flex items-start gap-2.5">
                       <span aria-hidden className="mt-[9px] size-2.5 shrink-0 rounded-full" style={{ background: QC[frog.q] }} />
-                      <p className={cn('min-w-0 flex-1 text-[17px] font-semibold leading-snug tracking-[-.01em]', frog.done && 'text-muted-foreground line-through')}>{ttl(frog)}</p>
+                      <p className={cn('min-w-0 flex-1 text-[1.0625rem] font-semibold leading-snug tracking-[-.01em]', frog.done && 'text-muted-foreground line-through')}>{ttl(frog)}</p>
                     </div>
                     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 ps-5">
-                      <p className="me-auto flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted-foreground">
+                      <p className="me-auto flex flex-wrap items-center gap-x-1.5 text-[0.75rem] text-muted-foreground">
                         <span>{tr(frog.q)}</span>
                         {!!frog.est && <><span aria-hidden>·</span><span className="tabular-nums">{nf(frog.est)} {tr('minShort')}</span></>}
                         {!!frog.tag && <><span aria-hidden>·</span><span className="font-medium text-primary">{tr(tagKey(frog.tag))}</span></>}
                       </p>
-                      {<button type="button" onClick={() => setChanging(true)} className="cursor-pointer text-[12px] font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline">{tr('change')}</button>}
+                      {<Button type="button" variant="link" size="sm" onClick={() => setChanging(true)} className="h-auto px-0 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">{tr('change')}</Button>}
                       {frog.done && !frog.src && !S.items.some(i => i.title == frog.title) && (
                         <Button variant="outline" size="sm" onClick={() => addReading(frog)}><BookOpenIcon className="size-3.5" />{tr('addToReading')}</Button>
                       )}
                       {frog.done ? (
-                        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success"><CheckIcon className="size-4" />{tr('done')}</span>
+                        <span className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-success"><CheckIcon className="size-4" />{tr('done')}</span>
                       ) : (
                         <Button size="sm" onClick={() => setStatus(frog.id, 'done')}><CheckIcon className="size-3.5" />{tr('markDone')}</Button>
                       )}
                     </div>
                   </div>
                 ) : !options(frog).length ? (
-                  <p className="max-w-md text-[13px] leading-relaxed text-muted-foreground">{tr('noTasksToday')}</p>
+                  <p className="max-w-md text-[0.8125rem] leading-relaxed text-muted-foreground">{tr('noTasksToday')}</p>
                 ) : (
                   <div className="flex flex-wrap items-center gap-3">
                     <Select value={frog ? p.frog : 'none'} onValueChange={v => { if (v == '__new') return setAdd('frog'); setPlan({ frog: v == 'none' ? '' : v }); setChanging(false) }}>
                       <SelectTrigger className="h-11 w-full sm:max-w-sm" aria-label={tr('frog')}><SelectValue /></SelectTrigger>
                       <SelectContent><SelectItem value="none">{tr('chooseTask')}</SelectItem><SelectItem value="__new" className="font-medium text-primary"><PlusIcon className="size-4" />{tr('newTask')}</SelectItem>{options(frog).map(t => <SelectItem key={t.id} value={t.id}>{ttl(t)}</SelectItem>)}</SelectContent>
                     </Select>
-                    {frog && <button type="button" onClick={() => setChanging(false)} className="cursor-pointer text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">{tr('close')}</button>}
+                    {frog && <Button type="button" variant="ghost" size="sm" onClick={() => setChanging(false)} className="text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground">{tr('close')}</Button>}
                   </div>
                 )}
               </div>
             </div>
-            <p className="max-w-[18rem] border-t border-border/60 pt-3 text-[12px] leading-relaxed text-muted-foreground md:border-s md:border-t-0 md:ps-6 md:pt-0">{tr('focus90')}</p>
+            <p className="max-w-[18rem] border-t border-border/60 pt-3 text-[0.75rem] leading-relaxed text-muted-foreground md:border-s md:border-t-0 md:ps-6 md:pt-0">{tr('focus90')}</p>
           </div>
         </Card>
       </div>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card className="p-5 md:p-6">
           <div>
-            <h2 className="text-[17px] font-semibold tracking-[-.01em]">{tr('rpm')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('rpmSub')}</p>
+            <h2 className="text-[1.0625rem] font-semibold tracking-[-.01em]">{tr('rpm')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('rpmSub')}</p>
           </div>
           <div className="mt-4 space-y-3">
-            {['want', 'why', 'step'].map((k, i) => (<label key={k} className="block">
-              <span className="mb-1.5 flex items-center gap-2 text-[12px] text-muted-foreground"><b className="tabular-nums">{nf(i + 1)}</b>{tr(k)}</span>
-              <Textarea rows={2} defaultValue={p[k] || ''} onBlur={e => answer(k, e.target.value)} className="min-h-0 rounded-[12px] py-2 text-[14px]" />
-            </label>))}
+            {['want', 'why', 'step'].map((k, i) => (<div key={k}><Label htmlFor={'rpm-' + k} className="mb-1.5 flex items-center gap-2"><b className="tabular-nums">{nf(i + 1)}</b>{tr(k)}</Label>
+              <Textarea id={'rpm-' + k} rows={2} defaultValue={p[k] || ''} onBlur={e => answer(k, e.target.value)} className="min-h-0 rounded-[12px] py-2 text-[0.875rem]" />
+            </div>))}
           </div>
         </Card>
         <Card className="p-6">
           <div>
-            <h2 className="text-[17px] font-semibold tracking-[-.01em]">{tr('three')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('threeSub')}</p>
+            <h2 className="text-[1.0625rem] font-semibold tracking-[-.01em]">{tr('three')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('threeSub')}</p>
           </div>
           <div className="mt-4 space-y-2">
             {SLOTS.map(i => { const t = mits[i]
               return (<div key={i} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-background/30 px-2.5 py-2">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-bold tabular-nums text-muted-foreground">{nf(i + 1)}</span>
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[0.75rem] font-bold tabular-nums text-muted-foreground">{nf(i + 1)}</span>
                 <Select value={t ? (p.mits || [])[i] : 'none'} onValueChange={v => { if (v == '__new') return setAdd(i); setSlot(i, v) }}>
                   <SelectTrigger className="h-8 min-w-0 flex-1 border-0 bg-transparent" aria-label={tr('three')}><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="none">{tr('slot')}</SelectItem><SelectItem value="__new" className="font-medium text-primary"><PlusIcon className="size-4" />{tr('newTask')}</SelectItem>{options(t).map(x => <SelectItem key={x.id} value={x.id}>{ttl(x)}</SelectItem>)}</SelectContent>
                 </Select>
-                {t && t.tag && <span className={cn('shrink-0 text-[12px] font-medium', t.done ? 'text-muted-foreground' : 'text-primary')}>{tr(tagKey(t.tag))}</span>}
+                {t && t.tag && <span className={cn('shrink-0 text-[0.75rem] font-medium', t.done ? 'text-muted-foreground' : 'text-primary')}>{tr(tagKey(t.tag))}</span>}
                 {t && <Input inputMode="numeric" className="h-8 w-14 rounded-xl px-2 text-center text-xs tabular-nums" aria-label={tr('estimate')} defaultValue={t.est ? nf(t.est) : ''} key={t.id + ':' + (t.est || '')} onBlur={e => setEst(t.id, e.target.value)} />}
                 {t && !t.done && <Button variant="ghost" size="icon-sm" title={tr('markDone')} aria-label={tr('markDone')} onClick={() => setStatus(t.id, 'done')}><CheckIcon className="size-4" /></Button>}
                 {t && t.done && <CheckIcon className="size-4 shrink-0 text-success" />}
@@ -134,47 +133,47 @@ export default function Today() {
           </div>
           <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground"><span>{tr('estTotal')}</span>
             <b className="tabular-nums text-foreground">{nf(est)} {tr('minShort')} · {nf(doneN)}/{nf(picked.length || 0)}</b></div>
-          {left == 0 && picked.length > 0 && <p className="mt-2 text-[13px] text-success">{tr('allThree')}</p>}
+          {left == 0 && picked.length > 0 && <p className="mt-2 text-[0.8125rem] text-success">{tr('allThree')}</p>}
         </Card>
       </div>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card className="p-5 md:p-6">
           <div>
-            <h2 className="text-[17px] font-semibold tracking-[-.01em]">{tr('moodTitle')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('moodSub')}</p>
+            <h2 className="text-[1.0625rem] font-semibold tracking-[-.01em]">{tr('moodTitle')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('moodSub')}</p>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">{[1, 2, 3, 4].map(n => <Button key={n} variant="outline" size="sm" onClick={() => setPlan({ mood: p.mood == n ? 0 : n })} className={cn(p.mood == n && 'border-primary/60 bg-primary/15 text-foreground ring-1 ring-primary/30')}>{tr('mood' + n)}</Button>)}</div>
           <div className="mt-4 space-y-3">
-            {['energy', 'thanks'].map(k => (<label key={k} className="block"><span className="mb-1.5 block text-[12px] text-muted-foreground">{tr(k)}</span>
-              <Input defaultValue={p[k] || ''} onBlur={e => answer(k, e.target.value)} className="h-10 rounded-xl text-sm" /></label>))}
+            {['energy', 'thanks'].map(k => (<div key={k}><Label htmlFor={'mood-' + k} className="mb-1.5 block">{tr(k)}</Label>
+              <Input id={'mood-' + k} defaultValue={p[k] || ''} onBlur={e => answer(k, e.target.value)} className="h-10 rounded-xl text-sm" /></div>))}
           </div>
         </Card>
         <Card className="p-5 md:p-6">
           <div>
-            <h2 className="text-[17px] font-semibold tracking-[-.01em]">{tr('routines')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('routineAm')} · {tr('routinePm')}</p>
+            <h2 className="text-[1.0625rem] font-semibold tracking-[-.01em]">{tr('routines')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('routineAm')} · {tr('routinePm')}</p>
           </div>
           {['am', 'pm'].map(k => { const all = S.routines[k] || []
             return (<div key={k} className="mt-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground">{k == 'am' ? <SunIcon className="size-3.5" /> : <MoonIcon className="size-3.5" />}{tr('routine' + (k == 'am' ? 'Am' : 'Pm'))}
               {all.length > todays(k).length && <span className="font-normal">· {tr('todayOnly')}</span>}
-              <button type="button" onClick={() => setEdit(o => ({ am: k == 'am' ? !o.am : false, pm: k == 'pm' ? !o.pm : false }))} className="ms-auto cursor-pointer text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">{tr(edit[k] ? 'close' : 'routineEdit')}</button></div>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setEdit(o => ({ am: k == 'am' ? !o.am : false, pm: k == 'pm' ? !o.pm : false }))} className="ms-auto h-7 px-2 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">{tr(edit[k] ? 'close' : 'routineEdit')}</Button></div>
             {todays(k).map(r => (<div key={r.id} className="group/row flex items-center gap-2 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-accent/50">
-              <button onClick={() => tick(k, r.id)} aria-label={r.text} className={cn('grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full border-2 border-border transition-colors', on(k).includes(r.id) && 'border-success bg-success')}>
-                {on(k).includes(r.id) && <CheckIcon className="size-2.5 text-white" strokeWidth={3.5} />}</button>
+              <Button variant="ghost" size="icon-xs" onClick={() => tick(k, r.id)} aria-label={r.text} className={cn('size-[18px] shrink-0 rounded-full border-2 border-border p-0 hover:bg-accent', on(k).includes(r.id) && 'border-success bg-success hover:bg-success')}>
+                {on(k).includes(r.id) && <CheckIcon className="size-2.5 text-white" strokeWidth={3.5} />}</Button>
               <span className={cn('min-w-0 flex-1 truncate text-sm', on(k).includes(r.id) && 'text-muted-foreground line-through')}>{r.text}</span>
-              {r.days && r.days.length > 0 && <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{nf(r.days.length)}/{nf(DOW.length)}</span>}
-              <button onClick={() => delRoutine(k, r.id)} aria-label={tr('delete')} className="cursor-pointer rounded-full p-1 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></button>
+              {r.days && r.days.length > 0 && <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(r.days.length)}/{nf(DOW.length)}</span>}
+              <Button variant="ghost" size="icon-xs" onClick={() => delRoutine(k, r.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
             </div>))}
             {!todays(k).length && <p className="px-1.5 text-xs text-muted-foreground">{tr('noneToday')}</p>}
             {edit[k] && all.map(r => (<div key={r.id} className="group/row flex flex-wrap items-center gap-2 rounded-xl px-1.5 py-1.5 hover:bg-accent/50">
               <span className="min-w-0 flex-1 truncate text-sm">{r.text}</span>
-              <div className="flex gap-1">{DOW.map((d, i) => <button key={d} type="button" onClick={() => cycleRoutine(k, r.id)} aria-label={r.text + ' ' + WDF[i]} title={WDF[i]}
-                className={cn('grid size-6 cursor-pointer place-items-center rounded-full text-[12px] transition-colors', runsOn(r, i) ? 'bg-primary/15 text-primary ring-1 ring-primary/30' : 'bg-muted text-muted-foreground hover:text-foreground')}>{WD[i]}</button>)}</div>
-              <button onClick={() => delRoutine(k, r.id)} aria-label={tr('delete')} className="cursor-pointer rounded-full p-1 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></button>
+              <div className="flex gap-1">{DOW.map((d, i) => <Button key={d} type="button" variant="ghost" size="icon-xs" onClick={() => cycleRoutine(k, r.id)} aria-label={r.text + ' ' + WDF[i]} title={WDF[i]} aria-pressed={runsOn(r, i)}
+                className={cn('size-6 rounded-full text-[0.75rem]', runsOn(r, i) ? 'bg-primary/15 text-primary ring-1 ring-primary/30 hover:bg-primary/15 hover:text-primary' : 'bg-muted text-muted-foreground hover:text-foreground')}>{WD[i]}</Button>)}</div>
+              <Button variant="ghost" size="icon-xs" onClick={() => delRoutine(k, r.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
             </div>))}
             {edit[k] && <div className="mt-3 rounded-xl bg-background/40 px-2.5 py-2 ring-1 ring-border/60">
-              <span className="text-[12px] text-muted-foreground">{tr('routineNew')}</span>
-              <div className="mt-1.5 flex gap-1">{DOW.map((d, i) => <button key={d} type="button" aria-pressed={newDays.includes(d)} title={WDF[i]} onClick={() => setNewDays(v => v.includes(d) ? v.filter(x => x != d) : [...v, d])}
-                className={cn('grid size-6 cursor-pointer place-items-center rounded-full text-[12px] transition-colors', newDays.includes(d) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>{WD[i]}</button>)}</div>
+              <span className="text-[0.75rem] text-muted-foreground">{tr('routineNew')}</span>
+              <div className="mt-1.5 flex gap-1">{DOW.map((d, i) => <Button key={d} type="button" variant="ghost" size="icon-xs" aria-pressed={newDays.includes(d)} title={WDF[i]} onClick={() => setNewDays(v => v.includes(d) ? v.filter(x => x != d) : [...v, d])}
+                className={cn('size-6 rounded-full text-[0.75rem]', newDays.includes(d) ? 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>{WD[i]}</Button>)}</div>
             </div>}
             <div className="mt-2 flex gap-2"><Input value={draft(k)} onChange={e => setDraft(k, e.target.value)} onKeyDown={e => e.key == 'Enter' && addRoutine(k)} placeholder={tr('addRoutine')} className="h-9 rounded-xl text-xs" />
               <Button variant="outline" size="icon-sm" onClick={() => addRoutine(k)} aria-label={tr('add')}><PlusIcon className="size-4" /></Button></div>
@@ -184,15 +183,15 @@ export default function Today() {
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card className="p-5 md:p-6">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1"><h2 className="text-[17px] font-semibold tracking-[-.01em]">{tr('actsTitle')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('actsSub')}</p></div>
+            <div className="min-w-0 flex-1"><h2 className="text-[1.0625rem] font-semibold tracking-[-.01em]">{tr('actsTitle')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('actsSub')}</p></div>
             {!!list('acts').length && <Badge className="mt-0.5 shrink-0 tabular-nums">{nf(list('acts').filter(i => i.done).length)} / {nf(list('acts').length)}</Badge>}
           </div>
           <div className="mt-4 space-y-1">
             {list('acts').map(i => (<div key={i.id} className="group/row flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-accent/50">
-              <button onClick={() => toggleItem('acts', i.id)} aria-label={i.text} className={cn('grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full border-2 border-border transition-colors', i.done && 'border-success bg-success')}>
-                {i.done && <CheckIcon className="size-2.5 text-white" strokeWidth={3.5} />}</button>
+              <Button variant="ghost" size="icon-xs" onClick={() => toggleItem('acts', i.id)} aria-label={i.text} className={cn('size-[18px] shrink-0 rounded-full border-2 border-border p-0 hover:bg-accent', i.done && 'border-success bg-success hover:bg-success')}>
+                {i.done && <CheckIcon className="size-2.5 text-white" strokeWidth={3.5} />}</Button>
               <span className={cn('min-w-0 flex-1 text-sm', i.done && 'text-muted-foreground line-through')}>{i.text}</span>
-              <button onClick={() => delItem('acts', i.id)} aria-label={tr('delete')} className="cursor-pointer rounded-full p-1 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></button>
+              <Button variant="ghost" size="icon-xs" onClick={() => delItem('acts', i.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
             </div>))}
             {!list('acts').length && <p className="px-1.5 text-xs text-muted-foreground">{tr('none')}</p>}
             <div className="mt-2 flex gap-2"><Input value={draft('acts')} onChange={e => setDraft('acts', e.target.value)} onKeyDown={e => e.key == 'Enter' && addItem('acts')} placeholder={tr('actsPh')} className="h-9 rounded-xl text-xs" />
@@ -201,13 +200,13 @@ export default function Today() {
         </Card>
         <Card className="p-5 md:p-6">
           <div className="min-w-0">
-            <h2 className="text-[17px] font-semibold tracking-[-.01em]">{tr('skipTitle')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('skipSub')}</p>
+            <h2 className="text-[1.0625rem] font-semibold tracking-[-.01em]">{tr('skipTitle')}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr('skipSub')}</p>
           </div>
           <div className="mt-4 space-y-1">
             {list('skip').map(i => (<div key={i.id} className="group/row flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-accent/50">
               <span aria-hidden className="grid size-[18px] shrink-0 place-items-center rounded-full border-2 border-dashed border-border text-muted-foreground"><XIcon className="size-2.5" strokeWidth={3} /></span>
               <span className="min-w-0 flex-1 text-sm text-muted-foreground">{i.text}</span>
-              <button onClick={() => delItem('skip', i.id)} aria-label={tr('delete')} className="cursor-pointer rounded-full p-1 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></button>
+              <Button variant="ghost" size="icon-xs" onClick={() => delItem('skip', i.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
             </div>))}
             {!list('skip').length && <p className="px-1.5 text-xs text-muted-foreground">{tr('none')}</p>}
             <div className="mt-2 flex gap-2"><Input value={draft('skip')} onChange={e => setDraft('skip', e.target.value)} onKeyDown={e => e.key == 'Enter' && addItem('skip')} placeholder={tr('skipPh')} className="h-9 rounded-xl text-xs" />
@@ -216,16 +215,16 @@ export default function Today() {
         </Card>
       </div>
       <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
-        {['project', 'benefit'].map(k => (<label key={k} className="min-w-0 flex-1"><span className="mb-1.5 block text-[12px] text-muted-foreground">{tr(k)}</span>
-          <Input defaultValue={p[k] || ''} onBlur={e => answer(k, e.target.value)} className="h-10 rounded-xl text-sm" /></label>))}
+        {['project', 'benefit'].map(k => (<div key={k} className="min-w-0 flex-1"><Label htmlFor={'pb-' + k} className="mb-1.5 block">{tr(k)}</Label>
+          <Input id={'pb-' + k} defaultValue={p[k] || ''} onBlur={e => answer(k, e.target.value)} className="h-10 rounded-xl text-sm" /></div>))}
       </Card>
       <Card className="p-5">
         <div className="mb-3 flex items-center justify-between gap-3"><b className="text-sm">{tr('cap')}</b>
           <Badge className="tabular-nums">{nf(S.tasks.filter(t => !t.done).length)}</Badge></div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{Object.entries(QC).map(([k, c]) => { const n = S.tasks.filter(t => t.q == k && !t.done).length
           return (<div key={k} className="rounded-2xl border border-border/70 bg-background/30 p-3">
-            <div className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: c }} /><span className="truncate text-[12px] text-muted-foreground">{tr(k)}</span></div>
-            <div className="mt-2 flex items-baseline gap-1"><b className={cn('text-lg font-bold tabular-nums', n > CAP && 'text-destructive')}>{nf(n)}</b><span className="text-[12px] text-muted-foreground">/ {nf(CAP)}</span></div>
+            <div className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: c }} /><span className="truncate text-[0.75rem] text-muted-foreground">{tr(k)}</span></div>
+            <div className="mt-2 flex items-baseline gap-1"><b className={cn('text-lg font-bold tabular-nums', n > CAP && 'text-destructive')}>{nf(n)}</b><span className="text-[0.75rem] text-muted-foreground">/ {nf(CAP)}</span></div>
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-foreground/10"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, n / CAP * 100)}%`, background: n > CAP ? 'var(--destructive)' : c }} /></div>
           </div>) })}</div>
       </Card>

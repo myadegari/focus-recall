@@ -12,7 +12,7 @@ export default function HistGoals() {
   const groups = PERIODS.map(kind => ({ kind, list: pastPeriods(kind, kind == 'year' ? 2 : 3, d).filter(filled) })).filter(g => g.list.length)
   if (!groups.length) return (<Card className="p-4"><Empty className="p-2 md:p-4"><EmptyHeader><EmptyMedia variant="icon"><TargetIcon className="size-5" /></EmptyMedia><EmptyTitle className="text-sm font-normal text-muted-foreground">{tr('histEmpty')}</EmptyTitle></EmptyHeader></Empty></Card>)
   return (<div className="space-y-6">{groups.map(g => (<div key={g.kind}>
-    <h2 className="mb-2.5 text-[13px] font-semibold text-muted-foreground">{tr(TABS[g.kind])}</h2>
+    <h2 className="mb-2.5 text-[0.8125rem] font-semibold text-muted-foreground">{tr(TABS[g.kind])}</h2>
     <div className="space-y-4">{g.list.map(k => <PeriodReview key={k} k={k} target={periodOf(g.kind, d)} />)}</div>
   </div>))}</div>)
 }

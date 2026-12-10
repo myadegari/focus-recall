@@ -18,7 +18,7 @@ export default function History({ tab: given, onTab }) {
   return (<div>
     <PageHeader title={tr('history')} sub={tr(active[2] || 'histSub')} />
     <Tabs value={tab} onValueChange={set}><TabsList className="mb-4 grid w-full grid-cols-5 sm:inline-flex sm:w-auto">
-      {TABS.map(([k, label]) => <TabsTrigger key={k} value={k} className="justify-center px-2 text-[12px] sm:flex-none sm:px-3 sm:text-[13px]">{tr(label)}</TabsTrigger>)}
+      {TABS.map(([k, label]) => <TabsTrigger key={k} value={k} className="justify-center px-2 text-[0.75rem] sm:flex-none sm:px-3 sm:text-[0.8125rem]">{tr(label)}</TabsTrigger>)}
     </TabsList></Tabs>
     <HistWeek />
     <Swap key={tab} still={vt()} data-tab-panel><View k={tab} /></Swap>

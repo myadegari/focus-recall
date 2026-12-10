@@ -10,7 +10,7 @@ import { BookOpenIcon } from '../components/icons/book-open'
 import { useApp, INT, R, today, addDays, diff, uid, toDate, toISO } from '../store'
 import { bookStats } from '../lib/report'
 import { BOOK_LABELS, labelKey, leaves, leafOf, leafName, genUnits } from '../lib/books'
-import { Button, Card, Badge, PageHeader, Tabs, TabsList, TabsTrigger, cn } from '../ui'
+import { Button, Card, Badge, Input, PageHeader, Tabs, TabsList, TabsTrigger, cn } from '../ui'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select'
 import { UnitSelect } from '../components/StudyPick'
 import { InputGroup, InputGroupInput, InputGroupAddon, InputGroupButton } from '../components/ui/input-group'
@@ -20,8 +20,8 @@ function Curve({ it }) {
   const { tr, nf } = useApp(), W = 640, H = 250, p = 34, x = t => p + t / 65 * (W - 2 * p), y = r => H - p - r * (H - 2 * p)
   const path = revs => { let d = ''; for (let t = 0; t <= 65; t += .5) d += (t ? 'L' : 'M') + x(t).toFixed(1) + ',' + y(R(revs, t)).toFixed(1); return d }, now = Math.min(65, Math.max(0, diff(today(), it.date)))
   return (<div><svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ direction: 'ltr' }}>
-    {[0, .25, .5, .75, 1].map(v => <g key={v}><line x1={p} x2={W - p} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray="2 6" /><text x="2" y={y(v) + 4} fontSize="11" fill="var(--muted-foreground)">{nf(v * 100)}%</text></g>)}
-    {[0, 15, 30, 45, 60].map(t => <text key={t} x={x(t) - 8} y={H - 10} fontSize="11" fill="var(--muted-foreground)">{nf(t)}</text>)}
+    {[0, .25, .5, .75, 1].map(v => <g key={v}><line x1={p} x2={W - p} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray="2 6" /><text x="2" y={y(v) + 4} fontSize="12" fill="var(--muted-foreground)">{nf(v * 100)}%</text></g>)}
+    {[0, 15, 30, 45, 60].map(t => <text key={t} x={x(t) - 8} y={H - 10} fontSize="12" fill="var(--muted-foreground)">{nf(t)}</text>)}
     <path d={path([])} fill="none" stroke="var(--destructive)" strokeWidth="2" strokeDasharray="5 5" opacity=".7" />
     <motion.path key={it.id} d={path(INT)} fill="none" stroke="var(--primary)" strokeWidth="3.5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.4, ease: 'easeOut' }} />
     {INT.map(n => <circle key={n} cx={x(n)} cy={y(R(INT, n))} r="4" fill="var(--primary)" />)}
@@ -39,7 +39,7 @@ function Marks({ it, onToggle }) {
     const skin = cn('gap-1.5 rounded-full px-3 py-1.5 text-xs', st == 'd' && 'bg-success/15 text-success', st == 'due' && 'border-destructive/40 bg-destructive/10 text-destructive')
     // Clicking a mark is how a review you already did (before using the app) gets recorded.
     return onToggle
-      ? <button key={n} type="button" onClick={() => onToggle(i)} aria-pressed={!!it.done[i]} title={tr('markRev')} className={cn('cursor-pointer transition-opacity hover:opacity-80', skin)}>{face}</button>
+      ? <Button key={n} type="button" size="xs" variant="secondary" onClick={() => onToggle(i)} aria-pressed={!!it.done[i]} title={tr('markRev')} className={cn('h-auto rounded-full px-3 py-1.5 font-normal transition-opacity hover:opacity-80', skin)}>{face}</Button>
       : <Badge key={n} className={skin}>{face}</Badge> })}</div>)
 }
 const TABS = { log: 'tabLog', lib: 'tabLib' }
@@ -102,15 +102,13 @@ export default function Reading({ goto, tab: given, onTab }) {
           <div className="space-y-0.5">{books.map(b => { const st = bookStats(b, items, l => leafName(b, l, tr, nf))
             return (<div key={b.id} role="button" tabIndex={0} onClick={() => { setBookSel(b.id); setSel(null) }}
               className={cn('cursor-pointer rounded-xl px-2 py-2 transition-colors hover:bg-accent/50', b.id == bookSel && 'bg-accent/60')}>
-              <div className="flex items-center justify-between gap-2"><span className="min-w-0 flex-1 truncate text-[13px] font-medium">{b.title}</span><span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{nf(Math.round(st.pct * 100))}%</span></div>
-              <div className="mt-1.5 flex items-center gap-2"><div className="h-1 flex-1 overflow-hidden rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${st.pct * 100}%` }} /></div><span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{nf(st.read)}/{nf(st.total)}</span></div>
+              <div className="flex items-center justify-between gap-2"><span className="min-w-0 flex-1 truncate text-[0.8125rem] font-medium">{b.title}</span><span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(Math.round(st.pct * 100))}%</span></div>
+              <div className="mt-1.5 flex items-center gap-2"><div className="h-1 flex-1 overflow-hidden rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${st.pct * 100}%` }} /></div><span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(st.read)}/{nf(st.total)}</span></div>
             </div>) })}</div>
           {!books.length && <p className="px-1 pb-2 pt-1 text-xs leading-relaxed text-muted-foreground">{tr('noBooks')}</p>}
           <div className="mt-2 space-y-2 border-t border-border/60 pt-2.5">
-            <input value={bt} onChange={e => setBt(e.target.value)} onKeyDown={e => e.key == 'Enter' && addBook()} placeholder={tr('addBook')}
-              className="h-9 w-full rounded-xl border border-border/70 bg-input px-3 text-[13px] outline-none focus:border-primary/60" />
-            <div className="flex gap-2"><input value={au} onChange={e => setAu(e.target.value)} onKeyDown={e => e.key == 'Enter' && addBook()} placeholder={tr('authorPh')}
-              className="h-9 min-w-0 flex-1 rounded-xl border border-border/70 bg-input px-3 text-[13px] outline-none focus:border-primary/60" />
+            <Input value={bt} onChange={e => setBt(e.target.value)} onKeyDown={e => e.key == 'Enter' && addBook()} placeholder={tr('addBook')} aria-label={tr('addBook')} className="h-9 rounded-xl text-[0.8125rem]" />
+            <div className="flex gap-2"><Input value={au} onChange={e => setAu(e.target.value)} onKeyDown={e => e.key == 'Enter' && addBook()} placeholder={tr('authorPh')} aria-label={tr('authorPh')} className="h-9 min-w-0 flex-1 rounded-xl text-[0.8125rem]" />
               <Button onClick={addBook} aria-label={tr('addBook')} className="h-9 shrink-0 px-3"><PlusIcon className="size-4" /></Button></div>
           </div>
         </Card>
@@ -119,7 +117,7 @@ export default function Reading({ goto, tab: given, onTab }) {
           <div className="space-y-2">{loose.map(i => (<motion.div key={i.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <div role="button" tabIndex={0} onClick={() => { setSel(i.id); setBookSel(null) }}
               className={cn('cursor-pointer rounded-xl p-2 transition-colors hover:bg-accent/50', i.id == sel && 'bg-accent/60')}>
-              <b className="mb-2 block truncate text-[13px]">{i.title}</b>
+              <b className="mb-2 block truncate text-[0.8125rem]">{i.title}</b>
               <div className="flex gap-1.5">{INT.map((n, j) => <span key={j} className={cn('h-1.5 flex-1 rounded-full bg-muted-foreground/20', i.done[j] && 'bg-success', !i.done[j] && addDays(i.date, n) <= today() && 'bg-destructive')} />)}</div>
             </div></motion.div>))}
             {!loose.length && <p className="px-1 pb-1 text-xs text-muted-foreground">{tr('noRead')}</p>}
@@ -133,53 +131,49 @@ export default function Reading({ goto, tab: given, onTab }) {
           {(() => { const st = bookStats(book, items, l => leafName(book, l, tr, nf))
             return (<>
               <div className="my-5 grid grid-cols-3 gap-2 sm:gap-3">{[[nf(Math.round(st.pct * 100)) + tr('pct'), tr('readPct')], [nf(Math.round(st.revPct * 100)) + tr('pct'), tr('revPct')], [nf(st.min) + ' ' + tr('minutes'), tr('timeSpent')]].map(([v, l]) => (
-                <div key={l} className="min-w-0 rounded-2xl border border-border/70 bg-background/30 p-3 sm:p-4"><b className="block text-lg font-bold tabular-nums sm:text-xl">{v}</b><span className="mt-1 block text-[12px] leading-tight text-muted-foreground">{l}</span></div>))}</div>
+                <div key={l} className="min-w-0 rounded-2xl border border-border/70 bg-background/30 p-3 sm:p-4"><b className="block text-lg font-bold tabular-nums sm:text-xl">{v}</b><span className="mt-1 block text-[0.75rem] leading-tight text-muted-foreground">{l}</span></div>))}</div>
               <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${st.pct * 100}%` }} /></div>
-              {!!st.low.length && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{tr('lagging')}: {st.low.slice(0, 4).map(x => x.title).join(' · ')}</p>}
+              {!!st.low.length && <p className="mt-3 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('lagging')}: {st.low.slice(0, 4).map(x => x.title).join(' · ')}</p>}
               {!!ls.length && (<div className="mt-4 rounded-2xl border border-border/70 p-3">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <b className="text-sm tabular-nums">{nf(st.read)} / {nf(st.total)}</b>
-                  <span className="text-[12px] text-muted-foreground">{tr('remaining')} {nf(Math.max(0, st.total - st.read))} · {tr(labelKey(book))}</span>
+                  <span className="text-[0.75rem] text-muted-foreground">{tr('remaining')} {nf(Math.max(0, st.total - st.read))} · {tr(labelKey(book))}</span>
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                   <UnitSelect book={book} value={uSel} onChange={setUSel} className="min-w-40" />
                   <DatePicker className="w-36" locale={S.cfg.lang} value={toDate(uDate)} onChange={dt => setUDate(toISO(dt))} />
-                  <input value={uMin} onChange={e => setUMin(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('minutes')} aria-label={tr('minutes')} inputMode="numeric"
-                    className="h-8 w-16 rounded-lg border border-border/70 bg-input px-2 text-[12px] tabular-nums outline-none focus:border-primary/60" />
-                  <Button onClick={() => logUnit()} disabled={!uSel} className="h-8 shrink-0 px-3 text-[12px]">{tr('logReading')}</Button>
+                  <Input value={uMin} onChange={e => setUMin(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('minutes')} aria-label={tr('minutes')} inputMode="numeric" className="h-8 w-16 rounded-lg px-2 text-[0.75rem] tabular-nums" />
+                  <Button onClick={() => logUnit()} disabled={!uSel} className="h-8 shrink-0 px-3 text-[0.75rem]">{tr('logReading')}</Button>
                 </div>
                 <div className="mt-3 flex max-h-44 flex-wrap gap-1.5 overflow-auto">
                   {ls.map(l => { const i = loggedOf(l.key), name = leafName(book, l, tr, nf)
-                    return (<button key={l.key} type="button" aria-pressed={!!i} onClick={() => (i ? setOpenSec(i.id) : logUnit(l.key))}
-                      className={cn('max-w-full cursor-pointer truncate rounded-full border px-2.5 py-1 text-[12px] transition-colors', i ? 'border-success/40 bg-success/10 text-success' : 'border-border/70 text-muted-foreground hover:bg-accent/60 hover:text-foreground')}>{name}</button>) })}
+                    return (<Button key={l.key} type="button" size="xs" variant="outline" aria-pressed={!!i} onClick={() => (i ? setOpenSec(i.id) : logUnit(l.key))}
+                      className={cn('h-auto max-w-full truncate rounded-full px-2.5 py-1 font-normal', i ? 'border-success/40 bg-success/10 text-success hover:bg-success/10 hover:text-success' : 'text-muted-foreground')}>{name}</Button>) })}
                 </div>
               </div>)}
               <div className="mt-5 space-y-2 border-t border-border/60 pt-4">
                 {!ls.length && <div className="flex flex-wrap gap-2">
-                  <input value={sec} onChange={e => setSec(e.target.value)} onKeyDown={e => e.key == 'Enter' && addSec()} placeholder={tr('sectionPh')}
-                    className="h-10 min-w-40 flex-1 rounded-xl border border-border/70 bg-input px-3 text-[13px] outline-none focus:border-primary/60" />
-                  <input value={page} onChange={e => setPage(e.target.value.replace(/[^0-9]/g, ''))} onKeyDown={e => e.key == 'Enter' && addSec()} placeholder={tr('page')} inputMode="numeric"
-                    className="h-10 w-20 rounded-xl border border-border/70 bg-input px-3 text-[13px] outline-none focus:border-primary/60" />
+                  <Input value={sec} onChange={e => setSec(e.target.value)} onKeyDown={e => e.key == 'Enter' && addSec()} placeholder={tr('sectionPh')} aria-label={tr('sectionPh')} className="h-10 min-w-40 flex-1 rounded-xl text-[0.8125rem]" />
+                  <Input value={page} onChange={e => setPage(e.target.value.replace(/[^0-9]/g, ''))} onKeyDown={e => e.key == 'Enter' && addSec()} placeholder={tr('page')} aria-label={tr('page')} inputMode="numeric" className="h-10 w-20 rounded-xl text-[0.8125rem]" />
                   <Button onClick={addSec} className="h-10 shrink-0 px-3.5"><PlusIcon className="size-4" /><span className="hidden sm:inline">{tr('add')}</span></Button>
                 </div>}
                 <div className="space-y-1.5">{sections.map(i => { const on = openSec == i.id
                   return (<div key={i.id} className={cn('rounded-2xl border transition-colors', on ? 'border-primary/50' : 'border-border/70')}>
                     <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
                       <div role="button" tabIndex={0} onClick={() => setOpenSec(on ? null : i.id)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate text-[13px]">{i.title}</span>
-                        {!!i.page && <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{tr('page')} {nf(i.page)}</span>}
-                        <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{nf(i.min || 0)} {tr('minutes')}</span>
+                        <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{i.title}</span>
+                        {!!i.page && <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{tr('page')} {nf(i.page)}</span>}
+                        <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(i.min || 0)} {tr('minutes')}</span>
                       </div>
                       <div className="flex gap-1">{INT.map((n, j) => <span key={j} className={cn('h-1.5 w-4 rounded-full bg-muted-foreground/20', i.done[j] && 'bg-success', !i.done[j] && addDays(i.date, n) <= today() && 'bg-destructive')} />)}</div>
-                      <button onClick={() => setItem(i.id, { min: (i.min || 0) + 15 })} className="cursor-pointer rounded-full border border-border/70 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground">{tr('add15')}</button>
-                      <button onClick={() => del(i.id)} aria-label={tr('delete')} className="cursor-pointer rounded-full p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></button>
+                      <Button variant="outline" size="xs" onClick={() => setItem(i.id, { min: (i.min || 0) + 15 })} className="rounded-full px-2 font-semibold tabular-nums text-muted-foreground">{tr('add15')}</Button>
+                      <Button variant="ghost" size="icon-xs" onClick={() => del(i.id)} aria-label={tr('delete')} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></Button>
                     </div>
                     {on && <div className="border-t border-border/60 p-3">
                       <Curve it={i} /><Marks it={i} onToggle={j => toggleStage(i.id, j)} />
-                      <div className="mt-3 flex items-center gap-2"><span className="text-[12px] text-muted-foreground">{tr('timeSpent')}</span>
-                        <input type="number" min="0" defaultValue={i.min || 0} onBlur={e => setItem(i.id, { min: Math.max(0, +e.target.value || 0) })} key={i.id + ':' + (i.min || 0)}
-                          className="h-8 w-20 rounded-lg border border-border/70 bg-input px-2 text-[12px] tabular-nums outline-none focus:border-primary/60" />
-                        <span className="text-[12px] text-muted-foreground">{tr('minutes')}</span></div>
+                      <div className="mt-3 flex items-center gap-2"><span className="text-[0.75rem] text-muted-foreground">{tr('timeSpent')}</span>
+                        <Input type="number" min="0" defaultValue={i.min || 0} onBlur={e => setItem(i.id, { min: Math.max(0, +e.target.value || 0) })} key={i.id + ':' + (i.min || 0)} aria-label={tr('timeSpent')} className="h-8 w-20 rounded-lg px-2 text-[0.75rem] tabular-nums" />
+                        <span className="text-[0.75rem] text-muted-foreground">{tr('minutes')}</span></div>
                     </div>}
                   </div>) })}
                   {!sections.length && <p className="px-1 py-1 text-xs text-muted-foreground">{tr('noSections')}</p>}
@@ -189,7 +183,7 @@ export default function Reading({ goto, tab: given, onTab }) {
         : it ? (<motion.div key={it.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .18 }}><Card className="p-6">
           <div className="flex items-start justify-between gap-3"><h2 className="display text-xl">{it.title}</h2><Button variant="destructive" size="sm" onClick={() => del(it.id)}><TrashIcon className="size-4" />{tr('delete')}</Button></div>
           <div className="my-5 grid grid-cols-3 gap-2 sm:gap-3">{[[nf(Math.round(R(INT.filter((n, i) => it.done[i]), days) * 100)) + tr('pct'), tr('ret')], [nf(it.done.filter(Boolean).length) + '/' + nf(INT.length), tr('revDone')], [nf(days), tr('since')]].map(([v, l]) => (
-            <div key={l} className="min-w-0 rounded-2xl border border-border/70 bg-background/30 p-3 sm:p-4"><b className="block text-xl font-bold tabular-nums sm:text-2xl">{v}</b><span className="mt-1 block text-[12px] leading-tight text-muted-foreground">{l}</span></div>))}</div>
+            <div key={l} className="min-w-0 rounded-2xl border border-border/70 bg-background/30 p-3 sm:p-4"><b className="block text-xl font-bold tabular-nums sm:text-2xl">{v}</b><span className="mt-1 block text-[0.75rem] leading-tight text-muted-foreground">{l}</span></div>))}</div>
           <Curve it={it} /><Marks it={it} onToggle={j => toggleStage(it.id, j)} />
         </Card></motion.div>)
         : (<motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Card className="p-4"><Empty className="p-2 md:p-4"><EmptyHeader><EmptyMedia variant="icon"><BookOpenIcon className="size-5" /></EmptyMedia><EmptyDescription>{tr('pickBook')}</EmptyDescription></EmptyHeader></Empty></Card></motion.div>)}
@@ -199,23 +193,18 @@ export default function Reading({ goto, tab: given, onTab }) {
       <Card className="p-4">
         <b className="text-sm">{tr('newBook')}</b>
         <div className="mt-3 space-y-2">
-          <input value={bt} onChange={e => setBt(e.target.value)} onKeyDown={e => e.key == 'Enter' && makeBook()} placeholder={tr('addBook')} aria-label={tr('addBook')}
-            className="h-9 w-full rounded-xl border border-border/70 bg-input px-3 text-[13px] outline-none focus:border-primary/60" />
-          <input value={au} onChange={e => setAu(e.target.value)} onKeyDown={e => e.key == 'Enter' && makeBook()} placeholder={tr('authorPh')}
-            className="h-9 w-full rounded-xl border border-border/70 bg-input px-3 text-[13px] outline-none focus:border-primary/60" />
+          <Input value={bt} onChange={e => setBt(e.target.value)} onKeyDown={e => e.key == 'Enter' && makeBook()} placeholder={tr('addBook')} aria-label={tr('addBook')} className="h-9 rounded-xl text-[0.8125rem]" />
+          <Input value={au} onChange={e => setAu(e.target.value)} onKeyDown={e => e.key == 'Enter' && makeBook()} placeholder={tr('authorPh')} aria-label={tr('authorPh')} className="h-9 rounded-xl text-[0.8125rem]" />
           <div className="grid grid-cols-2 gap-2">
             <Select value={lb} onValueChange={setLb}>
-              <SelectTrigger aria-label={tr('label')} className="h-9 w-full rounded-xl border-border/70 bg-input text-[13px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={tr('label')} className="h-9 w-full rounded-xl border-border/70 bg-input text-[0.8125rem]"><SelectValue /></SelectTrigger>
               <SelectContent position="popper">{BOOK_LABELS.map(v => <SelectItem key={v} value={v}>{tr(labelKey({ label: v }))}</SelectItem>)}</SelectContent>
             </Select>
-            <input value={count} onChange={e => setCount(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('unitCount')} aria-label={tr('unitCount')} inputMode="numeric"
-              className="h-9 w-full rounded-xl border border-border/70 bg-input px-3 text-[13px] tabular-nums outline-none focus:border-primary/60" />
-            <input value={pages} onChange={e => setPages(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('unitPages')} aria-label={tr('unitPages')} inputMode="numeric"
-              className="h-9 w-full rounded-xl border border-border/70 bg-input px-3 text-[13px] tabular-nums outline-none focus:border-primary/60" />
-            <input value={parts} onChange={e => setParts(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('partsPer')} aria-label={tr('partsPer')} inputMode="numeric"
-              className="h-9 w-full rounded-xl border border-border/70 bg-input px-3 text-[13px] tabular-nums outline-none focus:border-primary/60" />
+            <Input value={count} onChange={e => setCount(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('unitCount')} aria-label={tr('unitCount')} inputMode="numeric" className="h-9 rounded-xl text-[0.8125rem] tabular-nums" />
+            <Input value={pages} onChange={e => setPages(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('unitPages')} aria-label={tr('unitPages')} inputMode="numeric" className="h-9 rounded-xl text-[0.8125rem] tabular-nums" />
+            <Input value={parts} onChange={e => setParts(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('partsPer')} aria-label={tr('partsPer')} inputMode="numeric" className="h-9 rounded-xl text-[0.8125rem] tabular-nums" />
           </div>
-          <p className="text-[12px] leading-relaxed text-muted-foreground">{tr('compositeHint')}</p>
+          <p className="text-[0.75rem] leading-relaxed text-muted-foreground">{tr('compositeHint')}</p>
           <Button onClick={makeBook} disabled={!bt.trim()} className="h-9 w-full">{tr('build')}</Button>
         </div>
       </Card>
@@ -223,28 +212,26 @@ export default function Reading({ goto, tab: given, onTab }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <b className="text-sm">{tr('structure')}</b>
           <Select value={book ? book.id : ''} onValueChange={v => { setBookSel(v || null); setSel(null) }}>
-            <SelectTrigger size="sm" aria-label={tr('studyBook')} className="h-8 max-w-56 rounded-lg border-border/60 bg-transparent px-2 text-[12px]"><SelectValue placeholder={tr('studyBook')} /></SelectTrigger>
+            <SelectTrigger size="sm" aria-label={tr('studyBook')} className="h-8 max-w-56 rounded-lg border-border/60 bg-transparent px-2 text-[0.75rem]"><SelectValue placeholder={tr('studyBook')} /></SelectTrigger>
             <SelectContent position="popper" className="min-w-44">{books.map(b => <SelectItem key={b.id} value={b.id}>{b.title}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         {!book ? <p className="mt-3 text-xs text-muted-foreground">{tr('pickBook')}</p> : (<>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Badge className="rounded-full text-[12px] tabular-nums">{nf(bookStats(book, items).read)} / {nf(ls.length)}</Badge>
-            <span className="text-[12px] text-muted-foreground">{tr(labelKey(book))}</span>
-            <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={() => upBook(book.id, b => { b.units = [...(b.units || []), ...genUnits(1, +pages || 0, 0, (b.units || []).length + 1)] })}><PlusIcon className="size-3.5" />{tr('addUnit')}</Button>
-            <Button variant="destructive" size="sm" className="ms-auto h-8 text-[12px]" onClick={() => delBook(book.id)}><TrashIcon className="size-3.5" />{tr('delete')}</Button>
+            <Badge className="rounded-full text-[0.75rem] tabular-nums">{nf(bookStats(book, items).read)} / {nf(ls.length)}</Badge>
+            <span className="text-[0.75rem] text-muted-foreground">{tr(labelKey(book))}</span>
+            <Button variant="outline" size="sm" className="h-8 text-[0.75rem]" onClick={() => upBook(book.id, b => { b.units = [...(b.units || []), ...genUnits(1, +pages || 0, 0, (b.units || []).length + 1)] })}><PlusIcon className="size-3.5" />{tr('addUnit')}</Button>
+            <Button variant="destructive" size="sm" className="ms-auto h-8 text-[0.75rem]" onClick={() => delBook(book.id)}><TrashIcon className="size-3.5" />{tr('delete')}</Button>
           </div>
           <div className="mt-3 max-h-[30rem] space-y-1 overflow-auto pe-1">
             {ls.map(l => { const i = loggedOf(l.key)
               return (<div key={l.key} className={cn('rounded-xl border px-2 py-1.5', i ? 'border-success/30 bg-success/5' : 'border-border/70')}>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {l.part && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[12px] tabular-nums text-muted-foreground">{nf(l.unit.no)}.{nf(l.no)}</span>}
-                  <span className="w-7 shrink-0 text-[12px] tabular-nums text-muted-foreground">{nf(l.no)}</span>
-                  <input value={(l.part || l.unit).title || ''} onChange={e => setLeaf(l, { title: e.target.value })} placeholder={leafName(book, l, tr, nf)} aria-label={leafName(book, l, tr, nf)}
-                    className="h-8 min-w-28 flex-1 rounded-lg border border-border/60 bg-transparent px-2 text-[12px] outline-none focus:border-primary/60" />
-                  <input value={(l.part || l.unit).pages || ''} onChange={e => setLeaf(l, { pages: +e.target.value.replace(/[^0-9]/g, '') || 0 })} placeholder={tr('page')} aria-label={tr('unitPages')} inputMode="numeric"
-                    className="h-8 w-16 rounded-lg border border-border/60 bg-transparent px-2 text-[12px] tabular-nums outline-none focus:border-primary/60" />
-                  <button type="button" onClick={() => delLeaf(l)} aria-label={tr('delete')} className="cursor-pointer rounded-full p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></button>
+                  {l.part && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.75rem] tabular-nums text-muted-foreground">{nf(l.unit.no)}.{nf(l.no)}</span>}
+                  <span className="w-7 shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(l.no)}</span>
+                  <Input value={(l.part || l.unit).title || ''} onChange={e => setLeaf(l, { title: e.target.value })} placeholder={leafName(book, l, tr, nf)} aria-label={leafName(book, l, tr, nf)} className="h-8 min-w-28 flex-1 rounded-lg border-border/60 bg-transparent px-2 text-[0.75rem]" />
+                  <Input value={(l.part || l.unit).pages || ''} onChange={e => setLeaf(l, { pages: +e.target.value.replace(/[^0-9]/g, '') || 0 })} placeholder={tr('page')} aria-label={tr('unitPages')} inputMode="numeric" className="h-8 w-16 rounded-lg border-border/60 bg-transparent px-2 text-[0.75rem] tabular-nums" />
+                  <Button type="button" variant="ghost" size="icon-xs" onClick={() => delLeaf(l)} aria-label={tr('delete')} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></Button>
                 </div>
               </div>) })}
             {!ls.length && <p className="py-2 text-xs text-muted-foreground">{tr('noStructure')}</p>}

@@ -3,7 +3,7 @@ import { ChevronLeftIcon } from '../components/icons/chevron-left'
 import { ChevronRightIcon } from '../components/icons/chevron-right'
 import { InboxIcon } from '../components/icons/inbox'
 import { useApp, QC, statusOf, today, diff, tagKey } from '../store'
-import { Card, Badge, PageHeader, cn } from '../ui'
+import { Button, Card, Badge, PageHeader, cn } from '../ui'
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '../components/ui/empty'
 const COLS = [{ k: 'todo', c: 'var(--muted-foreground)' }, { k: 'doing', c: 'var(--warning)' }, { k: 'done', c: 'var(--success)' }]
 const NEXT = { todo: 'doing', doing: 'done' }, PREV = { doing: 'todo', done: 'doing' }
@@ -25,7 +25,7 @@ export default function Board() {
           <div className="mb-4 flex items-center gap-2.5">
             <span className="size-2.5 rounded-full" style={{ background: c }} />
             <h3 className="font-semibold tracking-tight">{tr(k)}</h3>
-            {k == 'done' && <span className="text-[12px] text-muted-foreground">{tr('today')}</span>}
+            {k == 'done' && <span className="text-[0.75rem] text-muted-foreground">{tr('today')}</span>}
             <Badge className="ms-auto tabular-nums">{nf(col(k).length)}</Badge>
           </div>
           <AnimatePresence initial={false}>
@@ -37,12 +37,12 @@ export default function Board() {
                     <span className={cn('min-w-0 flex-1 text-sm', k == 'done' && 'text-muted-foreground line-through')}>{ttl(x)}</span>
                   </div>
                   <div className="mt-2 flex items-center gap-1.5 ps-4">
-                    <span className="truncate text-[12px] text-muted-foreground">{tr('box')} · {tr(x.q)}</span>
-                    {!!x.tag && <span className={cn('shrink-0 text-[12px] font-medium', k == 'done' ? 'text-muted-foreground' : 'text-primary')}>{tr(tagKey(x.tag))}</span>}
+                    <span className="truncate text-[0.75rem] text-muted-foreground">{tr('box')} · {tr(x.q)}</span>
+                    {!!x.tag && <span className={cn('shrink-0 text-[0.75rem] font-medium', k == 'done' ? 'text-muted-foreground' : 'text-primary')}>{tr(tagKey(x.tag))}</span>}
                     <Due x={x} />
                     <span className="ms-auto flex shrink-0 gap-0.5 opacity-60 transition-opacity md:opacity-0 md:group-hover/row:opacity-100">
-                      {PREV[k] && <button type="button" title={tr(PREV[k])} aria-label={tr(PREV[k])} onClick={() => setStatus(x.id, PREV[k])} className="cursor-pointer rounded-full p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><ChevronRightIcon className="size-3.5" /></button>}
-                      {NEXT[k] && <button type="button" title={tr(NEXT[k])} aria-label={tr(NEXT[k])} onClick={() => setStatus(x.id, NEXT[k])} className="cursor-pointer rounded-full p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><ChevronLeftIcon className="size-3.5" /></button>}
+                      {PREV[k] && <Button variant="ghost" size="icon-xs" title={tr(PREV[k])} aria-label={tr(PREV[k])} onClick={() => setStatus(x.id, PREV[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronRightIcon className="size-3.5" /></Button>}
+                      {NEXT[k] && <Button variant="ghost" size="icon-xs" title={tr(NEXT[k])} aria-label={tr(NEXT[k])} onClick={() => setStatus(x.id, NEXT[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronLeftIcon className="size-3.5" /></Button>}
                     </span>
                   </div>
                 </div>

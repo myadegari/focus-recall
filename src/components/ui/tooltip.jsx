@@ -23,7 +23,7 @@ function TooltipContent({ className, sideOffset = 6, children, ...props }) {
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 w-fit max-w-56 animate-[slide-in_.14s_ease-out] rounded-lg bg-foreground px-2.5 py-1 text-[12px] font-medium leading-normal text-background shadow-overlay",
+          "z-50 w-fit max-w-56 animate-[slide-in_.14s_ease-out] rounded-lg bg-foreground px-2.5 py-1 text-[0.75rem] font-medium leading-normal text-background shadow-overlay",
           className
         )}
         {...props}

@@ -23,20 +23,19 @@ export default function TaskGuide({ open, onClose, name, ask = false, onDone }) 
     <div className="mt-4 flex min-w-0 items-center gap-2 rounded-2xl border border-border/70 bg-background/40 px-3 py-2">
       {ask
         ? <Input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder={tr('addTask')} className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0" aria-label={tr('addTask')} />
-        : <><span className="shrink-0 text-[12px] text-muted-foreground">{tr('classifying')}</span>
+        : <><span className="shrink-0 text-[0.75rem] text-muted-foreground">{tr('classifying')}</span>
           <b className="truncate text-sm font-medium" title={name}>{name}</b></>}
     </div>
     {ask && <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-      <span className="text-[12px] text-muted-foreground">{tr('tag')}</span>
-      {TAGS.map(t => <button key={t} type="button" aria-pressed={tag == t} onClick={() => pickTag(t)}
-        className={cn('cursor-pointer rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors', tag == t ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>{tr(tagKey(t))}</button>)}
+      <span className="text-[0.75rem] text-muted-foreground">{tr('tag')}</span>
+      {TAGS.map(t => <Button key={t} type="button" size="xs" variant={tag == t ? 'default' : 'secondary'} aria-pressed={tag == t} onClick={() => pickTag(t)} className="rounded-full px-2.5 text-[0.75rem]">{tr(tagKey(t))}</Button>)}
     </div>}
     {ask && TAGS.includes(tag) && <div className="mt-2.5"><StudyPick book={book} unit={unit} onChange={({ book: b, unit: u }) => { setBook(b); setUnit(u) }} /></div>}
     <div className="mt-4 flex gap-1.5">{STEPS.map((s, i) => <span key={s.k} className={cn('h-1 flex-1 rounded-full transition-colors', i <= step ? 'bg-primary' : 'bg-muted')} />)}</div>
     {step == 1 && (
       <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>{tr('urgent')}: {ans.urgent ? tr('yes') : tr('no')}</span>
-        <button onClick={() => setStep(0)} className="cursor-pointer rounded px-1 underline underline-offset-4 hover:text-foreground">{tr('change')}</button>
+        <Button variant="link" size="sm" onClick={() => setStep(0)} className="h-auto px-1 text-xs">{tr('change')}</Button>
       </div>
     )}
     <AnimatePresence mode="wait">

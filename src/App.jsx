@@ -113,7 +113,7 @@ export default function App() {
   const doCapture = () => { const t = capText.trim(); if (t && quickAdd(t)) { setCapText(''); setCapture(false) } }
   const hits = searchAll(S, q, ttl).slice(0, 12)
   const openHit = h => { goto(h.view, h.tab || undefined); setQ('') }
-  const row = 'h-11 gap-3 rounded-[10px] px-3 text-[15px] font-medium text-foreground/85 group-data-[collapsible=icon]:h-11! group-data-[collapsible=icon]:px-0!'
+  const row = 'h-11 gap-3 rounded-[10px] px-3 text-[0.9375rem] font-medium text-foreground/85 group-data-[collapsible=icon]:h-11! group-data-[collapsible=icon]:px-0!'
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: .22, ease: [.22, 1, .36, 1] }}>
       <DirectionProvider dir={dir}>
@@ -123,19 +123,19 @@ export default function App() {
             <SidebarHeader className={cn('gap-0 px-2.5 py-4', chrome && 'pt-[52px]')}>
               <div className="flex items-center gap-2.5 md:px-1.5">
                 <div className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-foreground"><BrainIcon className="size-[19px]" /></div>
-                <div className="hidden min-w-0 group-data-[collapsible=icon]:hidden md:block"><span className="block truncate text-[15px] font-semibold tracking-[-.01em]">Focus Recall</span><span className="block truncate text-[12px] text-muted-foreground">{tr('appTag')}</span></div>
+                <div className="hidden min-w-0 group-data-[collapsible=icon]:hidden md:block"><span className="block truncate text-[0.9375rem] font-semibold tracking-[-.01em]">Focus Recall</span><span className="block truncate text-[0.75rem] text-muted-foreground">{tr('appTag')}</span></div>
               </div>
             </SidebarHeader>
             <SidebarContent className="nodrag">
               <div className="px-2.5 pt-2.5 group-data-[collapsible=icon]:hidden">
                 <div className="relative">
-                  <Input value={q} onChange={e => setQ(e.target.value)} placeholder={tr('searchPh')} aria-label={tr('searchPh')} className="h-9 rounded-xl text-[13px]" />
+                  <Input value={q} onChange={e => setQ(e.target.value)} placeholder={tr('searchPh')} aria-label={tr('searchPh')} className="h-9 rounded-xl text-[0.8125rem]" />
                   {!!q && <div className="absolute inset-x-0 top-full z-30 mt-1.5 max-h-72 overflow-auto rounded-2xl bg-card p-1.5 shadow-[0_16px_40px_-16px_rgb(0_0_0/.28)] ring-1 ring-border/70">
-                    {!hits.length && <p className="px-3 py-2 text-[13px] text-muted-foreground">{tr('noHit')}</p>}
-                    {hits.map(h => (<button key={h.kind + h.id} type="button" onClick={() => openHit(h)} className="flex w-full cursor-pointer items-start gap-2 rounded-xl px-2.5 py-2 text-start transition-colors hover:bg-accent/60">
-                      <span className="min-w-0 flex-1"><span className="block truncate text-[13px]">{h.label}</span>{!!h.sub && <span className="block truncate text-[12px] text-muted-foreground">{h.sub}</span>}</span>
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[12px] text-muted-foreground">{tr('knd' + h.kind[0].toUpperCase() + h.kind.slice(1))}</span>
-                    </button>))}
+                    {!hits.length && <p className="px-3 py-2 text-[0.8125rem] text-muted-foreground">{tr('noHit')}</p>}
+                    {hits.map(h => (<Button key={h.kind + h.id} type="button" variant="ghost" onClick={() => openHit(h)} className="flex h-auto w-full items-start justify-start gap-2 rounded-xl px-2.5 py-2 text-start font-normal hover:bg-accent/60">
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[0.8125rem]">{h.label}</span>{!!h.sub && <span className="block truncate text-[0.75rem] text-muted-foreground">{h.sub}</span>}</span>
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[0.75rem] text-muted-foreground">{tr('knd' + h.kind[0].toUpperCase() + h.kind.slice(1))}</span>
+                    </Button>))}
                   </div>}
                 </div>
               </div>
@@ -150,9 +150,9 @@ export default function App() {
                             <SidebarMenuButton isActive={view == k} tooltip={label[k]} onClick={() => goto(k)} className={row}>
                               <Icon className={cn('shrink-0', view == k ? 'text-primary' : 'text-muted-foreground')} />
                               <span className="hidden truncate group-data-[collapsible=icon]:hidden md:inline">{label[k]}</span>
-                              {k == 'focus' && P.run && <span className="ms-auto hidden text-[13px] font-medium tabular-nums text-primary group-data-[collapsible=icon]:hidden md:inline">{fmt(P.left)}</span>}
+                              {k == 'focus' && P.run && <span className="ms-auto hidden text-[0.8125rem] font-medium tabular-nums text-primary group-data-[collapsible=icon]:hidden md:inline">{fmt(P.left)}</span>}
                             </SidebarMenuButton>
-                            {k == 'read' && pending > 0 && <SidebarMenuBadge className="rounded-full bg-destructive px-1.5 text-[12px] leading-5 text-white">{nf(pending)}</SidebarMenuBadge>}
+                            {k == 'read' && pending > 0 && <SidebarMenuBadge className="rounded-full bg-destructive px-1.5 text-[0.75rem] leading-5 text-white">{nf(pending)}</SidebarMenuBadge>}
                           </SidebarMenuItem>) })}
                       </SidebarMenu>
                     </SidebarGroupContent>
@@ -188,7 +188,7 @@ export default function App() {
             <Input data-capture-input="" value={capText} onChange={e => setCapText(e.target.value)} onKeyDown={e => { if (e.key == 'Enter') doCapture() }} placeholder={tr('addTask')} className="h-11 flex-1 rounded-xl text-sm" />
             <Button onClick={doCapture} className="h-11 shrink-0 px-4">{tr('add')}</Button>
           </div>
-          <p className="mt-3 text-[12px] text-muted-foreground">{tr('kndTask')}</p>
+          <p className="mt-3 text-[0.75rem] text-muted-foreground">{tr('kndTask')}</p>
         </Modal>
         <Modal open={help} onOpenChange={setHelp} title={tr('shortcuts')} description={tr('shortcutsSub')}>
           <div className="mt-5 space-y-2.5">

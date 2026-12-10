@@ -67,7 +67,7 @@ export function ToastProvider({ children, max = 3, position = "bottom-start" }: 
           ))}
         </AnimatePresence>
         {items.length > 1 && (
-          <button type="button" onClick={dismissAll} className="pointer-events-auto self-end rounded-md px-2 py-1 text-[12px] text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={dismissAll} className="pointer-events-auto self-end rounded-md px-2 py-1 text-[0.75rem] text-muted-foreground hover:text-foreground">
             بستن همه ({fa(items.length)})
           </button>
         )}

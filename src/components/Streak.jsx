@@ -17,12 +17,12 @@ export default function Streak() {
             hot ? 'bg-warm text-white' : 'bg-muted text-muted-foreground')}>
             <FlameIcon className="size-4 md:size-5" />
           </span>
-          <span className="absolute -bottom-1 -end-1 rounded-full border border-border/70 bg-background px-1 text-[12px] font-bold tabular-nums text-foreground md:hidden">{nf(n)}</span>
+          <span className="absolute -bottom-1 -end-1 rounded-full border border-border/70 bg-background px-1 text-[0.75rem] font-bold tabular-nums text-foreground md:hidden">{nf(n)}</span>
         </div>
         <div className="hidden min-w-0 flex-1 md:block">
           <div className="flex items-baseline gap-1.5">
-            <motion.b key={n} initial={{ y: 4, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="text-[22px] font-semibold leading-none tabular-nums tracking-[-.02em]">{nf(n)}</motion.b>
-            <span className="truncate text-[12px] text-muted-foreground">{tr('streak')}</span>
+            <motion.b key={n} initial={{ y: 4, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="text-[1.375rem] font-semibold leading-none tabular-nums tracking-[-.02em]">{nf(n)}</motion.b>
+            <span className="truncate text-[0.75rem] text-muted-foreground">{tr('streak')}</span>
           </div>
           <div className="mt-2 flex gap-1">{week.map(day => (
             <span key={day} className={cn('h-1 flex-1 rounded-full', days.has(day) ? 'bg-warm' : 'bg-foreground/10')} />))}
