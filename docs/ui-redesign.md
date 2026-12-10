@@ -40,9 +40,13 @@
 - D1: search = 0 hits outside `src/components/ui`. D2: build + 13/13 tests pass.
 - D3/D4 (live app via CDP): titles 28px at Normal (32.2 Large, 36.4 XL, once only);
   all pages fit at 1280px and 380px XL with no horizontal overflow; light/dark, fa/en checked.
-- D5: reminder test appended exactly one log line; 0 native `<select>` in DOM; Pomodoro UI shown
-  live (ticker re-verified before this redesign; logic untouched). Quick-capture switch wiring is
-  unchanged (Rust + store), only its UI control is now a library part.
+- D5: reminder test appended exactly one log line; 0 native `<select>` in DOM.
+  Re-verified after the redesign (live app): Pomodoro ticks 25:00 → 24:56 in 4.5s and holds on
+  pause; Settings quick-capture switch calls the Rust command — `quick_capture_info` reports
+  on:true → off (aria-pressed false) → on; scheduled task `Focus Recall daily reminder` run with
+  the app closed appended one `mode=daily due=1 toast=true` line, exit 0, app stayed closed.
+  (First scheduled attempt used a relative exe path and did nothing; the app itself always
+  registers the full path via `current_exe`, so the saved task is unaffected.)
 - D6: `tauri build` OK, installer 2.08 MiB; silent install → reminder task created → uninstall:
   task gone, unrelated sentinel task untouched, exe removed.
 - Data layer untouched: no changes to db.rs/reminders.rs/main.rs/store rules or payload v2.
