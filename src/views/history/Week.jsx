@@ -6,10 +6,10 @@ export default function HistWeek() {
   const { S, tr, nf, fd } = useApp()
   const w = weekStats(S, today())
   const rows = [
-    [tr('wkFocus'), w.focusMin],
-    [tr('wkDoneTasks'), w.finished.length],
-    [tr('wkMissed'), w.missed.length],
-    [tr('wkReadMin'), w.readingMin],
+    [tr('wkFocus'), nf(w.focusMin)],
+    [tr('wkDoneTasks'), nf(w.finished.length)],
+    [tr('wkMissed'), nf(w.missed.length)],
+    [tr('wkReadMin'), nf(w.readingMin)],
     [tr('wkGoals'), w.goalsTotal ? `${nf(w.goalsDone)} / ${nf(w.goalsTotal)}` : nf(0)],
   ]
   return (

@@ -33,7 +33,10 @@ export default function TitleBar() {
     // The shell itself toggles maximize on a double click of a drag region, so no handler here.
     // Overlaid rather than stacked: the rail is `fixed inset-y-0 h-svh`, so a title bar that took
     // layout space would still sit on top of it and push its footer past the window edge.
-    <div data-tauri-drag-region className="fixed inset-x-0 top-0 z-50 flex h-[38px] select-none items-center justify-between border-b border-sidebar-border bg-[var(--surface)] backdrop-blur-2xl backdrop-saturate-150">
+    // dir=ltr on purpose: Windows puts the title at the physical top-left and the caption buttons
+    // at the physical top-right in every app, RTL or not. Without it the app's RTL direction flips
+    // the row, so the buttons land top-left and the title top-right.
+    <div data-tauri-drag-region dir="ltr" className="fixed inset-x-0 top-0 z-50 flex h-[38px] select-none items-center justify-between border-b border-sidebar-border bg-[var(--surface)] backdrop-blur-2xl backdrop-saturate-150">
       <div data-tauri-drag-region className="flex items-center gap-2 px-3">
         <img src={appIcon} alt="" className="size-4 shrink-0" draggable={false} />
         <span className="text-[0.75rem] font-medium tracking-[-.01em] text-muted-foreground">Focus Recall</span>

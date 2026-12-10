@@ -1,32 +1,29 @@
-// Today: the one page that plans the day. The frog, the three things, the
-// routines, the mood, and the loose ends of the day in one timeline.
+// Today: the one page that starts the day — frog, three things, and the loose
+// ends (due reviews, today's work, focus sessions) in one timeline. Habits and
+// the day's mood/reflect live on their own pages so this stays short.
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CheckIcon } from '../components/icons/check'
-import { SunIcon } from '../components/icons/sun'
-import { MoonIcon } from '../components/icons/moon'
 import { BookOpenIcon } from '../components/icons/book-open'
 import { XIcon } from '../components/icons/x'
 import { PlusIcon } from '../components/icons/plus'
 import { TimerIcon } from '../components/icons/timer'
 import { CircleIcon } from '../components/icons/circle'
 import { dayStream } from '../lib/features'
-import { useApp, today, QC, uid, INT, DOW, tagKey, jsDay, runsOn } from '../store'
+import { useApp, today, QC, QUADS, uid, INT, TAGS, tagKey } from '../store'
 import { useOptionalToast } from '../components/ui/toast'
-import TaskGuide from '../components/TaskGuide'
-import { Button, Card, Input, Badge, PageHeader, Section, Chip, cn, Label } from '../ui'
-import { Textarea } from '../components/ui/textarea'
+import { Button, Card, Input, Badge, Chip, PageHeader, Section, cn } from '../ui'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select'
-const ORDER = { do: 0, plan: 1, delegate: 2, drop: 3 }, CAP = 8, SLOTS = [0, 1, 2]
+import StudyPick from '../components/StudyPick'
+const ORDER = { do: 0, plan: 1, delegate: 2, drop: 3 }, SLOTS = [0, 1, 2]
 export default function Today() {
-  const { S, up, tr, nf, num, ttl, fd, setStatus, syncNow } = useApp(), [drafts, setDrafts] = useState({ am: '', pm: '', acts: '', skip: '' }), [changing, setChanging] = useState(false)
+  const { S, up, tr, nf, num, ttl, fd, setStatus, syncNow } = useApp(), [skipDraft, setSkipDraft] = useState(''), [changing, setChanging] = useState(false)
   const toast = useOptionalToast(), [add, setAdd] = useState(null)
+  const [newTitle, setNewTitle] = useState(''), [qd, setQd] = useState('plan'), [tagP, setTagP] = useState(''), [bkP, setBkP] = useState(''), [unP, setUnP] = useState('')
   const d = today(), p = S.plan[d] || {}, open = S.tasks.filter(t => !t.done)
   const stream = dayStream(S, d)
   const streamLabel = e => e.kind == 'focus' ? tr('streamFocus') : e.kind == 'routine' ? e.routine.text : ttl(e.task)
   const streamSub = e => e.kind == 'focus' ? nf(e.min) + ' ' + tr('streamMin') + (e.task ? ' · ' + e.task.title : '') : e.task && e.task.due && e.cat == 'due' ? fd(e.task.due) : ''
-  const [edit, setEdit] = useState({ am: false, pm: false }), [newDays, setNewDays] = useState([])
-  const WD = tr('wdS').split(','), WDF = tr('wd').split(',')
   const sorted = [...open].sort((a, b) => ORDER[a.q] - ORDER[b.q])
   const find = id => S.tasks.find(t => t.id == id)
   const options = t => (t && !sorted.some(x => x.id == t.id) ? [...sorted, t] : sorted)
@@ -35,28 +32,16 @@ export default function Today() {
   const setPlan = patch => up(s => { s.plan[d] = { ...(s.plan[d] || {}), ...patch } })
   const setSlot = (i, id) => { const next = [...(p.mits || ['', '', ''])]; next[i] = id == 'none' ? '' : id; setPlan({ mits: next }) }
   const setEst = (id, v) => up(s => { const t = s.tasks.find(x => x.id == id); if (t) t.est = num(v) })
-  const answer = (k, v) => setPlan({ [k]: v })
-  const ticks = p.ticks || {}, on = k => ticks[k] || []
-  const tick = (k, id) => setPlan({ ticks: { ...ticks, [k]: on(k).includes(id) ? on(k).filter(x => x != id) : [...on(k), id] } })
-  const draft = k => drafts[k], setDraft = (k, v) => setDrafts(x => ({ ...x, [k]: v }))
-  const addRoutine = k => { const text = (drafts[k] || '').trim(); if (!text) return
-    const days = DOW.filter(x => newDays.includes(x))
-    up(s => { s.routines[k] = [...(s.routines[k] || []), { id: uid(), text, days }] }); setNewDays([]); setDraft(k, '') }
-  const todayDow = jsDay(d), todays = k => (S.routines[k] || []).filter(r => runsOn(r, todayDow))
-  const cycleRoutine = (k, id) => up(s => { const r = (s.routines[k] || []).find(x => x.id == id); if (!r) return
-    const days = r.days || DOW.slice(), i = days.indexOf(todayDow); if (i < 0) days.push(todayDow); else days.splice(i, 1); r.days = [...days].sort((a, b) => DOW.indexOf(a) - DOW.indexOf(b)) })
-  const delRoutine = (k, id) => up(s => { s.routines[k] = (s.routines[k] || []).filter(r => r.id != id) })
   const addReading = t => { const id = uid()
     up(s => { s.items.push({ id, title: t.title, date: today(), done: INT.map(() => false) }) }); syncNow()
     toast?.toast({ title: tr('readAdded'), description: tr('readAddedSub') }) }
-  const addTask = (quad, title, tag, book = '', unit = '') => { if (!title) return
-    const id = uid(); up(s => { s.tasks.push({ id, title, q: quad, due: '', src: '', done: false, tag, book, unit }) })
+  const addTask = payload => { if (!payload?.title) return
+    const id = uid(); up(s => { s.tasks.push({ id, title: payload.title, q: payload.q || 'plan', due: '', src: '', done: false, tag: payload.tag || '', book: payload.book || '', unit: payload.unit || '' }) })
     if (add === 'frog') { setPlan({ frog: id }); setChanging(false) } else setSlot(add, id)
-    toast?.toast({ title: tr(quad), description: tr(quad + 'S') }) }
-  const list = k => p[k] || []
-  const addItem = k => { const text = (drafts[k] || '').trim(); if (!text) return; setPlan({ [k]: [...list(k), { id: uid(), text, done: false }] }); setDraft(k, '') }
-  const toggleItem = (k, id) => setPlan({ [k]: list(k).map(i => i.id == id ? { ...i, done: !i.done } : i) })
-  const delItem = (k, id) => setPlan({ [k]: list(k).filter(i => i.id != id) })
+    setAdd(null); setQd('plan'); setTagP(''); setNewTitle(''); setBkP(''); setUnP('') }
+  const skipList = p.skip || []
+  const addSkip = () => { const text = skipDraft.trim(); if (!text) return; setPlan({ skip: [...skipList, { id: uid(), text, done: false }] }); setSkipDraft('') }
+  const delSkip = id => setPlan({ skip: skipList.filter(i => i.id != id) })
   const Circle = ({ on: filled, color, label, onClick }) => (
     <button type="button" onClick={onClick} aria-label={label} aria-pressed={!!filled}
       className="grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full border-2 p-0 transition-colors"
@@ -110,8 +95,7 @@ export default function Today() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-        <Section title={tr('three')} hint={tr('threeSub')}>
+      <Section title={tr('three')} hint={tr('threeSub')}>
           <div className="space-y-1.5">
             {SLOTS.map(i => { const t = mits[i]
               return (<div key={i} className="flex flex-wrap items-center gap-2 rounded-[10px] px-1 py-1.5 transition-colors hover:bg-accent/50">
@@ -132,15 +116,6 @@ export default function Today() {
           </div>
           {left == 0 && picked.length > 0 && <p className="mt-2 text-[0.8125rem] text-success">{tr('allThree')}</p>}
         </Section>
-        <Section title={tr('rpm')} hint={tr('rpmSub')}>
-          <div className="space-y-3">
-            {['want', 'why', 'step'].map((k, i) => (<div key={k}>
-              <Label htmlFor={'rpm-' + k} className="mb-1.5 flex items-center gap-2 text-[0.75rem]"><b className="grid size-5 place-items-center rounded-full bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] tabular-nums">{nf(i + 1)}</b>{tr(k)}</Label>
-              <Textarea id={'rpm-' + k} rows={2} defaultValue={p[k] || ''} onBlur={e => answer(k, e.target.value)} className="min-h-0 rounded-[10px] py-2 text-[0.875rem]" />
-            </div>))}
-          </div>
-        </Section>
-      </div>
 
       {/* the loose ends of the day */}
       <Section title={tr('dayStream')} hint={tr('streamSub')} bodyClassName="p-4 md:p-5" action={!!stream.length && <Badge>{nf(stream.length)}</Badge>}>
@@ -152,7 +127,7 @@ export default function Today() {
                 return (<div key={cat}>
                   <p className="mb-1 ps-9 text-[0.6875rem] font-semibold tracking-[.05em] text-muted-foreground">{tr(label)}</p>
                   <div className="space-y-0.5">{rows.map(e => {
-                    const Icon = e.kind == 'focus' ? TimerIcon : e.kind == 'routine' ? SunIcon : e.kind == 'review' ? BookOpenIcon : CircleIcon
+                    const Icon = e.kind == 'focus' ? TimerIcon : e.kind == 'review' ? BookOpenIcon : CircleIcon
                     return (<div key={e.kind + e.id} className="flex items-start gap-2.5 rounded-[8px] py-1.5 pe-1 transition-colors hover:bg-accent/50">
                       <span className="relative z-10 grid size-[29px] shrink-0 place-items-center rounded-full bg-card ring-1 ring-border/70"><Icon className="size-3.5 text-muted-foreground" /></span>
                       <span className={cn('min-w-0 flex-1 pt-[4px] text-[0.8125rem] leading-snug', e.done && 'text-muted-foreground line-through')}>{streamLabel(e)}</span>
@@ -163,83 +138,35 @@ export default function Today() {
           </div>)}
       </Section>
 
-      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-        <Section title={tr('moodTitle')} hint={tr('moodSub')}>
-          <div className="flex flex-wrap gap-1.5">{[1, 2, 3, 4].map(n => <Chip key={n} active={p.mood == n} onClick={() => setPlan({ mood: p.mood == n ? 0 : n })}>{tr('mood' + n)}</Chip>)}</div>
-          <div className="mt-4 space-y-3">
-            {['energy', 'thanks'].map(k => (<div key={k}><Label htmlFor={'mood-' + k} className="mb-1.5 block text-[0.75rem]">{tr(k)}</Label>
-              <Input id={'mood-' + k} defaultValue={p[k] || ''} onBlur={e => answer(k, e.target.value)} className="h-10" /></div>))}
-          </div>
-        </Section>
-        <Section title={tr('routines')} hint={`${tr('routineAm')} · ${tr('routinePm')}`}>
-          {['am', 'pm'].map(k => { const all = S.routines[k] || []
-            return (<div key={k} className="mb-4 last:mb-0">
-              <div className="mb-1.5 flex items-center gap-2 text-[0.75rem] font-semibold text-muted-foreground">
-                {k == 'am' ? <SunIcon className="size-3.5" /> : <MoonIcon className="size-3.5" />}{tr('routine' + (k == 'am' ? 'Am' : 'Pm'))}
-                {all.length > todays(k).length && <span className="font-normal">· {tr('todayOnly')}</span>}
-                <Button type="button" variant="ghost" size="sm" onClick={() => setEdit(o => ({ am: k == 'am' ? !o.am : false, pm: k == 'pm' ? !o.pm : false }))} className="ms-auto h-7 px-2 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">{tr(edit[k] ? 'close' : 'routineEdit')}</Button>
-              </div>
-              {todays(k).map(r => (<div key={r.id} className="group/row flex items-center gap-2 rounded-[8px] px-1 py-1.5 transition-colors hover:bg-accent/50">
-                <Circle on={on(k).includes(r.id)} label={r.text} onClick={() => tick(k, r.id)} color="var(--success)" />
-                <span className={cn('min-w-0 flex-1 truncate text-[0.8125rem]', on(k).includes(r.id) && 'text-muted-foreground line-through')}>{r.text}</span>
-                {r.days && r.days.length > 0 && <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(r.days.length)}/{nf(DOW.length)}</span>}
-                <Button variant="ghost" size="icon-xs" onClick={() => delRoutine(k, r.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-[color-mix(in_srgb,var(--destructive)_12%,transparent)] hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
-              </div>))}
-              {!todays(k).length && <p className="px-1 text-[0.75rem] text-muted-foreground">{tr('noneToday')}</p>}
-              {edit[k] && all.map(r => (<div key={r.id} className="group/row flex flex-wrap items-center gap-2 rounded-[8px] px-1 py-1.5 hover:bg-accent/50">
-                <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{r.text}</span>
-                <div className="flex gap-1">{DOW.map((dd, i) => <Button key={dd} type="button" variant="ghost" size="icon-xs" onClick={() => cycleRoutine(k, r.id)} aria-label={r.text + ' ' + WDF[i]} title={WDF[i]} aria-pressed={runsOn(r, i)}
-                  className={cn('size-6 rounded-full text-[0.6875rem]', runsOn(r, i) ? 'bg-[color-mix(in_srgb,var(--primary)_14%,transparent)] text-primary' : 'bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] text-muted-foreground hover:text-foreground')}>{WD[i]}</Button>)}</div>
-                <Button variant="ghost" size="icon-xs" onClick={() => delRoutine(k, r.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-[color-mix(in_srgb,var(--destructive)_12%,transparent)] hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
-              </div>))}
-              {edit[k] && <div className="mt-2 rounded-[10px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] px-2.5 py-2">
-                <span className="text-[0.75rem] text-muted-foreground">{tr('routineNew')}</span>
-                <div className="mt-1.5 flex gap-1">{DOW.map((dd, i) => <Button key={dd} type="button" variant="ghost" size="icon-xs" aria-pressed={newDays.includes(dd)} title={WDF[i]} onClick={() => setNewDays(v => v.includes(dd) ? v.filter(x => x != dd) : [...v, dd])}
-                  className={cn('size-6 rounded-full text-[0.6875rem]', newDays.includes(dd) ? 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground' : 'bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] text-muted-foreground hover:text-foreground')}>{WD[i]}</Button>)}</div>
-              </div>}
-              <div className="mt-2 flex gap-2"><Input value={draft(k)} onChange={e => setDraft(k, e.target.value)} onKeyDown={e => e.key == 'Enter' && addRoutine(k)} placeholder={tr('addRoutine')} className="h-9 text-[0.8125rem]" />
-                <Button variant="outline" size="icon-sm" onClick={() => addRoutine(k)} aria-label={tr('add')} className="shrink-0"><PlusIcon className="size-4" /></Button></div>
-            </div>) })}
-        </Section>
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-        {[['acts', 'actsTitle', 'actsSub', 'actsPh'], ['skip', 'skipTitle', 'skipSub', 'skipPh']].map(([k, title, sub, ph]) => (
-          <Section key={k} title={tr(title)} hint={tr(sub)}
-            action={k == 'acts' && !!list(k).length && <Badge>{nf(list(k).filter(i => i.done).length)} / {nf(list(k).length)}</Badge>}>
-            <div className="space-y-0.5">
-              {list(k).map(i => (<div key={i.id} className="group/row flex items-center gap-2.5 rounded-[8px] px-1 py-1.5 transition-colors hover:bg-accent/50">
-                {k == 'acts'
-                  ? <Circle on={i.done} label={i.text} onClick={() => toggleItem(k, i.id)} color="var(--success)" />
-                  : <span aria-hidden className="grid size-[18px] shrink-0 place-items-center rounded-full border-2 border-dashed border-border text-muted-foreground"><XIcon className="size-2.5" strokeWidth={3} /></span>}
-                <span className={cn('min-w-0 flex-1 text-[0.8125rem]', i.done && 'text-muted-foreground line-through', k == 'skip' && 'text-muted-foreground')}>{i.text}</span>
-                <Button variant="ghost" size="icon-xs" onClick={() => delItem(k, i.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-[color-mix(in_srgb,var(--destructive)_12%,transparent)] hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
-              </div>))}
-              {!list(k).length && <p className="px-1 py-0.5 text-[0.75rem] text-muted-foreground">{tr('none')}</p>}
-              <div className="mt-2 flex gap-2"><Input value={draft(k)} onChange={e => setDraft(k, e.target.value)} onKeyDown={e => e.key == 'Enter' && addItem(k)} placeholder={tr(ph)} className="h-9 text-[0.8125rem]" />
-                <Button variant="outline" size="icon-sm" onClick={() => addItem(k)} aria-label={tr('add')} className="shrink-0"><PlusIcon className="size-4" /></Button></div>
-            </div>
-          </Section>))}
-      </div>
-
-      <Card className="grid gap-3 p-4 sm:grid-cols-2">
-        {['project', 'benefit'].map(k => (<div key={k} className="min-w-0"><Label htmlFor={'pb-' + k} className="mb-1.5 block text-[0.75rem]">{tr(k)}</Label>
-          <Input id={'pb-' + k} defaultValue={p[k] || ''} onBlur={e => answer(k, e.target.value)} className="h-10" /></div>))}
-      </Card>
-
-      <Card className="p-4">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <span className="section-title">{tr('cap')}</span>
-          <Badge>{nf(S.tasks.filter(t => !t.done).length)}</Badge>
+      <Section title={tr('skipTitle')} hint={tr('skipSub')} bodyClassName="p-4">
+        <div className="space-y-0.5">
+          {skipList.map(i => (<div key={i.id} className="group/row flex items-center gap-2.5 rounded-[8px] px-1 py-1.5 transition-colors hover:bg-accent/50">
+            <span aria-hidden className="grid size-[18px] shrink-0 place-items-center rounded-full border-2 border-dashed border-border text-muted-foreground"><XIcon className="size-2.5" strokeWidth={3} /></span>
+            <span className="min-w-0 flex-1 text-[0.8125rem] text-muted-foreground">{i.text}</span>
+            <Button variant="ghost" size="icon-xs" onClick={() => delSkip(i.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
+          </div>))}
+          {!skipList.length && <p className="px-1 py-0.5 text-[0.75rem] text-muted-foreground">{tr('none')}</p>}
+          <div className="mt-2 flex gap-2"><Input value={skipDraft} onChange={e => setSkipDraft(e.target.value)} onKeyDown={e => e.key == 'Enter' && addSkip()} placeholder={tr('skipPh')} aria-label={tr('skipPh')} className="h-9 text-[0.8125rem]" />
+            <Button variant="outline" size="icon-sm" onClick={() => addSkip()} aria-label={tr('add')} className="shrink-0"><PlusIcon className="size-4" /></Button></div>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{Object.entries(QC).map(([k, c]) => { const n = S.tasks.filter(t => t.q == k && !t.done).length
-          return (<div key={k} className="rounded-[10px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-3">
-            <div className="flex items-center gap-2"><span className="size-1.5 rounded-full" style={{ background: c }} /><span className="truncate text-[0.75rem] text-muted-foreground">{tr(k)}</span></div>
-            <div className="mt-1.5 flex items-baseline gap-1"><b className={cn('text-[1.125rem] font-semibold tabular-nums', n > CAP && 'text-destructive')}>{nf(n)}</b><span className="text-[0.75rem] text-muted-foreground">/ {nf(CAP)}</span></div>
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, n / CAP * 100)}%`, background: n > CAP ? 'var(--destructive)' : c }} /></div>
-          </div>) })}</div>
-      </Card>
+      </Section>
+
     </div>
-    <TaskGuide open={add !== null} ask onClose={() => setAdd(null)} onDone={({ quad, title, tag, book, unit }) => addTask(quad, title, tag, book, unit)} />
+    {add !== null && (<Card className="mt-4 p-4">
+      <p className="meta mb-2">{tr('quadTag')}</p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {QUADS.map(k => (<Chip key={k} active={qd == k} onClick={() => setQd(k)}><span aria-hidden className="me-1.5 inline-block size-1.5 rounded-full align-middle" style={{ background: QC[k] }} />{tr(k)}</Chip>))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <span className="meta me-1">{tr('tag')}</span>
+        {TAGS.map(k => <Chip key={k} active={tagP == k} onClick={() => setTagP(tagP == k ? '' : k)}>{tr(tagKey(k))}</Chip>)}
+        {TAGS.includes(tagP) && <StudyPick book={bkP} unit={unP} onChange={({ book, unit }) => { setBkP(book); setUnP(unit) }} />}
+      </div>
+      <div className="mt-3 flex gap-2">
+        <Input autoFocus value={newTitle} onChange={e => setNewTitle(e.target.value)} onKeyDown={e => e.key == 'Enter' && addTask({ title: newTitle.trim(), q: qd, tag: tagP, book: bkP, unit: unP })} placeholder={tr('addTask')} aria-label={tr('addTask')} className="h-9 flex-1 text-[0.8125rem]" />
+        <Button size="sm" disabled={!newTitle.trim()} onClick={() => addTask({ title: newTitle.trim(), q: qd, tag: tagP, book: bkP, unit: unP })}>{tr('add')}</Button>
+        <Button variant="ghost" size="sm" onClick={() => { setAdd(null); setNewTitle(''); setBkP(''); setUnP('') }}>{tr('close')}</Button>
+      </div>
+    </Card>)}
   </div>)
 }

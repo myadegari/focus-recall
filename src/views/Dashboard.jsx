@@ -1,7 +1,7 @@
 // The day's front page: what is due, the one thing, the three things, and the
 // three horizons a person is pulling toward. One glance, no hunting.
 import { motion } from 'framer-motion'
-import { useApp, today, jsDay, runsOn } from '../store'
+import { useApp, today, jsDay, runsOn, QC } from '../store'
 import { dueReviews } from '../lib/features'
 import { PERIODS, periodOf, periodLabel, parentOf, itemsOf } from '../lib/periods'
 import { Button, Card, Badge, PageHeader, Section, Stat, Bar, cn } from '../ui'
@@ -9,6 +9,7 @@ import { CheckIcon } from '../components/icons/check'
 import { ChevronLeftIcon } from '../components/icons/chevron-left'
 import { BookOpenIcon } from '../components/icons/book-open'
 const GOAL_LABEL = { week: 'weeklyGoals', month: 'monthlyGoals', year: 'yearlyGoals' }
+const CAP = 8
 export default function Dashboard({ goto }) {
   const { S, tr, nf, fa, ttl, setStatus } = useApp(), d = today(), p = S.plan[d] || {}
   const find = id => S.tasks.find(t => t.id == id)
@@ -93,6 +94,18 @@ export default function Dashboard({ goto }) {
                 <span className="shrink-0 tabular-nums">{nf(linked)} / {nf(list.length)} {tr('alignOf')}</span>
               </div>
             </Card></motion.div>) })}
+        <Card className="p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <span className="section-title">{tr('cap')}</span>
+            <Badge>{nf(S.tasks.filter(x => !x.done).length)}</Badge>
+          </div>
+          <div className="grid grid-cols-2 gap-3">{Object.entries(QC).map(([k, c]) => { const n = S.tasks.filter(x => x.q == k && !x.done).length
+            return (<div key={k} className="rounded-[10px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-3">
+              <div className="flex items-center gap-2"><span className="size-1.5 rounded-full" style={{ background: c }} /><span className="truncate text-[0.75rem] text-muted-foreground">{tr(k)}</span></div>
+              <div className="mt-1.5 flex items-baseline gap-1"><b className={cn('text-[1.125rem] font-semibold tabular-nums', n > CAP && 'text-destructive')}>{nf(n)}</b><span className="text-[0.75rem] text-muted-foreground">/ {nf(CAP)}</span></div>
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, n / CAP * 100)}%`, background: n > CAP ? 'var(--destructive)' : c }} /></div>
+            </div>) })}</div>
+        </Card>
         <Card className="flex items-center justify-between gap-3 p-4">
           <Stat value={nf(doneToday)} label={tr('histTasks')} className="flex-1 bg-transparent px-0 py-0" />
           <span aria-hidden className="h-8 w-px bg-border/70" />

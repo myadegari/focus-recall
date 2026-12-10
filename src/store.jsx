@@ -5,6 +5,9 @@ import { dbMode, dbLoad, dbSave, dbSaveSync } from './db'
 import { leafOf, leafName, pickedTitle } from './lib/books'
 export const INT = [1, 3, 7, 14, 30, 60]
 export const QC = { do: '#FF3B30', plan: '#007AFF', delegate: '#FF9500', drop: '#8E8E93' }
+// The old matrix quadrants now live on each task as a priority tag (q) — picked when
+// adding and changeable on the task itself. The study/practice tags stay unrelated.
+export const QUADS = Object.keys(QC)
 const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
 export const today = () => iso(new Date())
 export const addDays = (s, n) => { const d = new Date(s + 'T00:00'); d.setDate(d.getDate() + n); return iso(d) }
@@ -158,6 +161,7 @@ export function AppProvider({ children }) {
     up(n => { const x = n.tasks.find(t => t.id == id); if (!x) return; x.tag = tag
       if (x.done) logged = logReading(n, x) })
     if (logged) { notify(tr('readAdded'), tr('readAddedSub')); syncNow() } }
+  const setQuad = (id, v) => up(s => { const x = s.tasks.find(t => t.id == id); if (x && !x.src && QUADS.includes(v)) x.q = v })
   // A review you did before you started using the app, or one you are correcting: the marks are the
   // truth, so the review task for that stage is dropped and syncNow recreates it only if it is due.
   const toggleStage = (itemId, i) => { up(n => { const it = n.items.find(x => x.id == itemId); if (!it) return
@@ -223,5 +227,5 @@ export function AppProvider({ children }) {
   useEffect(() => { document.title = P.run ? fmt(P.left) + ' · Focus Recall' : (pageName ? pageName + ' - Focus Recall' : 'Focus Recall') }, [P.run, P.left, pageName])
   // The OS window title follows: in Tauri the native title bar shows this text, in the browser the tab does.
   useEffect(() => { window.api?.win?.setTitle?.(document.title) }, [P.run, P.left, pageName])
-  return <Ctx.Provider value={{ S, up, P, tr, nf, fd, fmt, ttl, num: parseNum, fa: S.cfg.lang == 'fa', ready, syncNow, notify, setMode, toggle, next, setDur, setTask, dur, setStatus, setTag, toggleStage, exportData, importData, setPageName, restoreBackup, quickAdd, dailyBackup }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ S, up, P, tr, nf, fd, fmt, ttl, num: parseNum, fa: S.cfg.lang == 'fa', ready, syncNow, notify, setMode, toggle, next, setDur, setTask, dur, setStatus, setTag, setQuad, toggleStage, exportData, importData, setPageName, restoreBackup, quickAdd, dailyBackup }}>{children}</Ctx.Provider>
 }

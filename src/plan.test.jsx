@@ -8,10 +8,10 @@ beforeEach(() => localStorage.clear()); afterEach(cleanup)
 const nav = name => fireEvent.click(screen.getAllByRole('button').find(b => b.textContent.includes(name)))
 const seed = data => localStorage.setItem('focus-recall', JSON.stringify({ VERSION: 2, ...data }))
 describe('plan', () => {
-  it('done work leaves the active matrix and lives in history', async () => {
+  it('done work stays in the all-tasks list and also lives in history', async () => {
     seed({ tasks: [{ id: 'a', title: 'گزارش نهایی', q: 'do', done: true, doneAt: today() }, { id: 'b', title: 'کار باز', q: 'do', done: false }] })
-    mount(); await screen.findByText('ماتریس اولویت')
-    expect(screen.queryByText('گزارش نهایی')).toBeNull()
+    mount(); await screen.findByRole('heading', { name: 'همهٔ کارها' })
+    expect(screen.getByText('گزارش نهایی')).toBeTruthy()
     expect(screen.getByText('کار باز')).toBeTruthy()
     nav('تاریخچه'); expect(await screen.findByText('گزارش نهایی')).toBeTruthy()
   })
@@ -39,6 +39,8 @@ describe('plan', () => {
     expect(await screen.findByText('برنامهٔ امروز')).toBeTruthy()
     expect(screen.getByText('این هفته')).toBeTruthy()
     fireEvent.click(screen.getByText('رفتن'))
+    expect((await screen.findByText('سه کار مهم امروز')).textContent).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'عادت‌های روزانه' }))
     expect((await screen.findAllByPlaceholderText('روتین جدید…')).length).toBeGreaterThan(0)
   })
 })
