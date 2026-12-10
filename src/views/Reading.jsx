@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Swap, shown, swapContent, vt } from '../components/swap'
 import { PlusIcon } from '../components/icons/plus'
@@ -45,6 +45,91 @@ function Marks({ it, onToggle }) {
 // The six review marks of one reading: done, due, or still ahead.
 function Stages({ it, bar, className }) {
   return (<div className={className}>{INT.map((n, j) => <span key={j} className={cn(bar, 'rounded-full bg-[color-mix(in_srgb,var(--foreground)_12%,transparent)]', it.done[j] && 'bg-success', !it.done[j] && addDays(it.date, n) <= today() && 'bg-destructive')} />)}</div>)
+}
+
+// One study circle and six review circles for one row of the book table.
+function StudyDot({ item, name, onLog, onOpen }) {
+  const { tr } = useApp(), done = !!item
+  const label = `${name} — ${tr(done ? 'readDone' : 'readNotRead')}`
+  return (<button type="button" aria-pressed={done} aria-label={label} title={label} onClick={() => done ? onOpen?.() : onLog?.()}
+    className="grid size-6 cursor-pointer place-items-center rounded-full transition-transform hover:scale-110">
+    <span aria-hidden className={cn('block size-3.5 rounded-full', done ? 'bg-primary' : 'border-2 border-[color-mix(in_srgb,var(--foreground)_25%,transparent)]')} />
+  </button>)
+}
+function RevDot({ item, name, j }) {
+  const { tr, nf, toggleStage } = useApp()
+  const hollow = 'border-2 border-[color-mix(in_srgb,var(--foreground)_18%,transparent)]'
+  if (!item) return (<span aria-hidden className="grid size-6 place-items-center"><span className={cn('block size-3.5 rounded-full', hollow)} /></span>)
+  const n = INT[j], done = !!(item.done || [])[j], due = !done && addDays(item.date, n) <= today()
+  const label = `${name} — ${tr('recall')} ${tr('day')} ${nf(n)}${done ? ' · ' + tr('revDone') : ''}`
+  return (<button type="button" aria-pressed={done} aria-label={label} title={label} onClick={() => toggleStage(item.id, j)}
+    className="grid size-6 cursor-pointer place-items-center rounded-full transition-transform hover:scale-110">
+    <span aria-hidden className={cn('block size-3.5 rounded-full', done && 'bg-success', due && 'bg-destructive', !done && !due && hollow)} />
+  </button>)
+}
+// The book as a table: one row per leaf of its structure, grouped under its unit.
+// Done in green, due in red; the study circle logs an unread leaf with the panel above.
+function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf, onSetItem, onDel }) {
+  const { tr, nf, toggleStage } = useApp()
+  const groups = (book.units || []).map(u => ({ unit: u, leaves: leaves(book).filter(l => l.unit && l.unit.id == u.id) }))
+  const leafRow = (name, pages, i, key) => {
+    const on = !!i && openSec == i.id
+    return (<Fragment key={key}>
+      <tr className={cn('border-b border-border/40', on && 'bg-[color-mix(in_srgb,var(--foreground)_3%,transparent)]')}>
+        <td className="px-2 py-1.5">
+          <button type="button" onClick={() => i ? setOpenSec(on ? null : i.id) : onLogLeaf(key)} title={name}
+            className="block cursor-pointer text-start text-[0.8125rem]">{name}</button>
+        </td>
+        <td className="whitespace-nowrap px-1 py-1.5 text-[0.75rem] tabular-nums text-muted-foreground">{pages ? nf(pages) : '—'}</td>
+        <td className="px-1 py-1.5 text-center"><StudyDot item={i} name={name} onLog={() => onLogLeaf(key)} onOpen={() => setOpenSec(on ? null : i.id)} /></td>
+        {INT.map((n, j) => <td key={j} className="px-0.5 py-1.5 text-center"><RevDot item={i} name={name} j={j} /></td>)}
+        <td className="whitespace-nowrap px-2 py-1.5 text-center text-[0.75rem] tabular-nums text-muted-foreground">{nf(i ? (i.done || []).filter(Boolean).length : 0)}/{nf(INT.length)}</td>
+        <td className="whitespace-nowrap px-2 py-1.5 text-center text-[0.75rem] tabular-nums">{nf(i?.min || 0)} {tr('minutes')}</td>
+      </tr>
+      <AnimatePresence initial={false}>{!!on && <tr><td colSpan={11} className="border-b border-border/60 bg-[color-mix(in_srgb,var(--foreground)_2%,transparent)] px-4 py-3">
+        <motion.div key={i.id} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+          transition={{ height: { duration: .32, ease: [0.4, 0, 0.2, 1] }, opacity: { duration: .22 } }} className="overflow-hidden">
+        <Curve it={i} /><Marks it={i} onToggle={j => toggleStage(i.id, j)} />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-[0.75rem] text-muted-foreground">{tr('timeSpent')}</span>
+          <Input type="number" min="0" defaultValue={i.min || 0} onBlur={e => onSetItem(i.id, { min: Math.max(0, +e.target.value || 0) })} key={i.id + ':' + (i.min || 0)} aria-label={tr('timeSpent')} className="h-8 w-20 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
+          <span className="text-[0.75rem] text-muted-foreground">{tr('minutes')}</span>
+          <Button variant="outline" size="xs" onClick={() => onSetItem(i.id, { min: (i.min || 0) + 15 })} className="rounded-full px-2 font-semibold tabular-nums text-muted-foreground">{tr('add15')}</Button>
+          <Button variant="ghost" size="icon-xs" onClick={() => onDel(i.id)} aria-label={tr('delete')} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></Button>
+        </div>
+        </motion.div>
+      </td></tr>}</AnimatePresence>
+    </Fragment>)
+  }
+  return (<div className="rounded-[12px] ring-1 ring-border/60">
+    <table className="w-full border-collapse">
+      <thead>
+        <tr className="text-[0.75rem] text-muted-foreground">
+          <th rowSpan={2} className="border-b border-border/60 px-2 py-2 text-start font-medium">{tr('itemCol')}</th>
+          <th rowSpan={2} className="border-b border-border/60 px-1 py-2 text-start font-medium">{tr('page')}</th>
+          <th rowSpan={2} className="border-b border-border/60 px-1 py-2 text-center font-medium">{tr('studyCol')}</th>
+          <th colSpan={INT.length} className="px-1 pb-0.5 pt-2 text-center font-medium">{tr('recall')}</th>
+          <th rowSpan={2} className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('revDone')}</th>
+          <th rowSpan={2} className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('minutes')}</th>
+        </tr>
+        <tr className="text-[0.75rem] text-muted-foreground">{INT.map(n => <th key={n} className="border-b border-border/60 px-0.5 pb-2 text-center font-medium tabular-nums">{nf(n)}</th>)}</tr>
+      </thead>
+      <tbody>
+        {groups.map(g => { const withParts = !!(g.unit.parts && g.unit.parts.length)
+          const rs = g.leaves.filter(l => itemOf(l)).length, mins = g.leaves.reduce((a, l) => a + (+itemOf(l)?.min || 0), 0)
+          const uname = g.unit.title || `${tr('unitWord')} ${nf(g.unit.no)}`
+          return (<Fragment key={g.unit.id}>
+            {withParts && (<tr className="bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)]">
+              <td colSpan={11} className="px-2 py-2">
+                <span className="text-[0.8125rem] font-medium">{uname}</span>
+                <span className="ms-2 text-[0.75rem] tabular-nums text-muted-foreground">{nf(rs)}/{nf(g.leaves.length)} · {nf(mins)} {tr('minutes')}</span>
+              </td></tr>)}
+            {g.leaves.map(l => leafRow(leafName(book, l, tr, nf), l.pages, itemOf(l), l.key))}
+          </Fragment>) })}
+        {orphans.map(i => leafRow(i.title, i.page, i, i.id))}
+      </tbody>
+    </table>
+  </div>)
 }
 const TABS = { log: 'tabLog', lib: 'tabLib' }
 export default function Reading({ goto, tab: given, onTab }) {
@@ -151,15 +236,9 @@ export default function Reading({ goto, tab: given, onTab }) {
                   <Input value={uMin} onChange={e => setUMin(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('minutes')} aria-label={tr('minutes')} inputMode="numeric" className="h-8 w-20 shrink-0 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
                   <Button onClick={() => logUnit()} disabled={!uSel} className="h-8 shrink-0 px-3 text-[0.75rem]">{tr('logReading')}</Button>
                 </div>
-                <div className="mt-3 flex max-h-44 flex-wrap gap-1.5 overflow-auto">
-                  {ls.map(l => { const i = loggedOf(l.key), name = leafName(book, l, tr, nf)
-                    return (<button key={l.key} type="button" aria-pressed={!!i} onClick={() => (i ? setOpenSec(i.id) : logUnit(l.key))}
-                      className={cn('inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-2.5 text-[0.75rem] transition-colors',
-                        i ? 'bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] font-medium text-foreground ring-1 ring-primary/25' : 'bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] text-muted-foreground hover:text-foreground')}>
-                      {!!i && <CircleCheckIcon className="size-3 shrink-0 text-primary" />}{name}</button>) })}
-                </div>
               </div>)}
               <div className="mt-5 space-y-1">
+                {!ls.length && (<>
                 {!ls.length && <div className="flex flex-wrap gap-2">
                   <Input value={sec} onChange={e => setSec(e.target.value)} onKeyDown={e => e.key == 'Enter' && addSec()} placeholder={tr('sectionPh')} aria-label={tr('sectionPh')} className="h-10 min-w-40 flex-1 rounded-[10px] text-[0.8125rem]" />
                   <Input value={page} onChange={e => setPage(e.target.value.replace(/[^0-9]/g, ''))} onKeyDown={e => e.key == 'Enter' && addSec()} placeholder={tr('page')} aria-label={tr('page')} inputMode="numeric" className="h-10 w-20 rounded-[10px] text-[0.8125rem]" />
@@ -190,6 +269,8 @@ export default function Reading({ goto, tab: given, onTab }) {
                   </div>) })}
                   {!sections.length && <p className="px-2 py-1 text-[0.75rem] text-muted-foreground">{tr('noSections')}</p>}
                 </div>
+                </>)}
+                {!!ls.length && <BookTable book={book} itemOf={l => loggedOf(l.key)} orphans={sections.filter(i => !ls.some(l => l.key == i.unit))} openSec={openSec} setOpenSec={setOpenSec} onLogLeaf={logUnit} onSetItem={setItem} onDel={del} />}
               </div></>) })()}
           </Section></motion.div>)
         : it ? (<motion.div key={it.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .18 }}>

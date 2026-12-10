@@ -33,6 +33,24 @@ describe('Focus Recall', () => {
     expect(JSON.parse(localStorage.getItem('focus-recall')).tasks.filter(t => t.src).length).toBe(3)
     nav('وظایف'); expect(await screen.findByText('مرور: Book (روز ۷)')).toBeTruthy()
   })
+  it('book table shows every leaf and toggles reviews from its dots', async () => {
+    const bk = { id: 'bk1', title: 'کتاب تست', author: 'نویسنده', created: today(), label: 'lesson', units: [
+      { id: 'u1', no: 1, title: 'واحد یک', pages: 20, parts: [
+        { id: 'p1', no: 1, title: 'درس یک', pages: 10 },
+        { id: 'p2', no: 2, title: 'درس دو', pages: 12 }] },
+      { id: 'u2', no: 2, title: '', pages: 30, parts: [] }] }
+    const it1 = { id: 'i1', book: 'bk1', unit: 'p1', title: 'واحد یک · درس یک', page: 10, date: addDays(today(), -8), min: 25, done: [false, false, false, false, false, false] }
+    localStorage.setItem('focus-recall', JSON.stringify({ books: [bk], items: [it1] }))
+    mount(); await screen.findByText('ماتریس اولویت'); nav('مطالعه و مرور')
+    fireEvent.click(screen.getAllByRole('button').find(b => b.textContent.includes('کتاب تست')))
+    expect(await screen.findByText(/درس دو/)).toBeTruthy()          // unread leaf is a row too
+    expect(screen.getAllByText(/واحد یک/).length).toBeGreaterThan(1) // unit group header + leaf name
+    fireEvent.click(screen.getByRole('button', { name: /درس یک.*روز ۱$/ }))   // first review dot
+    fireEvent.click(screen.getByRole('button', { name: /درس دو.*هنوز خوانده نشده/ })) // study dot of unread leaf
+    await waitFor(() => { const s = JSON.parse(localStorage.getItem('focus-recall'))
+      expect(s.items.find(i => i.id == 'i1').done[0]).toBe(true)
+      expect(s.items.some(i => i.book == 'bk1' && i.unit == 'p2')).toBe(true) })
+  })
   it('toggles theme and language from Settings', async () => {
     mount(); await screen.findByText('ماتریس اولویت')
     // the six former footer icons now live on the Settings page, labeled
