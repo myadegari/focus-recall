@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# Local tooling state and attachments
+.freebuff/
+.cloud-attachments/
+
+# Environment and logs
+.env
+.env.*
+!.env.example
+*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,61 @@
+// Pure helpers for the newer features: reviews due, the weekly review, search, and Anki fronts.
+// Kept free of React so the tests can check the numbers directly.
+import { INT, addDays } from '../store'
+import { periodOf, prevPeriod, itemsOf } from './periods'
+
+// Reviews whose date has arrived and whose task is still open, oldest first.
+export const dueReviews = (S, day) =>
+  (S.tasks || []).filter(t => t.src == 'review' && !t.done && t.due && t.due <= day)
+    .sort((a, b) => (a.due < b.due ? -1 : 1))
+
+// The last seven days including today: focus minutes, finished tasks, missed reviews,
+// reading minutes, and this week's goals with last week's verdict.
+export function weekStats(S, day) {
+  const start = addDays(day, -6), inWeek = d => d && d >= start && d <= day
+  const focusMin = (S.log || []).filter(l => inWeek(l.d)).reduce((a, l) => a + (+l.min || 0), 0)
+  const finished = (S.tasks || []).filter(t => t.done && inWeek(t.doneAt))
+  const readings = (S.items || []).filter(i => inWeek(i.date))
+  const readingMin = readings.reduce((a, i) => a + (+i.min || 0), 0)
+  const missed = []
+  for (const it of S.items || []) INT.forEach((n, i) => {
+    const due = addDays(it.date, n)
+    if (!(it.done || [])[i] && inWeek(due) && due <= day) missed.push({ item: it, stage: i, day: n, due })
+  })
+  const wk = periodOf('week', day), goals = itemsOf(S.goals, wk)
+  const prev = S.goals?.[prevPeriod(wk)] || {}
+  return { start, end: day, focusMin, finished, readings, readingMin, missed,
+    goalsDone: goals.filter(g => g.done).length, goalsTotal: goals.length,
+    prevDone: (prev.items || []).filter(g => g.done).length, prevTotal: (prev.items || []).length,
+    prevVerdict: prev.verdict || '' }
+}
+
+// One search box over tasks, books, readings, and goals. Persian and Arabic spellings
+// of the same word must match, so both sides pass through the same normalizing.
+export const normText = s => String(s || '').toLowerCase().normalize('NFKC')
+  .replace(/[أإآ]/g, 'ا').replace(/ؤ/g, 'و').replace(/ئ/g, 'ی')
+  .replace(/ي/g, 'ی').replace(/ى/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+  .replace(/‌/g, '').replace(/[\u064B-\u0652]/g, '').trim()
+
+export function searchAll(S, q, taskTitle) {
+  const needle = normText(q)
+  if (!needle) return []
+  const hit = s => normText(s).includes(needle), out = []
+  for (const t of S.tasks || []) if (hit(taskTitle(t)))
+    out.push({ kind: t.done ? 'done' : 'task', id: t.id, label: taskTitle(t), view: t.done ? 'history' : 'tasks', tab: t.done ? 'tasks' : '' })
+  for (const b of S.books || []) if (hit(b.title) || hit(b.author))
+    out.push({ kind: 'book', id: b.id, label: b.title, sub: b.author || '', view: 'read', tab: 'log' })
+  for (const i of S.items || []) if (hit(i.title))
+    out.push({ kind: 'item', id: i.id, label: i.title, view: 'read', tab: 'log' })
+  for (const k of Object.keys(S.goals || {}))
+    for (const g of itemsOf(S.goals, k)) if (hit(g.text))
+      out.push({ kind: 'goal', id: g.id, label: g.text, sub: k, view: 'goals', tab: k[0] == 'w' ? 'week' : k[0] == 'm' ? 'month' : 'year' })
+  return out
+}
+
+// An Anki front is a small piece of HTML. Keep the words, drop the tags and the entities.
+export function stripHtml(s) {
+  let out = '', tag = false
+  for (const c of String(s || '')) { if (c == '<') tag = true; else if (c == '>') tag = false; else if (!tag) out += c }
+  return out.replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, ' ').trim()
+}
