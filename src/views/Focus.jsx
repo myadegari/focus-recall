@@ -12,7 +12,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 const MODES = ['f', 's', 'l']
 export default function Focus() {
   const { S, P, tr, nf, fmt, ttl, dur, setMode, toggle, next, setDur, setTask, notify } = useApp(), C = 2 * Math.PI * 116
-  const td = S.log.filter(l => l.d == today()), mins = td.reduce((a, l) => a + l.min, 0), total = dur(P.m), pct = Math.round((1 - P.left / total) * 100)
+  const td = S.log.filter(l => l.d == today()), mins = td.reduce((a, l) => a + l.min, 0), total = dur(P.m)
   return (<div>
     <PageHeader title={tr('focus')} sub={tr('focusSub')} />
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.15fr_1fr]">
@@ -25,7 +25,6 @@ export default function Focus() {
               animate={{ strokeDashoffset: C * (P.left / total) }} transition={{ duration: .9, ease: 'linear' }} /></svg>
           <div className="absolute inset-0 grid place-content-center gap-1.5 text-center">
             <div className="text-4xl font-semibold tabular-nums tracking-[-.03em] sm:text-5xl lg:text-6xl" style={{ direction: 'ltr' }} id="tm">{fmt(P.left)}</div>
-            <span className="text-[0.75rem] tabular-nums text-muted-foreground">{nf(pct)}{tr('pct')}</span>
           </div></div>
         <ButtonGroup className="w-full">
           <Button className="h-11 flex-1" onClick={toggle}>{P.run ? <PauseIcon className="size-4" /> : <PlayIcon className="size-4" />}{P.run ? tr('pause') : tr('start')}</Button>

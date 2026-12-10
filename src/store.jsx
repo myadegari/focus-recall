@@ -35,7 +35,7 @@ const rawGet = k => { try { return localStorage.getItem(k) } catch { return null
 // New users follow Windows: light or dark comes from the system until they pick in the app.
 const systemTheme = () => { try { return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' } catch { return 'dark' } }
 const shape = s => ({ tasks: [], books: [], items: [], log: [], plan: {}, routines: { am: [], pm: [] }, goals: {}, ...s,
-  cfg: { theme: systemTheme(), lang: 'fa', sound: true, autostart: false, quick: true, textSize: 'normal', backupAt: '', ...s.cfg }, pomo: { f: 25, s: 5, l: 15, ...s.pomo }, ui: { page: '', ...s.ui }, v: VERSION })
+  cfg: { theme: systemTheme(), lang: 'fa', sound: true, autostart: false, quick: true, backupAt: '', ...s.cfg }, pomo: { f: 25, s: 5, l: 15, ...s.pomo }, ui: { page: '', ...s.ui }, v: VERSION })
 // The main payload first; a missing or unreadable one falls back to the last good backup.
 const readData = () => { const raw = rawGet(KEY), s = parse(raw)
   if (s) return { s: shape(s), raw, newer: (s.v || 0) > VERSION }
@@ -208,10 +208,7 @@ export function AppProvider({ children }) {
     if (b.recovered) warn(tr('restored'), tr('restoredSub'))
     if (b.newer) warn(tr('newer'), tr('newerSub')) }, [ready])
   useEffect(() => { const h = document.documentElement, dark = S.cfg.theme == 'dark'; h.classList.toggle('dark', dark); h.lang = S.cfg.lang; h.dir = S.cfg.lang == 'fa' ? 'rtl' : 'ltr'
-    // The text-size choice: a data attribute the CSS scales every px text size by (index.css).
-    // Root font-size alone would barely move the text, because most classes set fixed px sizes.
-    h.dataset.textSize = S.cfg.textSize || 'normal'
-    window.api?.theme(dark) }, [S.cfg.theme, S.cfg.lang, S.cfg.textSize])
+    window.api?.theme(dark) }, [S.cfg.theme, S.cfg.lang])
   // Never leave a change only in memory: flush on hide/close and when the window loses focus.
   // The desktop shell asks before closing: the last change reaches the file, then the window goes.
   useEffect(() => { const off = window.api?.onCloseRequest?.(() => flush())

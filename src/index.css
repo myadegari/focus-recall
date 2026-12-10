@@ -151,10 +151,6 @@
 }
 .meta { font-size: .75rem; color: var(--muted-foreground); }
 
-/* text size choice scales the root once; every size above is in rem */
-html[data-text-size="large"] { font-size: 18.4px; }
-html[data-text-size="xl"] { font-size: 20.8px; }
-html[data-text-size="xl"] .grid > * { min-width: 0; }
 ::selection { background: color-mix(in srgb, var(--primary) 22%, transparent); color: inherit; }
 
 .drag { -webkit-app-region: drag; }

@@ -19,7 +19,6 @@ import { Kbd, KbdGroup } from './components/ui/kbd'
 import Sidebar from './components/shell/Sidebar'
 import CommandPalette from './components/shell/CommandPalette'
 import Modal from './components/Modal'
-import StartDay from './components/StartDay'
 import Dashboard from './views/Dashboard'
 import History from './views/History'
 import Today from './views/Today'
@@ -42,13 +41,8 @@ const VIEWS = {
   history: [RefreshCcwIcon, History],
   settings: [SettingsIcon, Settings],
 }
-// Four intents, in the order a day uses them: see the day, plan it, do the work, look back.
-const GROUPS = [
-  ['grpDay', ['today', 'dashboard']],
-  ['grpPlan', ['tasks', 'goals', 'board']],
-  ['grpWork', ['read', 'focus']],
-  ['grpHistory', ['history']],
-]
+// Sidebar pages in the order a day uses them: see the day, plan it, do the work, look back.
+const PAGES = ['today', 'dashboard', 'tasks', 'goals', 'board', 'read', 'focus', 'history']
 const useNarrow = () => {
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' ? !!window.matchMedia?.('(max-width: 860px)')?.matches : false)
   useEffect(() => {
@@ -64,7 +58,7 @@ const useNarrow = () => {
 export default function App() {
   const { S, up, tr, nf, P, fmt, toggle, setPageName, ttl, quickAdd, ready } = useApp()
   const [view, setView] = useState(() => (S.ui?.page && VIEWS[S.ui.page]) ? S.ui.page : 'tasks')
-  const [help, setHelp] = useState(false), [startDay, setStartDay] = useState(false)
+  const [help, setHelp] = useState(false)
   const [palette, setPalette] = useState(false), [q, setQ] = useState('')
   const [capture, setCapture] = useState(false), [capText, setCapText] = useState('')
   const [goalTab, setGoalTab] = useState('week'), [histTab, setHistTab] = useState('tasks'), [readTab, setReadTab] = useState('log')
@@ -136,13 +130,13 @@ export default function App() {
         {chrome && <TitleBar />}
         <div className={cn('flex h-screen flex-col overflow-hidden bg-background', chrome && 'pt-[38px]')}>
           <div className="flex min-h-0 flex-1">
-            <Sidebar compact={narrow} groups={GROUPS} label={label} view={view} goto={goto} onSearch={() => setPalette(true)}
-              onStartDay={() => setStartDay(true)} tr={tr} nf={nf} pending={pending} focus={{ run: P.run, left: fmt(P.left) }} />
+            <Sidebar compact={narrow} pages={PAGES} label={label} view={view} goto={goto}
+              tr={tr} nf={nf} pending={pending} focus={{ run: P.run, left: fmt(P.left) }} />
             <main className="min-w-0 flex-1 overflow-y-auto">
                 <div className="mx-auto w-full max-w-[1080px] px-5 pb-24 pt-9 md:px-9 md:pt-11">
                   <div className="relative w-full" data-page-root>
                     <Swap key={view} className="w-full" still={vt()}>
-                      <View goto={goto} tab={tab} onTab={onTab} onShortcuts={() => setHelp(true)} onStartDay={() => setStartDay(true)} />
+                      <View goto={goto} tab={tab} onTab={onTab} onShortcuts={() => setHelp(true)} />
                     </Swap>
                   </div>
                 </div>
@@ -151,7 +145,6 @@ export default function App() {
         </div>
         <CommandPalette open={palette} onClose={() => setPalette(false)} groups={groups} query={q} setQuery={setQ}
           tr={tr} onRun={it => it.run()} />
-        <StartDay open={startDay} onClose={() => setStartDay(false)} goto={goto} />
         <Modal open={capture} onOpenChange={setCapture} title={tr('quickCapture')} description={tr('qcKey')}>
           <div className="mt-4 flex gap-2">
             <Input data-capture-input="" value={capText} onChange={e => setCapText(e.target.value)} onKeyDown={e => { if (e.key == 'Enter') doCapture() }} placeholder={tr('addTask')} className="h-11 flex-1" />

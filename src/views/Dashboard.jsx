@@ -9,7 +9,7 @@ import { CheckIcon } from '../components/icons/check'
 import { ChevronLeftIcon } from '../components/icons/chevron-left'
 import { BookOpenIcon } from '../components/icons/book-open'
 const GOAL_LABEL = { week: 'weeklyGoals', month: 'monthlyGoals', year: 'yearlyGoals' }
-export default function Dashboard({ goto, onStartDay }) {
+export default function Dashboard({ goto }) {
   const { S, tr, nf, fa, ttl, setStatus } = useApp(), d = today(), p = S.plan[d] || {}
   const find = id => S.tasks.find(t => t.id == id)
   const frog = find(p.frog), mits = (p.mits || []).map(find).filter(Boolean)
@@ -22,8 +22,7 @@ export default function Dashboard({ goto, onStartDay }) {
   const go = (view, tab) => goto?.(view, tab)
   const date = new Date(d + 'T00:00').toLocaleDateString(fa ? 'fa-IR-u-ca-persian' : 'en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   return (<div>
-    <PageHeader eyebrow={date} title={tr('dashboard')} sub={tr('dashSub')}
-      action={<Button onClick={() => onStartDay?.()}>{tr('startDay')}</Button>} />
+    <PageHeader eyebrow={date} title={tr('dashboard')} sub={tr('dashSub')} />
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         <Card className="p-5 md:p-6">

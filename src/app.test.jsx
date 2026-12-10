@@ -37,8 +37,8 @@ describe('Focus Recall', () => {
     mount(); await screen.findByText('ماتریس اولویت')
     // the six former footer icons now live on the Settings page, labeled
     nav('تنظیمات'); await screen.findByRole('heading', { name: 'تنظیمات' })
-    fireEvent.click(screen.getByTitle('پوسته')); expect(document.documentElement.classList.contains('dark')).toBe(false)
-    fireEvent.click(screen.getByTitle('زبان')); expect(document.documentElement.dir).toBe('ltr')
+    fireEvent.click(screen.getByRole('button', { name: 'تیره' })); expect(document.documentElement.classList.contains('dark')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'انگلیسی' })); expect(document.documentElement.dir).toBe('ltr')
     // after the language change the Settings page stays open, now in English
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeTruthy()
     // then Tasks shows the English matrix title
