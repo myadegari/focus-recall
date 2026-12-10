@@ -36,8 +36,8 @@ export default function Board() {
                     <span className="mt-[7px] size-1.5 shrink-0 rounded-full" style={{ background: QC[x.q] }} />
                     <span className={cn('min-w-0 flex-1 text-sm', k == 'done' && 'text-muted-foreground line-through')}>{ttl(x)}</span>
                   </div>
-                  <div className="mt-2 flex items-center gap-1.5 ps-4">
-                    <span className="truncate text-[0.75rem] text-muted-foreground">{tr('box')} · {tr(x.q)}</span>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 ps-4">
+                    <span className="min-w-0 truncate text-[0.75rem] text-muted-foreground">{tr('box')} · {tr(x.q)}</span>
                     {!!x.tag && <span className={cn('shrink-0 text-[0.75rem] font-medium', k == 'done' ? 'text-muted-foreground' : 'text-primary')}>{tr(tagKey(x.tag))}</span>}
                     <Due x={x} />
                     <span className="ms-auto flex shrink-0 gap-0.5 opacity-60 transition-opacity md:opacity-0 md:group-hover/row:opacity-100">
