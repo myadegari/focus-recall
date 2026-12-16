@@ -59,8 +59,8 @@ npm run build   # ساخت نسخهٔ وب
 ورک‌فلو `.github/workflows/release.yml` با هر تگ `v*` یا اجرای دستی از تب Actions، نسخهٔ ویندوز را می‌سازد و فایل `.exe` را به بخش Releases همان تگ اضافه می‌کند:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
 ## فناوری‌ها
@@ -126,8 +126,8 @@ On first launch, the app copies the file from the old location (`%APPDATA%\Focus
 The workflow in `.github/workflows/release.yml` runs on any `v*` tag or from the Actions tab. It builds the Windows app and attaches the `.exe` to the release for that tag:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
 ### Tech stack
