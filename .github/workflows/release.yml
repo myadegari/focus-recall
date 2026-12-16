@@ -60,5 +60,9 @@ jobs:
         run: |
           gh release download "$TAG" --pattern latest.json --output latest.json --clobber
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          PREV=$(gh release list --limit 20 --json tagName --jq "[.[] | select(.tagName != \"$TAG\")][0].tagName")
+          if [ -n "$PREV" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/compare/$PREV...$TAG" > compare.json
+          fi
           node .github/scripts/fix-latest-json.mjs
           gh release upload "$TAG" latest.json --clobber
