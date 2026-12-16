@@ -51,3 +51,14 @@ jobs:
           releaseName: Focus Recall ${{ steps.tag.outputs.tag }}
           generateReleaseNotes: true
           updaterJsonPreferNsis: true
+
+      - name: Give latest.json direct download links
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern latest.json --output latest.json --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          node .github/scripts/fix-latest-json.mjs
+          gh release upload "$TAG" latest.json --clobber
