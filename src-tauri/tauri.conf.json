@@ -31,6 +31,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "windows": {
       "nsis": {
         "installerHooks": "nsis/hooks.nsh"
@@ -43,5 +44,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkxMDJDNjcyMjAwOTBCNDcKUldSSEN3a2djc1lDa1dXWUd5SGZQL256SlhTWHoxWnFpUXBNUGJULytHeVhFRWx5YmhweFY5ZHEK",
+      "endpoints": [
+        "https://github.com/myadegari/focus-recall/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

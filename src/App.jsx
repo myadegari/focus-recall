@@ -18,6 +18,8 @@ import { Kbd, KbdGroup } from './components/ui/kbd'
 import Sidebar from './components/shell/Sidebar'
 import CommandPalette from './components/shell/CommandPalette'
 import Modal from './components/Modal'
+import UpdateDialog from './components/UpdateDialog'
+import { findUpdate } from './lib/updater'
 import History from './views/History'
 import Today from './views/Today'
 import Habits from './views/Habits'
@@ -56,6 +58,21 @@ export default function App() {
   const { S, up, tr, nf, P, fmt, toggle, setPageName, ttl, quickAdd, ready } = useApp()
   const [view, setView] = useState(() => (S.ui?.page && VIEWS[S.ui.page]) ? S.ui.page : 'tasks')
   const [help, setHelp] = useState(false)
+  const [update, setUpdate] = useState(null), [updateOpen, setUpdateOpen] = useState(false)
+  // A quiet check a few seconds after launch. The dialog asks before anything is downloaded.
+  const checkUpdate = async ({ manual = false } = {}) => {
+    const r = await findUpdate()
+    if (r.error) return r.error == 'unsupported' ? 'off' : 'error'
+    if (!r.update) return 'latest'
+    if (!manual && S.cfg.skipUpd == r.update.version) return 'skipped'
+    setUpdate(r.update); setUpdateOpen(true)
+    return 'update'
+  }
+  useEffect(() => {
+    if (!ready) return
+    const t = setTimeout(checkUpdate, 4000)
+    return () => clearTimeout(t)
+  }, [ready])
   const [palette, setPalette] = useState(false), [q, setQ] = useState('')
   const [capture, setCapture] = useState(false), [capText, setCapText] = useState('')
   const [goalTab, setGoalTab] = useState('week'), [histTab, setHistTab] = useState('tasks'), [readTab, setReadTab] = useState('log')
@@ -133,7 +150,7 @@ export default function App() {
                 <div className="mx-auto w-full max-w-[1080px] px-5 pb-24 pt-9 md:px-9 md:pt-11">
                   <div className="relative w-full" data-page-root>
                     <Swap key={view} className="w-full" still={vt()}>
-                      <View goto={goto} tab={tab} onTab={onTab} onShortcuts={() => setHelp(true)} />
+                      <View goto={goto} tab={tab} onTab={onTab} onShortcuts={() => setHelp(true)} onCheckUpdate={checkUpdate} />
                     </Swap>
                   </div>
                 </div>
@@ -149,6 +166,8 @@ export default function App() {
           </div>
           <p className="mt-3 text-[0.75rem] text-muted-foreground">{tr('kndTask')}</p>
         </Modal>
+        <UpdateDialog update={update} open={updateOpen} onOpenChange={setUpdateOpen}
+          onLater={u => up(s => { s.cfg.skipUpd = u.version })} />
         <Modal open={help} onOpenChange={setHelp} title={tr('shortcuts')} description={tr('shortcutsSub')}>
           <div className="mt-5 space-y-2.5">
             {KEYS.map(([keys, text]) => (<div key={text} className="flex items-center justify-between gap-3 text-sm">

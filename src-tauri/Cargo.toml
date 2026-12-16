@@ -17,6 +17,8 @@ rfd = "0.15"
 tauri-plugin-window-state = "2.5.1"
 tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-autostart = "2.7.0"
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-process = "2.4.0"
 
 # Small binary, quick start: one codegen unit, LTO, strip symbols.
 [profile.release]

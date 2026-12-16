@@ -142,6 +142,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
         // Remember the window size, position, and maximized state across launches.
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // Updates: the renderer asks GitHub for a newer release, gets the user's consent, then installs.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         // Start with Windows, so Ctrl+Shift+Space works after login.
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         // Quick capture from any app: Ctrl+Shift+Space brings this window forward. No shortcut

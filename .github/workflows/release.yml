@@ -29,9 +29,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build app and installer
-        run: npm run dist
-
       - name: Pick release tag
         id: tag
         shell: bash
@@ -42,10 +39,15 @@ jobs:
             echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publish release
-        uses: softprops/action-gh-release@v2
+      # Builds the NSIS installer, signs it with the updater key, creates the release,
+      # and writes latest.json so installed apps can find the next version.
+      - name: Build, sign, and publish
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          name: Focus Recall ${{ steps.tag.outputs.tag }}
-          generate_release_notes: true
-          files: src-tauri/target/release/bundle/nsis/*.exe
+          tagName: ${{ steps.tag.outputs.tag }}
+          releaseName: Focus Recall ${{ steps.tag.outputs.tag }}
+          generateReleaseNotes: true
+          updaterJsonPreferNsis: true

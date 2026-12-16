@@ -7,6 +7,7 @@ import { Button, Card, PageHeader, Chip, cn, Switch } from '../ui'
 import { KeyboardIcon } from '../components/icons/keyboard'
 import { DownloadIcon } from '../components/icons/download'
 import { UploadIcon } from '../components/icons/upload'
+import { APP_VERSION, canUpdate } from '../lib/updater'
 
 const Row = ({ children, className }) => <div className={cn('flex min-h-14 items-center gap-3 px-4 py-3', className)}>{children}</div>
 const Title = ({ children, sub }) => (
@@ -15,9 +16,18 @@ const Title = ({ children, sub }) => (
     {sub && <span className="mt-0.5 block text-[0.75rem] leading-relaxed text-muted-foreground">{sub}</span>}
   </span>)
 
-export default function Settings({ onShortcuts }) {
+export default function Settings({ onShortcuts, onCheckUpdate }) {
   const { S, up, tr, nf, fd, exportData, importData, restoreBackup, syncNow } = useApp()
   const [msg, setMsg] = useState(''), [quickOn, setQuickOn] = useState(null)
+  const [checking, setChecking] = useState(false), [upMsg, setUpMsg] = useState('')
+  const checkUpdates = async () => {
+    setChecking(true); setUpMsg('')
+    const r = await onCheckUpdate?.({ manual: true })
+    setChecking(false)
+    if (r == 'latest') setUpMsg(tr('updLatest'))
+    else if (r == 'error') setUpMsg(tr('updOffline'))
+    else if (r == 'off') setUpMsg(tr('updDesktop'))
+  }
   const refreshQuick = () => window.api?.quickCaptureInfo?.().then(r => setQuickOn(!!r?.on)).catch(() => {})
   useEffect(() => { refreshQuick(); const id = setInterval(refreshQuick, 30000); return () => clearInterval(id) }, [])
   const toggleQuick = async next => {
@@ -107,7 +117,14 @@ export default function Settings({ onShortcuts }) {
         </section>
         <section>
           <p className={group}>{tr('grpHelp')}</p>
-          <Card>
+          <Card className="divide-y divide-border/60">
+            <Row>
+              <Title sub={canUpdate ? tr('updSub') : tr('updDesktop')}>{tr('updVersion')} {APP_VERSION}</Title>
+              <Button size="sm" variant="outline" className="shrink-0" disabled={checking || !canUpdate} onClick={checkUpdates}>
+                {checking ? tr('updChecking') : tr('updCheck')}
+              </Button>
+            </Row>
+            {!!upMsg && <p className="px-4 py-3 text-[0.8125rem] text-muted-foreground">{upMsg}</p>}
             <Button variant="ghost" onClick={onShortcuts} className="h-auto w-full justify-between rounded-[16px] px-4 py-3 text-start font-normal hover:bg-accent/50">
               <Title>{tr('shortcuts')}</Title>
               <span className="shrink-0 text-muted-foreground"><KeyboardIcon className="size-[19px]" /></span>
