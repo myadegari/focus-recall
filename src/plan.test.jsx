@@ -10,7 +10,7 @@ const seed = data => localStorage.setItem('focus-recall', JSON.stringify({ VERSI
 describe('plan', () => {
   it('done work stays in the all-tasks list and also lives in history', async () => {
     seed({ tasks: [{ id: 'a', title: 'گزارش نهایی', q: 'do', done: true, doneAt: today() }, { id: 'b', title: 'کار باز', q: 'do', done: false }] })
-    mount(); await screen.findByRole('heading', { name: 'همهٔ کارها' })
+    mount(); await screen.findByRole('heading', { name: 'میزکار' })
     expect(screen.getByText('گزارش نهایی')).toBeTruthy()
     expect(screen.getByText('کار باز')).toBeTruthy()
     nav('تاریخچه'); expect(await screen.findByText('گزارش نهایی')).toBeTruthy()
@@ -24,7 +24,8 @@ describe('plan', () => {
         { id: 'i2', title: 'بخش دو', book: 'b1', unit: 'u2', date: today(), done: [false, false, false, false, false, false], min: 10 }],
     })
     mount(); nav('مطالعه و مرور')
-    expect(await screen.findByText('کتاب نمونه')).toBeTruthy()
+    // the book name shows in the late-review card and in the books list
+    expect((await screen.findAllByText('کتاب نمونه')).length).toBeGreaterThan(0)
     // logging a section is reading it, so two of the four sections read = 50%
     expect(screen.getByText('۵۰%')).toBeTruthy()
     nav('تاریخچه')
@@ -33,14 +34,5 @@ describe('plan', () => {
     fireEvent.focus(readTab); fireEvent.click(readTab)
     expect(await screen.findByText('کتاب نمونه')).toBeTruthy()
     expect(await screen.findByText('عقب‌مانده')).toBeTruthy()
-  })
-  it('dashboard shows today and jumps into a view', async () => {
-    mount(); nav('داشبورد')
-    expect(await screen.findByText('برنامهٔ امروز')).toBeTruthy()
-    expect(screen.getByText('این هفته')).toBeTruthy()
-    fireEvent.click(screen.getByText('رفتن'))
-    expect((await screen.findByText('سه کار مهم امروز')).textContent).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'عادت‌های روزانه' }))
-    expect((await screen.findAllByPlaceholderText('روتین جدید…')).length).toBeGreaterThan(0)
   })
 })

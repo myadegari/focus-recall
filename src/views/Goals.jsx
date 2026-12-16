@@ -58,9 +58,9 @@ export default function Goals({ tab: given, onTab }) {
           <Bar value={items.length ? done / items.length * 100 : 0} className="mb-4" />
           <div className="space-y-0.5">
             {items.map(i => (<div key={i.id} className="group/row flex items-center gap-2.5 rounded-[8px] px-1 py-2 transition-colors hover:bg-accent/60">
-              <button type="button" onClick={() => tog(i.id)} aria-label={i.text} aria-pressed={!!i.done}
-                className={cn('grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full border-2 border-border p-0 transition-colors', i.done && 'border-primary bg-primary')}>
-                {i.done && <CheckIcon className="size-2.5 text-primary-foreground" strokeWidth={3.5} />}</button>
+              <Button type="button" variant="ghost" size="icon-xs" onClick={() => tog(i.id)} aria-label={i.text} aria-pressed={!!i.done}
+                className={cn('size-[18px] shrink-0 cursor-pointer rounded-full border-2 border-border bg-transparent p-0 hover:bg-transparent', i.done && 'border-primary bg-primary hover:bg-primary')}>
+                {i.done && <CheckIcon className="size-2.5 text-primary-foreground" strokeWidth={3.5} />}</Button>
               <span className={cn('min-w-0 flex-1 text-[0.875rem]', i.done && 'text-muted-foreground line-through')}>{i.text}</span>
               <ParentPick item={i} list={above} onPick={v => patch(i.id, { parent: v })} className="hidden shrink-0 sm:inline-flex" />
               <Button variant="ghost" size="icon-xs" onClick={() => del(i.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-[color-mix(in_srgb,var(--destructive)_12%,transparent)] hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>

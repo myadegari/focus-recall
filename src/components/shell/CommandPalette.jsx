@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Kbd } from '../ui/kbd'
-import { cn } from '../../ui'
+import { Button, Input, cn } from '../../ui'
 
 export default function CommandPalette({ open, onClose, groups, query, setQuery, onRun, tr }) {
   const [i, setI] = useState(0), input = useRef(null)
@@ -29,8 +29,8 @@ export default function CommandPalette({ open, onClose, groups, query, setQuery,
         <div className="flex items-center gap-2.5 border-b border-border/60 px-4">
           <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
             <circle cx="9" cy="9" r="5.25" /><path d="M13 13l3.5 3.5" /></svg>
-          <input ref={input} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={key} placeholder={tr('searchPh')} aria-label={tr('searchPh')}
-            className="h-12 min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted-foreground" />
+          <Input ref={input} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={key} placeholder={tr('searchPh')} aria-label={tr('searchPh')}
+            className="h-12 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 text-[0.9375rem] focus-visible:ring-0" />
           <Kbd className="bg-transparent ring-1 ring-border/70">Esc</Kbd>
         </div>
         <div className="max-h-[52vh] overflow-y-auto p-2">
@@ -41,13 +41,13 @@ export default function CommandPalette({ open, onClose, groups, query, setQuery,
               {g.items.map(it => {
                 const at = rows.findIndex(r => r.key == it.key && r.group == g.title)
                 return (
-                  <button key={g.title + it.key} type="button" onMouseEnter={() => setI(at)} onClick={() => run(it)}
-                    className={cn('flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-start text-[0.8125rem]',
+                  <Button key={g.title + it.key} type="button" variant="ghost" onMouseEnter={() => setI(at)} onClick={() => run(it)}
+                    className={cn('h-auto w-full cursor-pointer justify-start gap-2.5 rounded-[10px] px-2.5 py-2 text-start text-[0.8125rem] font-normal',
                       at == i ? 'bg-accent text-foreground' : 'text-foreground/85')}>
                     {it.icon && <it.icon className="size-4 shrink-0 text-muted-foreground" />}
                     <span className="min-w-0 flex-1 truncate">{it.label}</span>
                     {PathLabel(it, cn)}
-                  </button>) })}
+                  </Button>) })}
             </div>))}
         </div>
       </div>

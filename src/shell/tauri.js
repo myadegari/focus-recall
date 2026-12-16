@@ -43,6 +43,9 @@ if (isTauri) {
       info: () => invoke('db_info'),
       backup: () => invoke('db_backup').then(r => (r && r.ok && r.json) ? r.json : null).catch(() => null),
     },
+    // The countdown, once a second: Rust keeps the taskbar progress line in step, so it is
+    // right even while the window is minimised.
+    focusBar: s => { invoke('focus_bar', s).catch(() => {}) },
     setAutostart: on => { invoke('set_autostart', { on: !!on }).catch(() => {}) },
     // Quick capture from any app; the Rust handler shows and focuses this window too.
     // The switch in Settings calls setQuickCapture, which registers or unregisters the

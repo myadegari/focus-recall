@@ -9,6 +9,7 @@ import { AlertIcon } from '../components/icons/alert'
 import { BookOpenIcon } from '../components/icons/book-open'
 import { useApp, INT, R, today, addDays, diff, uid, toDate, toISO } from '../store'
 import { bookStats } from '../lib/report'
+import { missedReviews, todayReviews } from '../lib/features'
 import { BOOK_LABELS, labelKey, leaves, leafOf, leafName, genUnits } from '../lib/books'
 import { Button, Card, Badge, Input, PageHeader, Section, Stat, Bar, Divider, Tabs, TabsList, TabsTrigger, cn } from '../ui'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select'
@@ -51,10 +52,10 @@ function Stages({ it, bar, className }) {
 function StudyDot({ item, name, onLog, onOpen }) {
   const { tr } = useApp(), done = !!item
   const label = `${name} — ${tr(done ? 'readDone' : 'readNotRead')}`
-  return (<button type="button" aria-pressed={done} aria-label={label} title={label} onClick={() => done ? onOpen?.() : onLog?.()}
-    className="grid size-6 cursor-pointer place-items-center rounded-full transition-transform hover:scale-110">
+  return (<Button type="button" variant="ghost" size="icon-xs" aria-pressed={done} aria-label={label} title={label} onClick={() => done ? onOpen?.() : onLog?.()}
+    className="size-6 rounded-full hover:bg-transparent hover:scale-110">
     <span aria-hidden className={cn('block size-3.5 rounded-full', done ? 'bg-primary' : 'border-2 border-[color-mix(in_srgb,var(--foreground)_25%,transparent)]')} />
-  </button>)
+  </Button>)
 }
 function RevDot({ item, name, j }) {
   const { tr, nf, toggleStage } = useApp()
@@ -62,10 +63,10 @@ function RevDot({ item, name, j }) {
   if (!item) return (<span aria-hidden className="grid size-6 place-items-center"><span className={cn('block size-3.5 rounded-full', hollow)} /></span>)
   const n = INT[j], done = !!(item.done || [])[j], due = !done && addDays(item.date, n) <= today()
   const label = `${name} — ${tr('recall')} ${tr('day')} ${nf(n)}${done ? ' · ' + tr('revDone') : ''}`
-  return (<button type="button" aria-pressed={done} aria-label={label} title={label} onClick={() => toggleStage(item.id, j)}
-    className="grid size-6 cursor-pointer place-items-center rounded-full transition-transform hover:scale-110">
+  return (<Button type="button" variant="ghost" size="icon-xs" aria-pressed={done} aria-label={label} title={label} onClick={() => toggleStage(item.id, j)}
+    className="size-6 rounded-full hover:bg-transparent hover:scale-110">
     <span aria-hidden className={cn('block size-3.5 rounded-full', done && 'bg-success', due && 'bg-destructive', !done && !due && hollow)} />
-  </button>)
+  </Button>)
 }
 // The book as a table: one row per leaf of its structure, grouped under its unit.
 // Done in green, due in red; the study circle logs an unread leaf with the panel above.
@@ -77,8 +78,8 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
     return (<Fragment key={key}>
       <tr className={cn('border-b border-border/40', on && 'bg-[color-mix(in_srgb,var(--foreground)_3%,transparent)]')}>
         <td className="px-2 py-1.5">
-          <button type="button" onClick={() => i ? setOpenSec(on ? null : i.id) : onLogLeaf(key)} title={name}
-            className="block cursor-pointer text-start text-[0.8125rem]">{name}</button>
+          <Button type="button" variant="ghost" onClick={() => i ? setOpenSec(on ? null : i.id) : onLogLeaf(key)} title={name}
+            className="h-auto cursor-pointer justify-start bg-transparent p-0 text-start text-[0.8125rem] font-normal hover:bg-transparent">{name}</Button>
         </td>
         <td className="whitespace-nowrap px-1 py-1.5 text-[0.75rem] tabular-nums text-muted-foreground">{pages ? nf(pages) : '—'}</td>
         <td className="px-1 py-1.5 text-center"><StudyDot item={i} name={name} onLog={() => onLogLeaf(key)} onOpen={() => setOpenSec(on ? null : i.id)} /></td>
@@ -132,6 +133,75 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
   </div>)
 }
 const TABS = { log: 'tabLog', lib: 'tabLib' }
+// Daily caps on offer: a short sitting for a light backlog, a longer one for a heavy week.
+const CAPS = [1, 2, 3, 4, 5, 8, 10]
+// The reviews that waited past their day, one at a time under a daily cap. Oldest first: the
+// review that waited longest risks the most forgetting. Marking one counts against today and
+// the rest stay for tomorrow, so a big backlog never becomes one long sitting. The count is
+// kept in the store, so closing the app does not reset it. Today's page shows the same number.
+function CatchUp() {
+  const { S, up, tr, nf, fd, toggleStage } = useApp()
+  const [idx, setIdx] = useState(0)
+  const list = missedReviews(S, today())
+  if (!list.length) return null
+  const cap = Math.min(20, Math.max(1, +S.cfg.catchCap || 3))
+  const cu = S.catchup || { day: '', n: 0 }, done = cu.day == today() ? cu.n : 0
+  const cur = list[Math.min(idx, list.length - 1)], full = done >= cap
+  const bookName = cur.item.book ? ((S.books || []).find(b => b.id == cur.item.book) || {}).title : ''
+  const mark = () => { if (full) return
+    up(s => { const d = today(); s.catchup = { day: d, n: (s.catchup?.day == d ? +s.catchup.n || 0 : 0) + 1 } })
+    toggleStage(cur.item.id, cur.stage) }
+  return (<Section title={tr('lateRev')} hint={tr('lateHint')} bodyClassName="p-4" action={<Badge className="tabular-nums">{nf(list.length)}</Badge>}>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+      <span className="text-[0.75rem] text-muted-foreground">{tr('catchCap')}</span>
+      <Select value={String(cap)} onValueChange={v => up(s => { s.cfg.catchCap = Math.min(20, Math.max(1, +v || 3)) })}>
+        <SelectTrigger size="sm" aria-label={tr('catchCap')} className="h-8 w-14 rounded-[8px] border-border/60 bg-transparent px-2 text-[0.75rem] tabular-nums"><SelectValue /></SelectTrigger>
+        <SelectContent position="popper">{CAPS.map(n => <SelectItem key={n} value={String(n)}>{nf(n)}</SelectItem>)}</SelectContent>
+      </Select>
+      <span className="ms-auto text-[0.75rem] tabular-nums text-muted-foreground">{tr('today')} {nf(done)}/{nf(cap)}</span>
+    </div>
+    <Bar value={cap ? Math.min(100, done / cap * 100) : 0} className="mt-2 h-1.5" />
+    {full ? (<p className="mt-3 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('catchFull')} · {nf(list.length)} {tr('catchLeft')}</p>)
+      : (<div className="mt-3 rounded-[12px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-3">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <b className="min-w-0 flex-1 truncate text-[0.875rem]">{cur.item.title}</b>
+          {!!bookName && <span className="shrink-0 text-[0.75rem] text-muted-foreground">{bookName}</span>}
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] text-muted-foreground">
+          <span>{tr('recall')} {tr('day')} {nf(cur.day)}</span>
+          <span>{tr('lateOn')} {fd(cur.due)}</span>
+          <span className="tabular-nums text-destructive">{nf(cur.late)} {tr('dueInDays')}</span>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button size="sm" className="h-8 px-3 text-[0.75rem]" onClick={mark}><CircleCheckIcon className="size-3.5" />{tr('catchDone')}</Button>
+          {list.length > 1 && <Button variant="outline" size="sm" className="h-8 px-3 text-[0.75rem]" onClick={() => setIdx(i => (i + 1) % list.length)}>{tr('catchNext')}</Button>}
+        </div>
+      </div>)}
+  </Section>)
+}
+// Reviews due today are on time, so they stay out of the backlog: no daily cap, just a short list
+// to tick off. Today's page shows their count as its own line.
+function DueToday() {
+  const { S, tr, nf, toggleStage } = useApp()
+  const list = todayReviews(S, today())
+  if (!list.length) return null
+  return (<Section title={tr('dueToday')} hint={tr('dueTodaySub')} bodyClassName="p-2.5" action={<Badge className="tabular-nums">{nf(list.length)}</Badge>}>
+    <div className="space-y-0.5">{list.map(r => { const bookName = r.item.book ? ((S.books || []).find(b => b.id == r.item.book) || {}).title : ''
+      return (<div key={r.item.id + '-' + r.stage} className="flex items-center gap-2 rounded-[10px] px-2 py-1.5 transition-colors hover:bg-accent/50">
+        <div className="min-w-0 flex-1">
+          <b className="block truncate text-[0.8125rem]">{r.item.title}</b>
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-[0.75rem] text-muted-foreground">
+            <span>{tr('recall')} {tr('day')} {nf(r.day)}</span>
+            {!!bookName && <span className="min-w-0 truncate">{bookName}</span>}
+          </div>
+        </div>
+        <Button variant="outline" size="sm" className="h-8 shrink-0 px-2.5 text-[0.75rem]" onClick={() => toggleStage(r.item.id, r.stage)}>
+          <CircleCheckIcon className="size-3.5" />{tr('catchDone')}
+        </Button>
+      </div>) })}
+    </div>
+  </Section>)
+}
 export default function Reading({ goto, tab: given, onTab }) {
   const { S, up, tr, nf, fd, syncNow, toggleStage } = useApp()
   const [own, setOwn] = useState('log')
@@ -178,6 +248,8 @@ export default function Reading({ goto, tab: given, onTab }) {
     </TabsList></Tabs>
     <Swap key={tab} still={vt()} data-tab-panel>
     {tab == 'log' ? (<div className="space-y-4">
+    <CatchUp />
+    <DueToday />
     <Card className="flex flex-wrap items-center gap-2 p-2.5">
       <InputGroup className="h-11 min-w-56 flex-1 rounded-[12px] bg-input">
         <InputGroupInput data-new-input="" placeholder={tr('readPh')} value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key == 'Enter' && add()} />
@@ -198,7 +270,7 @@ export default function Reading({ goto, tab: given, onTab }) {
           <div className="space-y-2">
             <Input value={bt} onChange={e => setBt(e.target.value)} onKeyDown={e => e.key == 'Enter' && addBook()} placeholder={tr('addBook')} aria-label={tr('addBook')} className="h-9 rounded-[10px] text-[0.8125rem]" />
             <div className="flex gap-2"><Input value={au} onChange={e => setAu(e.target.value)} onKeyDown={e => e.key == 'Enter' && addBook()} placeholder={tr('authorPh')} aria-label={tr('authorPh')} className="h-9 min-w-0 flex-1 rounded-[10px] text-[0.8125rem]" />
-              <Button onClick={addBook} aria-label={tr('addBook')} className="h-9 shrink-0 px-3"><PlusIcon className="size-4" /></Button></div>
+              <Button onClick={addBook} aria-label={tr('addBookAria')} className="h-9 shrink-0 px-3"><PlusIcon className="size-4" /></Button></div>
           </div>
         </Section>
         <Section title={tr('allReadings')} action={<Badge>{nf(loose.length)}</Badge>} bodyClassName="p-2.5">

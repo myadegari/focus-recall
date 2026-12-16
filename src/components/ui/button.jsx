@@ -1,3 +1,4 @@
+import * as React from "react";
 import { cva } from "class-variance-authority";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils"
@@ -34,17 +35,20 @@ const buttonVariants = cva(
   }
 )
 
-function Button({
+// forwardRef matters: Radix triggers (DropdownMenu, Tooltip, Dialog) clone this
+// button with a ref to anchor their panel. Without it the panel lands at 0,0.
+const Button = React.forwardRef(function Button({
   className,
   variant = "default",
   size = "default",
   asChild = false,
   ...props
-}) {
+}, ref) {
   const Comp = asChild ? Slot.Root : motion.button
 
   return (
     <Comp
+      ref={ref}
       data-slot="button"
       data-variant={variant}
       data-size={size}
@@ -53,6 +57,8 @@ function Button({
       {...props}
     />
   )
-}
+})
+
+Button.displayName = "Button"
 
 export { Button, buttonVariants }

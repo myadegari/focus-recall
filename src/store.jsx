@@ -4,10 +4,13 @@ import { useOptionalToast } from './components/ui/toast'
 import { dbMode, dbLoad, dbSave, dbSaveSync } from './db'
 import { leafOf, leafName, pickedTitle } from './lib/books'
 export const INT = [1, 3, 7, 14, 30, 60]
-export const QC = { do: '#FF3B30', plan: '#007AFF', delegate: '#FF9500', drop: '#8E8E93' }
-// The old matrix quadrants now live on each task as a priority tag (q) — picked when
-// adding and changeable on the task itself. The study/practice tags stay unrelated.
-export const QUADS = Object.keys(QC)
+// Priority after Box (pixeler/Box): urgent, medium, low and none. The keys are
+// the old quadrant codes, so tasks made before this change keep their meaning.
+export const QC = { do: 'var(--destructive)', plan: 'var(--warning)', delegate: 'var(--primary)', drop: 'var(--muted-foreground)' }
+export const QUADS = ['do', 'plan', 'delegate', 'drop']
+// The label key of a priority, in the app's own words.
+export const PRIO_KEY = { do: 'prioUrgent', plan: 'prioMedium', delegate: 'prioLow', drop: 'prioNone' }
+export const prioKey = q => PRIO_KEY[q] || 'prioNone'
 const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
 export const today = () => iso(new Date())
 export const addDays = (s, n) => { const d = new Date(s + 'T00:00'); d.setDate(d.getDate() + n); return iso(d) }
@@ -37,8 +40,11 @@ const parse = raw => { if (!raw || typeof raw != 'string') return null
 const rawGet = k => { try { return localStorage.getItem(k) } catch { return null } }
 // New users follow Windows: light or dark comes from the system until they pick in the app.
 const systemTheme = () => { try { return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' } catch { return 'dark' } }
-const shape = s => ({ tasks: [], books: [], items: [], log: [], plan: {}, routines: { am: [], pm: [] }, goals: {}, ...s,
-  cfg: { theme: systemTheme(), lang: 'fa', sound: true, autostart: false, quick: true, backupAt: '', ...s.cfg }, pomo: { f: 25, s: 5, l: 15, ...s.pomo }, ui: { page: '', ...s.ui }, v: VERSION })
+const shape = s => ({ tasks: [], books: [], items: [], log: [], plan: {}, routines: { am: [], pm: [] }, goals: {}, boxes: [], notes: [], ...s,
+  // How many missed reviews were caught up on a day: `day` is the day, `n` the count. The cap
+  // itself is a setting, so a user can raise it for a heavy backlog.
+  catchup: { day: '', n: 0, ...s.catchup },
+  cfg: { theme: systemTheme(), lang: 'fa', sound: true, autostart: false, quick: true, backupAt: '', catchCap: 3, ...s.cfg }, pomo: { f: 25, s: 5, l: 15, ...s.pomo }, ui: { page: '', ...s.ui }, v: VERSION })
 // The main payload first; a missing or unreadable one falls back to the last good backup.
 const readData = () => { const raw = rawGet(KEY), s = parse(raw)
   if (s) return { s: shape(s), raw, newer: (s.v || 0) > VERSION }
@@ -116,7 +122,7 @@ export function AppProvider({ children }) {
     commit(shape(s), true); syncNow(); notify(tr('bakDone'), ''); return true }
   // Quick capture from the global shortcut: an unclassified task, no questions asked.
   const quickAdd = title => { const text = String(title || '').trim(); if (!text) return false
-    up(s => { s.tasks.push({ id: uid(), title: text, q: 'plan', due: '', src: '', done: false }) }); flush(); return true }
+    up(s => { s.tasks.push({ id: uid(), title: text, q: 'drop', due: '', src: '', done: false }) }); flush(); return true }
   // The quick-capture switch: register or unregister Ctrl+Shift+Space in Rust at once.
   // Runs on load and on every change, so the saved choice is what Windows has.
   useEffect(() => { if (!ready) return
@@ -137,7 +143,7 @@ export function AppProvider({ children }) {
     try { raw = window.api?.openJson ? await window.api.openJson() : await pickFile() } catch { raw = '' }
     if (!raw) return false
     const s = parse(raw)
-    if (!s || !['tasks', 'items', 'plan', 'log', 'goals', 'routines'].some(k => k in s)) { warn(tr('importFail'), tr('importFailSub')); return false }
+    if (!s || !['tasks', 'items', 'plan', 'log', 'goals', 'routines', 'boxes', 'notes'].some(k => k in s)) { warn(tr('importFail'), tr('importFailSub')); return false }
     if (!window.confirm(tr('importConfirm'))) return false
     try { if (good.current) save(DAILYBK, good.current) } catch {}
     const n = shape(s); n.cfg.backupAt = today(); commit(n, true); syncNow(); notify(tr('importDone'), tr('importDoneSub')); return true }
@@ -227,5 +233,8 @@ export function AppProvider({ children }) {
   useEffect(() => { document.title = P.run ? fmt(P.left) + ' · Focus Recall' : (pageName ? pageName + ' - Focus Recall' : 'Focus Recall') }, [P.run, P.left, pageName])
   // The OS window title follows: in Tauri the native title bar shows this text, in the browser the tab does.
   useEffect(() => { window.api?.win?.setTitle?.(document.title) }, [P.run, P.left, pageName])
+  // The countdown shows on the taskbar too: a line that fills on the button. A paused or
+  // finished timer sends "stop", so the line goes away.
+  useEffect(() => { window.api?.focusBar?.({ secs: P.left, total: dur(P.m), run: P.run }) }, [P.run, P.left, P.m])
   return <Ctx.Provider value={{ S, up, P, tr, nf, fd, fmt, ttl, num: parseNum, fa: S.cfg.lang == 'fa', ready, syncNow, notify, setMode, toggle, next, setDur, setTask, dur, setStatus, setTag, setQuad, toggleStage, exportData, importData, setPageName, restoreBackup, quickAdd, dailyBackup }}>{children}</Ctx.Provider>
 }

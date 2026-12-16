@@ -16,7 +16,7 @@ const Title = ({ children, sub }) => (
   </span>)
 
 export default function Settings({ onShortcuts }) {
-  const { S, up, tr, nf, exportData, importData, restoreBackup, syncNow } = useApp()
+  const { S, up, tr, nf, fd, exportData, importData, restoreBackup, syncNow } = useApp()
   const [msg, setMsg] = useState(''), [quickOn, setQuickOn] = useState(null)
   const refreshQuick = () => window.api?.quickCaptureInfo?.().then(r => setQuickOn(!!r?.on)).catch(() => {})
   useEffect(() => { refreshQuick(); const id = setInterval(refreshQuick, 30000); return () => clearInterval(id) }, [])
@@ -95,12 +95,12 @@ export default function Settings({ onShortcuts }) {
               <Button size="sm" variant="outline" className="shrink-0" onClick={importData}><UploadIcon className="size-4" />{tr('importJson')}</Button>
             </Row>
             <Row>
-              <Title sub={`${tr('lastBackup')}: ${S.cfg.backupAt || tr('never')}`}>{tr('grpBackup')}</Title>
+              <Title sub={`${tr('lastBackup')}: ${S.cfg.backupAt ? fd(S.cfg.backupAt) : tr('never')}`}>{tr('grpBackup')}</Title>
               <Button size="sm" variant="outline" className="shrink-0" onClick={doRestore}>{tr('restoreBackup')}</Button>
             </Row>
             <Row>
               <Title sub={tr('ankiHint')}>{tr('anki')}</Title>
-              <Button size="sm" variant="outline" className="shrink-0" onClick={importAnki}>{tr('importJson')}</Button>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={importAnki}>{tr('ankiImport')}</Button>
             </Row>
             {!!msg && <p className="px-4 py-3 text-[0.8125rem] text-success">{msg}</p>}
           </Card>

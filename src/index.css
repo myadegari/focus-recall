@@ -157,7 +157,9 @@
 .nodrag { -webkit-app-region: no-drag; }
 
 @keyframes slide-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes dialog-in { from { opacity: 0; scale: .97; translate: 0 6px; } to { opacity: 1; scale: 1; translate: 0 0; } }
+/* Only scale and opacity here: setting `translate` in the keyframe overrides the
+   -50%/-50% centering of the dialog and makes it jump from the corner. */
+@keyframes dialog-in { from { opacity: 0; scale: .97; } to { opacity: 1; scale: 1; } }
 @keyframes dialog-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: .98; } }
 @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }

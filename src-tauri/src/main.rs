@@ -3,6 +3,8 @@
 mod db;
 
 use serde_json::{json, Value};
+use tauri::window::{ProgressBarState, ProgressBarStatus};
+use tauri::image::Image;
 use tauri::{Emitter, Manager, State, Window, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
 
@@ -101,6 +103,19 @@ fn theme(window: Window, dark: bool) {
     let _ = window.set_background_color(Some(bg));
 }
 
+// The countdown on the taskbar button of this window: a line that fills as the session runs.
+// The renderer sends it once a second, and a paused or finished timer clears the line.
+#[tauri::command]
+fn focus_bar(window: Window, secs: u64, total: u64, run: bool) {
+    let bar = if run && total > 0 {
+        let done = (total.saturating_sub(secs.min(total)) * 100 / total).min(100);
+        ProgressBarState { status: Some(ProgressBarStatus::Normal), progress: Some(done) }
+    } else {
+        ProgressBarState { status: Some(ProgressBarStatus::None), progress: None }
+    };
+    let _ = window.set_progress_bar(bar);
+}
+
 #[tauri::command]
 fn window_visible(window: Window) -> bool {
     window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false)
@@ -111,6 +126,16 @@ fn window_visible(window: Window) -> bool {
 fn report(window: &Window) {
     let visible = window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false);
     let _ = window.emit("window-visible", visible);
+}
+
+// The taskbar button takes its icon from the executable, so a change to it only shows in a
+// fresh build. The running window has no icon until the shell gives it one, so borrow the
+// app icon shipped with the bundle here.
+fn set_window_icon(app: &tauri::AppHandle) {
+    const ICON: Image<'static> = tauri::include_image!("icons/icon.png");
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_icon(ICON);
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -144,6 +169,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 db::Store::unavailable(&dir)
             });
             app.manage(store);
+            // The taskbar button shows the window's icon, not the executable's, so give this
+            // window the new app icon at once instead of waiting for a reinstall.
+            set_window_icon(app.handle());
             // Older versions scheduled a daily-reminder task in Windows. This version never
             // creates one, so delete any leftover in the background: a stale task would
             // launch this exe for nothing, and a missing one is simply ignored.
@@ -171,7 +199,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             save_json,
             open_json,
             theme,
-            window_visible
+            window_visible,
+            focus_bar
         ])
         .run(tauri::generate_context!())
         .expect("error while running Focus Recall");

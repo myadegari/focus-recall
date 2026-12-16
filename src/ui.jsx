@@ -5,7 +5,8 @@ import { cn } from './lib/utils'
 import * as Sw from '@radix-ui/react-switch'
 import * as Tb from '@radix-ui/react-tabs'
 export { cn }
-export { Button } from './components/ui/button'
+import { Button } from './components/ui/button'
+export { Button }
 export { Input } from './components/ui/input'
 export { Label } from './components/ui/label'
 export { Checkbox } from './components/ui/checkbox'
@@ -53,8 +54,8 @@ export const Row = ({ children, className, as: Tag = 'div', ...p }) => (
 )
 // A pill: the app's only filter and tab shape.
 export const Chip = ({ active, className, ...p }) => (
-  <button type="button" aria-pressed={!!active}
-    className={cn('inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
+  <Button type="button" variant="ghost" size="xs" aria-pressed={!!active}
+    className={cn('h-7 cursor-pointer gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
       active && 'bg-[color-mix(in_srgb,var(--primary)_14%,transparent)] text-primary hover:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)] hover:text-primary', className)} {...p} />
 )
 export const Switch = ({ className, ...p }) => (

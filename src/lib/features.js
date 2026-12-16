@@ -1,12 +1,29 @@
 // Pure helpers for the newer features: reviews due, the weekly review, search, and Anki fronts.
 // Kept free of React so the tests can check the numbers directly.
-import { INT, addDays, jsDay, runsOn } from '../store'
+import { INT, addDays, diff, jsDay, runsOn } from '../store'
 import { periodOf, prevPeriod, itemsOf } from './periods'
 
 // Reviews whose date has arrived and whose task is still open, oldest first.
 export const dueReviews = (S, day) =>
   (S.tasks || []).filter(t => t.src == 'review' && !t.done && t.due && t.due <= day)
     .sort((a, b) => (a.due < b.due ? -1 : 1))
+
+// Every review whose day has come and is still open, oldest first — today's included. The two
+// screens split this list: late first, then the ones due today.
+export const openReviews = (S, day) => {
+  const out = []
+  for (const it of S.items || []) INT.forEach((n, i) => {
+    const due = addDays(it.date, n)
+    if (!(it.done || [])[i] && due <= day) out.push({ item: it, stage: i, day: n, due, late: diff(day, due) })
+  })
+  return out.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.stage - b.stage))
+}
+
+// The backlog a user catches up on one review at a time: a review due today is not late yet.
+export const missedReviews = (S, day) => openReviews(S, day).filter(r => r.due < day)
+
+// Reviews due exactly today: on time, so they stay apart from the late backlog.
+export const todayReviews = (S, day) => openReviews(S, day).filter(r => r.due == day)
 
 // The last seven days including today: focus minutes, finished tasks, missed reviews,
 // reading minutes, and this week's goals with last week's verdict.
@@ -44,6 +61,10 @@ export function searchAll(S, q, taskTitle) {
     out.push({ kind: t.done ? 'done' : 'task', id: t.id, label: taskTitle(t), view: t.done ? 'history' : 'tasks', tab: t.done ? 'tasks' : '' })
   for (const b of S.books || []) if (hit(b.title) || hit(b.author))
     out.push({ kind: 'book', id: b.id, label: b.title, sub: b.author || '', view: 'read', tab: 'log' })
+  for (const n of S.notes || []) if (hit(n.title) || hit(n.body))
+    out.push({ kind: 'note', id: n.id, label: n.title || n.body || '', sub: n.body || '', view: 'tasks', tab: '' })
+  for (const bx of S.boxes || []) if (hit(bx.title) || hit(bx.desc))
+    out.push({ kind: 'box', id: bx.id, label: bx.title, sub: bx.desc || '', view: 'tasks', tab: '' })
   for (const i of S.items || []) if (hit(i.title))
     out.push({ kind: 'item', id: i.id, label: i.title, view: 'read', tab: 'log' })
   for (const k of Object.keys(S.goals || {}))
@@ -70,9 +91,14 @@ export function dayStream(S, day) {
   const entry = (t, cat) => ({ kind: t.src == 'review' ? 'review' : 'task', id: t.id, cat, task: t, done: !!t.done })
   const picks = [plan.frog, ...(plan.mits || [])].filter(Boolean)
   for (const t of tasks) if (t.id != plan.frog && !picks.includes(t.id)) {
+    // Reviews never fill the stream: two short lines carry their counts, late apart from today's.
+    if (t.src == 'review' && !t.done && t.due && t.due <= day) continue
     if (!t.done && t.due && t.due < day) add(entry(t, 'due'))
     else if (t.due == day) add(entry(t, t.done ? 'done' : 'today'))
   }
+  const late = missedReviews(S, day).length, now = todayReviews(S, day).length
+  if (now) out.unshift({ kind: 'today', id: 'today', cat: 'due', n: now })
+  if (late) out.unshift({ kind: 'late', id: 'late', cat: 'due', n: late })
   ;(S.log || []).forEach((l, i) => {
     if (l?.d != day || !(+l.min > 0)) return
     add({ kind: 'focus', id: 'log' + i, cat: 'done', min: +l.min, task: l.task ? of(l.task) : null })

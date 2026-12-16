@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { Swap, swapContent, shown, vt } from './components/swap'
 import { ListChecksIcon } from './components/icons/list-checks'
+import { KanbanIcon } from './components/icons/kanban'
 import { BookOpenIcon } from './components/icons/book-open'
 import { TimerIcon } from './components/icons/timer'
 import { BrainIcon } from './components/icons/brain'
 import { SettingsIcon } from './components/icons/settings'
 import { SunriseIcon } from './components/icons/sunrise'
-import { CalendarIcon } from './components/icons/calendar'
 import { RefreshCcwIcon } from './components/icons/refresh-ccw'
 import { TargetIcon } from './components/icons/target'
 import { useApp } from './store'
@@ -18,7 +18,6 @@ import { Kbd, KbdGroup } from './components/ui/kbd'
 import Sidebar from './components/shell/Sidebar'
 import CommandPalette from './components/shell/CommandPalette'
 import Modal from './components/Modal'
-import Dashboard from './views/Dashboard'
 import History from './views/History'
 import Today from './views/Today'
 import Habits from './views/Habits'
@@ -32,8 +31,7 @@ import { searchAll, normText } from './lib/features'
 const VIEWS = {
   today: [SunriseIcon, Today],
   habits: [ListChecksIcon, Habits],
-  dashboard: [CalendarIcon, Dashboard],
-  tasks: [ListChecksIcon, AllTasks],
+  tasks: [KanbanIcon, AllTasks],
   goals: [TargetIcon, Goals],
   read: [BookOpenIcon, Reading],
   focus: [TimerIcon, Focus],
@@ -41,7 +39,7 @@ const VIEWS = {
   settings: [SettingsIcon, Settings],
 }
 // Sidebar pages in the order a day uses them: see the day, plan it, do the work, look back.
-const PAGES = ['today', 'habits', 'dashboard', 'tasks', 'goals', 'read', 'focus', 'history']
+const PAGES = ['today', 'habits', 'tasks', 'goals', 'read', 'focus', 'history']
 const useNarrow = () => {
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' ? !!window.matchMedia?.('(max-width: 860px)')?.matches : false)
   useEffect(() => {
@@ -98,7 +96,7 @@ export default function App() {
       if (typing) return
       const views = Object.fromEntries(navKeys.map((k, i) => ['Digit' + (i + 1), k]))
       if (views[e.code]) { e.preventDefault(); return swapContent(() => setView(views[e.code]), 'page', views[e.code]) }
-      if (e.code == 'KeyN') { e.preventDefault(); return document.querySelector('[data-new-input]')?.focus() }
+      if (e.code == 'KeyN') { e.preventDefault(); if (!window.dispatchEvent(new Event('focus-recall:new-task', { cancelable: true }))) return; return document.querySelector('[data-new-input]')?.focus() }
       if (e.code == 'KeyT') return cfg('theme', S.cfg.theme == 'dark' ? 'light' : 'dark')
       if (e.code == 'KeyL') return cfg('lang', S.cfg.lang == 'fa' ? 'en' : 'fa')
       if (e.code == 'KeyP' && view == 'focus') { e.preventDefault(); return toggle() }

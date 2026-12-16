@@ -33,11 +33,11 @@ export default function Habits() {
   const toggleItem = (k, id) => setPlan({ [k]: list(k).map(i => i.id == id ? { ...i, done: !i.done } : i) })
   const delItem = (k, id) => setPlan({ [k]: list(k).filter(i => i.id != id) })
   const Circle = ({ on: filled, color, label, onClick }) => (
-    <button type="button" onClick={onClick} aria-label={label} aria-pressed={!!filled}
-      className="grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full border-2 p-0 transition-colors"
+    <Button type="button" variant="ghost" size="icon-xs" onClick={onClick} aria-label={label} aria-pressed={!!filled}
+      className="size-[18px] shrink-0 cursor-pointer rounded-full border-2 bg-transparent p-0 hover:bg-transparent"
       style={{ borderColor: color || 'var(--border)', background: filled ? (color || 'var(--success)') : 'transparent' }}>
       {filled && <CheckIcon className="size-2.5 text-white" strokeWidth={3.5} />}
-    </button>)
+    </Button>)
   return (<div>
     <PageHeader eyebrow={tr('habitsEyebrow')} title={tr('habitsTitle')} sub={tr('habitsSub')} />
     <div className="space-y-4">

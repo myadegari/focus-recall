@@ -17,21 +17,25 @@ const pickDay = daysAgo => {
 }
 describe('Focus Recall', () => {
   it('renders Persian RTL matrix with 4 quadrants', async () => {
-    mount(); expect(await screen.findByRole('heading', { name: 'همهٔ کارها' })).toBeTruthy()
-    for (const q of ['انجام فوری', 'برنامه‌ریزی', 'واگذاری', 'حذف']) expect(screen.getAllByText(q).length).toBeGreaterThan(0)
+    mount(); expect(await screen.findByRole('heading', { name: 'میزکار' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /کار تازه/ }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    // priority levels, after Box: urgent, medium, low, none
+    for (const q of ['فوری', 'متوسط', 'کم', 'بدون اولویت']) expect(screen.getAllByText(q).length).toBeGreaterThan(0)
     expect(document.documentElement.dir).toBe('rtl')
   })
   it('adds a task', async () => {
-    mount(); fireEvent.change(await screen.findByPlaceholderText('وظیفه جدید…'), { target: { value: 'Write report' } })
-    fireEvent.click(screen.getByText('افزودن')); expect((await screen.findAllByText('Write report')).length).toBeGreaterThan(0)
+    mount(); fireEvent.click(await screen.findByRole('button', { name: /کار تازه/ }))
+    fireEvent.change(await screen.findByPlaceholderText('وظیفه جدید…'), { target: { value: 'Write report' } })
+    fireEvent.click(screen.getByRole('button', { name: /افزودن کار/ })); expect((await screen.findAllByText('Write report')).length).toBeGreaterThan(0)
   })
   it('reading item auto-imports due reviews into tasks', async () => {
-    mount(); await screen.findByRole('heading', { name: 'همهٔ کارها' }); nav('مطالعه و مرور')
+    mount(); await screen.findByRole('heading', { name: 'میزکار' }); nav('مطالعه و مرور')
     fireEvent.change(await screen.findByPlaceholderText('کتاب / مقاله / فصلی که خواندید…'), { target: { value: 'Book' } })
     pickDay(8)
     fireEvent.click(screen.getByText('ثبت')); expect((await screen.findAllByText('Book')).length).toBeGreaterThan(0)
     expect(JSON.parse(localStorage.getItem('focus-recall')).tasks.filter(t => t.src).length).toBe(3)
-    nav('همهٔ کارها'); expect(await screen.findByText('مرور: Book (روز ۷)')).toBeTruthy()
+    nav('میزکار'); expect(await screen.findByText('مرور: Book (روز ۷)')).toBeTruthy()
   })
   it('book table shows every leaf and toggles reviews from its dots', async () => {
     const bk = { id: 'bk1', title: 'کتاب تست', author: 'نویسنده', created: today(), label: 'lesson', units: [
@@ -41,7 +45,7 @@ describe('Focus Recall', () => {
       { id: 'u2', no: 2, title: '', pages: 30, parts: [] }] }
     const it1 = { id: 'i1', book: 'bk1', unit: 'p1', title: 'واحد یک · درس یک', page: 10, date: addDays(today(), -8), min: 25, done: [false, false, false, false, false, false] }
     localStorage.setItem('focus-recall', JSON.stringify({ books: [bk], items: [it1] }))
-    mount(); await screen.findByRole('heading', { name: 'همهٔ کارها' }); nav('مطالعه و مرور')
+    mount(); await screen.findByRole('heading', { name: 'میزکار' }); nav('مطالعه و مرور')
     fireEvent.click(screen.getAllByRole('button').find(b => b.textContent.includes('کتاب تست')))
     expect(await screen.findByText(/درس دو/)).toBeTruthy()          // unread leaf is a row too
     expect(screen.getAllByText(/واحد یک/).length).toBeGreaterThan(1) // unit group header + leaf name
@@ -52,7 +56,7 @@ describe('Focus Recall', () => {
       expect(s.items.some(i => i.book == 'bk1' && i.unit == 'p2')).toBe(true) })
   })
   it('toggles theme and language from Settings', async () => {
-    mount(); await screen.findByRole('heading', { name: 'همهٔ کارها' })
+    mount(); await screen.findByRole('heading', { name: 'میزکار' })
     // the six former footer icons now live on the Settings page, labeled
     nav('تنظیمات'); await screen.findByRole('heading', { name: 'تنظیمات' })
     fireEvent.click(screen.getByRole('button', { name: 'تیره' })); expect(document.documentElement.classList.contains('dark')).toBe(true)
@@ -60,19 +64,20 @@ describe('Focus Recall', () => {
     // after the language change the Settings page stays open, now in English
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeTruthy()
     // then All tasks shows the English title, matrix open by default
-    fireEvent.click(screen.getByRole('button', { name: 'All tasks' }))
-    expect(await screen.findByRole('heading', { name: 'All tasks' })).toBeTruthy()
-    expect(screen.getByText('Do first')).toBeTruthy()  // quadrant priority tags in the composer
+    fireEvent.click(screen.getByRole('button', { name: 'Desk' }))
+    expect(await screen.findByRole('heading', { name: 'Desk' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /New task/ }))
+    expect(await screen.findByText('Urgent')).toBeTruthy()  // priority levels in the dialog
   })
   it('pomodoro starts, pauses and shows duration', async () => {
-    mount(); await screen.findByRole('heading', { name: 'همهٔ کارها' }); nav('تمرکز')
+    mount(); await screen.findByRole('heading', { name: 'میزکار' }); nav('تمرکز')
     expect((await screen.findByText('۲۵:۰۰')).id).toBe('tm')
     fireEvent.click(screen.getByText('شروع')); expect(await screen.findByText('توقف')).toBeTruthy()
     fireEvent.click(screen.getByText('توقف')); expect(await screen.findByText('شروع')).toBeTruthy()
   })
   it('habits page ticks routines and activities; today keeps the not-doing list', async () => {
     localStorage.setItem('focus-recall', JSON.stringify({ tasks: [{ id: 't1', title: 'Report', q: 'do', due: '', src: '', done: false }] }))
-    mount(); await screen.findByRole('heading', { name: 'همهٔ کارها' }); fireEvent.click(screen.getByRole('button', { name: 'عادت‌های روزانه' }))
+    mount(); await screen.findByRole('heading', { name: 'میزکار' }); fireEvent.click(screen.getByRole('button', { name: 'عادت‌های روزانه' }))
     // morning routine: add, then tick it off
     const rIn = screen.getAllByPlaceholderText('روتین جدید…')[0]
     fireEvent.change(rIn, { target: { value: 'قدم زدن' } })

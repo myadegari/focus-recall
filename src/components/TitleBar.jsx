@@ -3,7 +3,6 @@
 // Caption buttons follow the native Windows frame: square, flush to the top-right corner,
 // full title-bar height, with only the Close button turning red on hover.
 import { useEffect, useState } from 'react'
-import appIcon from '../../src-tauri/icons/32x32.png'
 import { Button } from '../ui'
 
 const Icon = ({ d }) => (
@@ -37,10 +36,7 @@ export default function TitleBar() {
     // at the physical top-right in every app, RTL or not. Without it the app's RTL direction flips
     // the row, so the buttons land top-left and the title top-right.
     <div data-tauri-drag-region dir="ltr" className="fixed inset-x-0 top-0 z-50 flex h-[38px] select-none items-center justify-between border-b border-sidebar-border bg-[var(--surface)] backdrop-blur-2xl backdrop-saturate-150">
-      <div data-tauri-drag-region className="flex items-center gap-2 px-3">
-        <img src={appIcon} alt="" className="size-4 shrink-0" draggable={false} />
-        <span className="text-[0.75rem] font-medium tracking-[-.01em] text-muted-foreground">Focus Recall</span>
-      </div>
+      <div data-tauri-drag-region className="flex items-center" />
       <div className="flex h-full items-stretch">
         <Button variant="ghost" className={btn} title="Minimize" aria-label="Minimize" onClick={() => win.minimize()}>{MIN}</Button>
         <Button variant="ghost" className={btn} title={max ? 'Restore' : 'Maximize'} aria-label={max ? 'Restore' : 'Maximize'} onClick={() => { win.toggleMaximize(); setMax(v => !v) }}>{max ? RESTORE : MAX}</Button>

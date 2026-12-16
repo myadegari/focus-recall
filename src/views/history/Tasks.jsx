@@ -1,4 +1,4 @@
-import { useApp, QC } from '../../store'
+import { useApp, QC, prioKey } from '../../store'
 import { Section, Row, Badge, Dot, Button } from '../../ui'
 import { TrashIcon } from '../../components/icons/trash'
 import { CheckIcon } from '../../components/icons/check'
@@ -13,9 +13,9 @@ export default function HistTasks() {
   return (<div className="space-y-4">{days.map(d => { const list = done.filter(t => (t.doneAt || '') == d)
     return (<Section key={d || 'none'} title={d ? fd(d) : tr('none')} action={<Badge>{nf(list.length)}</Badge>} bodyClassName="p-3">
       <div className="space-y-0.5">{list.map(t => (<Row key={t.id} className="gap-2.5">
-        <Dot color={QC[t.q]} />
+        <Dot color={QC[t.q] || QC.drop} />
         <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted-foreground">{t.title}</span>
-        <span className="shrink-0 text-[0.75rem] text-muted-foreground">{tr(t.q || 'todo')}</span>
+        <span className="shrink-0 text-[0.75rem] text-muted-foreground">{tr(prioKey(t.q))}</span>
         <Button size="sm" variant="ghost" onClick={() => restore(t.id)} className="h-7 shrink-0 px-2 text-[0.75rem]">{tr('restore')}</Button>
         <Button variant="ghost" size="icon-xs" onClick={() => del(t.id)} aria-label={tr('delete')} className="shrink-0 text-muted-foreground opacity-0 focus-visible:opacity-100 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><TrashIcon className="size-3.5" /></Button>
       </Row>))}</div>

@@ -10,20 +10,21 @@ import { PlusIcon } from '../components/icons/plus'
 import { TimerIcon } from '../components/icons/timer'
 import { CircleIcon } from '../components/icons/circle'
 import { dayStream } from '../lib/features'
-import { useApp, today, QC, QUADS, uid, INT, TAGS, tagKey } from '../store'
+import { useApp, today, QUADS, PRIO_KEY, prioKey, uid, INT, TAGS, tagKey } from '../store'
+import { PrioMark } from '../components/PriorityMark'
 import { useOptionalToast } from '../components/ui/toast'
 import { Button, Card, Input, Badge, Chip, PageHeader, Section, cn } from '../ui'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select'
 import StudyPick from '../components/StudyPick'
 const ORDER = { do: 0, plan: 1, delegate: 2, drop: 3 }, SLOTS = [0, 1, 2]
-export default function Today() {
+export default function Today({ goto }) {
   const { S, up, tr, nf, num, ttl, fd, setStatus, syncNow } = useApp(), [skipDraft, setSkipDraft] = useState(''), [changing, setChanging] = useState(false)
   const toast = useOptionalToast(), [add, setAdd] = useState(null)
-  const [newTitle, setNewTitle] = useState(''), [qd, setQd] = useState('plan'), [tagP, setTagP] = useState(''), [bkP, setBkP] = useState(''), [unP, setUnP] = useState('')
+  const [newTitle, setNewTitle] = useState(''), [qd, setQd] = useState('drop'), [tagP, setTagP] = useState(''), [bkP, setBkP] = useState(''), [unP, setUnP] = useState('')
   const d = today(), p = S.plan[d] || {}, open = S.tasks.filter(t => !t.done)
   const stream = dayStream(S, d)
-  const streamLabel = e => e.kind == 'focus' ? tr('streamFocus') : e.kind == 'routine' ? e.routine.text : ttl(e.task)
-  const streamSub = e => e.kind == 'focus' ? nf(e.min) + ' ' + tr('streamMin') + (e.task ? ' · ' + e.task.title : '') : e.task && e.task.due && e.cat == 'due' ? fd(e.task.due) : ''
+  const streamLabel = e => e.kind == 'late' ? tr('lateRev') : e.kind == 'today' ? tr('dueToday') : e.kind == 'focus' ? tr('streamFocus') : e.kind == 'routine' ? e.routine.text : ttl(e.task)
+  const streamSub = e => e.kind == 'late' || e.kind == 'today' ? '' : e.kind == 'focus' ? nf(e.min) + ' ' + tr('streamMin') + (e.task ? ' · ' + e.task.title : '') : e.task && e.task.due && e.cat == 'due' ? fd(e.task.due) : ''
   const sorted = [...open].sort((a, b) => ORDER[a.q] - ORDER[b.q])
   const find = id => S.tasks.find(t => t.id == id)
   const options = t => (t && !sorted.some(x => x.id == t.id) ? [...sorted, t] : sorted)
@@ -36,18 +37,18 @@ export default function Today() {
     up(s => { s.items.push({ id, title: t.title, date: today(), done: INT.map(() => false) }) }); syncNow()
     toast?.toast({ title: tr('readAdded'), description: tr('readAddedSub') }) }
   const addTask = payload => { if (!payload?.title) return
-    const id = uid(); up(s => { s.tasks.push({ id, title: payload.title, q: payload.q || 'plan', due: '', src: '', done: false, tag: payload.tag || '', book: payload.book || '', unit: payload.unit || '' }) })
+    const id = uid(); up(s => { s.tasks.push({ id, title: payload.title, q: payload.q || 'drop', due: '', src: '', done: false, tag: payload.tag || '', book: payload.book || '', unit: payload.unit || '' }) })
     if (add === 'frog') { setPlan({ frog: id }); setChanging(false) } else setSlot(add, id)
-    setAdd(null); setQd('plan'); setTagP(''); setNewTitle(''); setBkP(''); setUnP('') }
+    setAdd(null); setQd('drop'); setTagP(''); setNewTitle(''); setBkP(''); setUnP('') }
   const skipList = p.skip || []
   const addSkip = () => { const text = skipDraft.trim(); if (!text) return; setPlan({ skip: [...skipList, { id: uid(), text, done: false }] }); setSkipDraft('') }
   const delSkip = id => setPlan({ skip: skipList.filter(i => i.id != id) })
   const Circle = ({ on: filled, color, label, onClick }) => (
-    <button type="button" onClick={onClick} aria-label={label} aria-pressed={!!filled}
-      className="grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full border-2 p-0 transition-colors"
+    <Button type="button" variant="ghost" size="icon-xs" onClick={onClick} aria-label={label} aria-pressed={!!filled}
+      className="size-[18px] shrink-0 cursor-pointer rounded-full border-2 bg-transparent p-0 hover:bg-transparent"
       style={{ borderColor: color || 'var(--border)', background: filled ? (color || 'var(--success)') : 'transparent' }}>
       {filled && <CheckIcon className="size-2.5 text-white" strokeWidth={3.5} />}
-    </button>)
+    </Button>)
   const CATS = [['due', 'streamCatDue'], ['today', 'streamCatToday'], ['done', 'streamCatDone']]
   return (<div>
     <PageHeader title={tr('todayTitle')} sub={tr('todaySub')} />
@@ -62,12 +63,12 @@ export default function Today() {
               {frog && !changing ? (
                 <div className="rounded-[12px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] px-4 py-3.5">
                   <div className="flex items-start gap-2.5">
-                    <span aria-hidden className="mt-[8px] size-2 shrink-0 rounded-full" style={{ background: QC[frog.q] }} />
+                    <PrioMark q={frog.q} className="mt-0.5" />
                     <p className={cn('min-w-0 flex-1 text-[1.0625rem] font-semibold leading-snug tracking-[-.015em]', frog.done && 'text-muted-foreground line-through')}>{ttl(frog)}</p>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 ps-4.5">
                     <p className="me-auto flex flex-wrap items-center gap-x-1.5 text-[0.75rem] text-muted-foreground">
-                      <span>{tr(frog.q)}</span>
+                      <span>{tr(prioKey(frog.q))}</span>
                       {!!frog.est && <><span aria-hidden>·</span><span className="tabular-nums">{nf(frog.est)} {tr('minShort')}</span></>}
                       {!!frog.tag && <><span aria-hidden>·</span><span className="font-medium text-primary">{tr(tagKey(frog.tag))}</span></>}
                     </p>
@@ -127,7 +128,14 @@ export default function Today() {
                 return (<div key={cat}>
                   <p className="mb-1 ps-9 text-[0.6875rem] font-semibold tracking-[.05em] text-muted-foreground">{tr(label)}</p>
                   <div className="space-y-0.5">{rows.map(e => {
-                    const Icon = e.kind == 'focus' ? TimerIcon : e.kind == 'review' ? BookOpenIcon : CircleIcon
+                    const Icon = e.kind == 'focus' ? TimerIcon : e.kind == 'review' || e.kind == 'late' || e.kind == 'today' ? BookOpenIcon : CircleIcon
+                    if (e.kind == 'late' || e.kind == 'today') return (<Button key={e.kind} type="button" variant="ghost" onClick={() => goto?.('read', 'log')}
+                      className="h-auto w-full items-start justify-start gap-2.5 rounded-[8px] px-0 py-1.5 text-start font-normal hover:bg-accent/50">
+                      <span className="relative z-10 grid size-[29px] shrink-0 place-items-center rounded-full bg-card ring-1 ring-border/70"><Icon className="size-3.5 text-primary" /></span>
+                      <span className="min-w-0 pt-[4px] text-[0.8125rem] leading-snug">{e.kind == 'late' ? tr('lateRev') : tr('dueToday')}</span>
+                      <Badge className="mt-[3px] shrink-0 tabular-nums">{nf(e.n)}</Badge>
+                      <span className="ms-auto shrink-0 pt-[4px] text-[0.75rem] text-muted-foreground">{tr('seeReadings')}</span>
+                    </Button>)
                     return (<div key={e.kind + e.id} className="flex items-start gap-2.5 rounded-[8px] py-1.5 pe-1 transition-colors hover:bg-accent/50">
                       <span className="relative z-10 grid size-[29px] shrink-0 place-items-center rounded-full bg-card ring-1 ring-border/70"><Icon className="size-3.5 text-muted-foreground" /></span>
                       <span className={cn('min-w-0 flex-1 pt-[4px] text-[0.8125rem] leading-snug', e.done && 'text-muted-foreground line-through')}>{streamLabel(e)}</span>
@@ -155,7 +163,7 @@ export default function Today() {
     {add !== null && (<Card className="mt-4 p-4">
       <p className="meta mb-2">{tr('quadTag')}</p>
       <div className="flex flex-wrap items-center gap-1.5">
-        {QUADS.map(k => (<Chip key={k} active={qd == k} onClick={() => setQd(k)}><span aria-hidden className="me-1.5 inline-block size-1.5 rounded-full align-middle" style={{ background: QC[k] }} />{tr(k)}</Chip>))}
+        {QUADS.map(k => (<Chip key={k} active={qd == k} onClick={() => setQd(k)}><PrioMark row q={k} />{tr(PRIO_KEY[k])}</Chip>))}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <span className="meta me-1">{tr('tag')}</span>
