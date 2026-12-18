@@ -1,0 +1,15 @@
+{
+  "version": "0.3.0",
+  "notes": "نسخه ۰.۳.۰\n\nاضافه شده:\n• بخش فلش‌کارت: دسته‌ها، نوع یادداشت، جست‌وجو، مرور FSRS، صدای انگلیسی\n• درون‌ریزی و برون‌ریزی Anki (.apkg و متن) در Worker با نوار پیشرفت\n• سازگاری با Anki 26.11 و مراحل یادگیری ۱، ۶ و ۱۰ دقیقه‌ای\n• مرور مطالعه با FSRS-6، انتخاب روش مرور، حالت بازگشت و بهینه‌سازی\n\nفیکس شده:\n• الگوریتم req، تنظیمات پیش‌فرض و ساخت کارت مثل Anki\n• باز و ذخیرهٔ بستهٔ بزرگ بدون قفل شدن برنامه\n\nتغییر کرده:\n• مرور مطالعه با FSRS-6؛ نردبان قدیمی هنوز در دسترس است\n• سقف مرور روزانهٔ فلش‌کارت‌ها ۲۰۰ کارت\n\nAdded: flashcards with FSRS review, Anki .apkg/text import and export in a worker with progress, Anki 26.11 parity, minute learning steps, FSRS-6 study reviews, return mode and optimizer.\nFixed: Anki req/defaults/card generation; big package open/save no longer blocks the UI.\nChanged: study reviews use FSRS-6 (ladder still available); review cap is 200.",
+  "pub_date": "2026-12-18T21:11:52.253Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSSEN3a2djc1lDa2NJWG5Zdlp4S25DTGpMenJUTnc4R045SjlYbElmOU9rWENUaGNlMWEzSHdoYUVLVmEzcVhKdDZDWHpUT0wvNkJLZXpZc2Q1K0pjNDdoNVpXV0dmOGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjI4MzA4CWZpbGU6Rm9jdXMgUmVjYWxsXzAuMy4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMuMApiN3Zld3ZYUUhTc0ZJZmZRSlU0cm1hRFRpMHhwcmM2aE9qcGZxc1lJYUUxSTdzVTBHZkQ4Mzl3cGRQQ3hYc2ZoT1RzTXFqZlg4bzdyOW5MNWRHVHNDdz09Cg==",
+      "url": "https://github.com/myadegari/focus-recall/releases/download/v0.3.0/Focus.Recall_0.3.0_x64-setup.exe"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSSEN3a2djc1lDa2NJWG5Zdlp4S25DTGpMenJUTnc4R045SjlYbElmOU9rWENUaGNlMWEzSHdoYUVLVmEzcVhKdDZDWHpUT0wvNkJLZXpZc2Q1K0pjNDdoNVpXV0dmOGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjI4MzA4CWZpbGU6Rm9jdXMgUmVjYWxsXzAuMy4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMuMApiN3Zld3ZYUUhTc0ZJZmZRSlU0cm1hRFRpMHhwcmM2aE9qcGZxc1lJYUUxSTdzVTBHZkQ4Mzl3cGRQQ3hYc2ZoT1RzTXFqZlg4bzdyOW5MNWRHVHNDdz09Cg==",
+      "url": "https://github.com/myadegari/focus-recall/releases/download/v0.3.0/Focus.Recall_0.3.0_x64-setup.exe"
+    }
+  }
+}
