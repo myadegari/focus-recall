@@ -26,6 +26,7 @@ import { BellIcon } from '../components/icons/bell'
 import { CalendarIcon } from '../components/icons/calendar'
 import { SunriseIcon } from '../components/icons/sunrise'
 import { BookOpenIcon } from '../components/icons/book-open'
+import { BrainIcon } from '../components/icons/brain'
 import { MoreIcon } from '../components/icons/more'
 import { PencilIcon } from '../components/icons/pencil'
 import { SunIcon } from '../components/icons/sun'
@@ -33,6 +34,10 @@ import { MoonIcon } from '../components/icons/moon'
 import { CircleIcon } from '../components/icons/circle'
 import { PrioMark } from '../components/PriorityMark'
 import { useApp, QC, QUADS, PRIO_KEY, statusOf, today, diff, tagKey, uid, toDate, toISO, TAGS, addDays, jsDay } from '../store'
+import { overdueOf, retrievabilityOf, stepOf, normCfg } from '../lib/scheduler'
+import { allCounts, dueTotal } from '../flashcards/store/queue.js'
+import { t as fcT } from '../flashcards/ui/strings.js'
+import GradeButtons from '../components/GradeButtons'
 import { KINDS, FILTERS, SORTS, tasksInWindow, groupByDay, shiftPeriod, windowTitle, filterTasks, searchTasks, sortTasks, taskCounts } from '../lib/tasks'
 import { REPEATS, repeatClone, nextRepeatDue } from '../lib/quickadd'
 import { subsOf, subsDone, labelsOf, setTaskFields, kindOf, notesOf } from '../lib/taskdetail'
@@ -58,6 +63,28 @@ const Due = ({ x }) => { const { tr, fd } = useApp(); if (!x.due) return null
   return <Badge className={cn('ring-1', late ? 'bg-destructive/10 text-destructive ring-destructive/25'
     : n == 0 ? 'bg-primary/10 text-primary ring-primary/20'
     : 'bg-transparent text-muted-foreground ring-border/60')}>{n < 0 ? tr('overdue') : n == 0 ? tr('today') : fd(x.due)}</Badge> }
+
+// A review task card: late days, the current recall chance (FSRS only), the ladder
+// step (ladder only), and the four grade buttons with their next intervals.
+const ReviewInfo = ({ x }) => {
+  const { S, tr, nf, gradeReview } = useApp()
+  if (x.src != 'review') return null
+  const it = (S.items || []).find(i => i.id == x.item)
+  if (!it) return null
+  const cfg = normCfg(S.cfg), fsrs = cfg.reviewMethod === 'fsrs'
+  const o = overdueOf(it, today(), cfg), done = statusOf(x) == 'done'
+  const ret = fsrs ? retrievabilityOf(it, cfg) : null
+  return (<div className="mt-2">
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.75rem] text-muted-foreground">
+      {fsrs
+        ? <>{ret != null && <span className="tabular-nums">{tr('ret')} {nf(Math.round(ret * 100))}%</span>}
+          <span className="tabular-nums">{tr('nextDue')}: {nf(it.intervalDays || 1)} {tr('day')}</span></>
+        : <span>{tr('revStep')} {nf(stepOf(it, cfg.ladder) + 1)}</span>}
+      {o.daysLate > 0 && <span className="tabular-nums text-destructive">{nf(o.daysLate)} {tr('lateDays')}</span>}
+    </div>
+    {!done && <div className="mt-2"><GradeButtons item={it} onGrade={g => gradeReview(it.id, g)} /></div>}
+  </div>)
+}
 
 // The priority mark (arrow up / dot / arrow down / dash) comes from Box's
 // task row; the select beside it opens the same four levels.
@@ -323,6 +350,9 @@ export default function AllTasks({ goto }) {
       {!compact && labs.length > 3 && <span className="shrink-0 text-[0.6875rem] tabular-nums text-muted-foreground">+{nf(labs.length - 3)}</span>}
     </>) }
 
+  // One summary line for flashcards: the cards due today open the flashcard page.
+  const fcDue = S.fc ? dueTotal(allCounts(S.fc, S.fc.cfg, new Date())) : 0
+  const fcLang = S.cfg.lang == 'fa' ? 'fa' : 'en'
   const hasFilters = !!q || filter != 'all'
   const emptyText = hasFilters ? tr('noMatch') : !windowList.length ? tr('noPeriodTasks') : tr('allDonePeriod')
   const EmptyIcon = hasFilters ? SearchIcon : !windowList.length ? InboxIcon : CheckIcon
@@ -433,6 +463,7 @@ export default function AllTasks({ goto }) {
                         {!!x.tag && <span className={cn('shrink-0 text-[0.75rem] font-medium', k == 'done' ? 'text-muted-foreground' : 'text-primary')}>{tr(tagKey(x.tag))}</span>}
                         <Meta x={x} compact />
                       </div>
+                      {x.src == 'review' && <div onClick={e => e.stopPropagation()}><ReviewInfo x={x} /></div>}
                       {editing == x.id && !x.src && <div onClick={e => e.stopPropagation()}><RowEditor x={x} onClose={() => setEditing(null)} /></div>}
                     </div>
                   </motion.div>))}
@@ -444,6 +475,13 @@ export default function AllTasks({ goto }) {
       </div>
     ) : (
       <div className="space-y-4">
+        {fcDue > 0 && (
+          <button type="button" onClick={() => goto?.('fc')}
+            className="flex w-full items-center gap-3 rounded-[16px] bg-card px-4 py-3 text-start shadow-field ring-1 ring-border/70 transition-colors hover:bg-accent/50">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><BrainIcon className="size-4" /></span>
+            <span className="min-w-0 flex-1 text-[0.875rem] font-medium">{nf(fcDue)} {fcT(fcLang, 'todaySummary')}</span>
+            <span className="shrink-0 text-[0.75rem] text-muted-foreground">{fcT(fcLang, 'startReview')}</span>
+          </button>)}
         {groupByDay(visible).map(({ day: d0, items }) => {
           const openN = items.filter(x => statusOf(x) != 'done').length
           const doneN = items.length - openN
@@ -471,9 +509,11 @@ export default function AllTasks({ goto }) {
                 <div key={x.id} className={cn('group/row relative px-4 py-3.5 transition-colors hover:bg-[color-mix(in_srgb,var(--foreground)_3%,transparent)]', i > 0 && 'border-t border-border/50')}>
                   <span aria-hidden className="absolute inset-y-2.5 start-0 w-[3px] rounded-full opacity-0 transition-opacity duration-150 group-hover/row:opacity-100" style={{ background: QC[x.q] || QC.drop }} />
                   <div className="flex items-start gap-3.5">
-                    <Checkbox checked={statusOf(x) == 'done'} onCheckedChange={() => tog(x.id)} aria-label={tr('done')}
-                      className="mt-[3px] size-5 shrink-0 rounded-full transition-transform hover:scale-[1.12]"
-                      style={{ borderColor: QC[x.q] || QC.drop, background: statusOf(x) == 'done' ? (QC[x.q] || QC.drop) : undefined, color: statusOf(x) == 'done' && (x.q == 'drop' || !x.q) ? 'var(--background)' : undefined }} />
+                    {x.src == 'review' && statusOf(x) != 'done'
+                      ? <span aria-hidden className="mt-[3px] grid size-5 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><BookOpenIcon className="size-3.5" /></span>
+                      : <Checkbox checked={statusOf(x) == 'done'} onCheckedChange={() => tog(x.id)} aria-label={tr('done')}
+                        className="mt-[3px] size-5 shrink-0 rounded-full transition-transform hover:scale-[1.12]"
+                        style={{ borderColor: QC[x.q] || QC.drop, background: statusOf(x) == 'done' ? (QC[x.q] || QC.drop) : undefined, color: statusOf(x) == 'done' && (x.q == 'drop' || !x.q) ? 'var(--background)' : undefined }} />}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start gap-2">
                         <Button type="button" variant="ghost"
@@ -500,6 +540,7 @@ export default function AllTasks({ goto }) {
                         {!!x.est && <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(x.est)} {tr('minShort')}</span>}
                         <Meta x={x} />
                       </div>)}
+                      {x.src == 'review' && <ReviewInfo x={x} />}
                     </div>
                   </div>
                 </div>))}

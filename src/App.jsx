@@ -19,6 +19,7 @@ import Sidebar from './components/shell/Sidebar'
 import CommandPalette from './components/shell/CommandPalette'
 import Modal from './components/Modal'
 import UpdateDialog from './components/UpdateDialog'
+import ReturnDialog from './components/ReturnDialog'
 import { findUpdate } from './lib/updater'
 import History from './views/History'
 import Today from './views/Today'
@@ -26,6 +27,7 @@ import Habits from './views/Habits'
 import Goals from './views/Goals'
 import AllTasks from './views/AllTasks'
 import Reading from './views/Reading'
+import Flashcards from './flashcards/ui'
 import Focus from './views/Focus'
 import Settings from './views/Settings'
 import { searchAll, normText } from './lib/features'
@@ -36,12 +38,13 @@ const VIEWS = {
   tasks: [KanbanIcon, AllTasks],
   goals: [TargetIcon, Goals],
   read: [BookOpenIcon, Reading],
+  fc: [BrainIcon, Flashcards],
   focus: [TimerIcon, Focus],
   history: [RefreshCcwIcon, History],
   settings: [SettingsIcon, Settings],
 }
 // Sidebar pages in the order a day uses them: see the day, plan it, do the work, look back.
-const PAGES = ['today', 'habits', 'tasks', 'goals', 'read', 'focus', 'history']
+const PAGES = ['today', 'habits', 'tasks', 'goals', 'read', 'fc', 'focus', 'history']
 const useNarrow = () => {
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' ? !!window.matchMedia?.('(max-width: 860px)')?.matches : false)
   useEffect(() => {
@@ -95,7 +98,7 @@ export default function App() {
   const pending = S.tasks.filter(t => t.src && !t.done).length
   const View = VIEWS[view][1]
   const label = {}
-  const NAME = { tasks: 'agenda', today: 'todayTitle', habits: 'habitsTitle', read: 'reading' }
+  const NAME = { tasks: 'agenda', today: 'todayTitle', habits: 'habitsTitle', read: 'reading', fc: 'flashcards' }
   for (const k of Object.keys(VIEWS)) label[k] = { icon: VIEWS[k][0], text: tr(NAME[k] || k) }
   const dir = S.cfg.lang == 'fa' ? 'rtl' : 'ltr'
   useEffect(() => { setPageName?.(label[view]?.text || '') }, [view, S.cfg.lang])
@@ -168,6 +171,7 @@ export default function App() {
         </Modal>
         <UpdateDialog update={update} open={updateOpen} onOpenChange={setUpdateOpen}
           onLater={u => up(s => { s.cfg.skipUpd = u.version })} />
+        <ReturnDialog />
         <Modal open={help} onOpenChange={setHelp} title={tr('shortcuts')} description={tr('shortcutsSub')}>
           <div className="mt-5 space-y-2.5">
             {KEYS.map(([keys, text]) => (<div key={text} className="flex items-center justify-between gap-3 text-sm">

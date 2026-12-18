@@ -10,7 +10,7 @@ const S = {
     { id: 'c', title: 'Plain', src: '', due: day, done: false },
     { id: 'd', title: 'Finished today', src: '', done: true, doneAt: day },
   ],
-  items: [{ id: 'i1', title: 'Book One', date: addDays(day, -3), done: INT.map(() => false), min: 20 }],
+  items: [{ id: 'i1', title: 'Book One', date: addDays(day, -3), stepIndex: 0, ef: 2.5, intervalDays: 1, dueDate: addDays(day, -2), lapses: 0, reviewHistory: [], done: INT.map(() => false), min: 20 }],
   log: [{ d: day, min: 25 }, { d: addDays(day, -2), min: 25 }, { d: addDays(day, -9), min: 99 }],
   books: [{ id: 'bk1', title: 'کتاب تست', author: 'نویسنده' }],
   goals: {},
@@ -24,7 +24,7 @@ describe('features', () => {
   it('weekStats counts the last seven days only', () => {
     const w = weekStats(S, day)
     expect(w.focusMin).toBe(50); expect(w.finished.length).toBe(1); expect(w.readings.length).toBe(1)
-    expect(w.missed.length).toBe(2); expect(w.goalsDone).toBe(1); expect(w.goalsTotal).toBe(2)
+    expect(w.missed.length).toBe(1); expect(w.goalsDone).toBe(1); expect(w.goalsTotal).toBe(2)
   })
   it('search matches Persian word forms and finds every kind', () => {
     expect(normText('كتاب يادگیری')).toBe(normText('کتاب یادگیری'))

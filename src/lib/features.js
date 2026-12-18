@@ -1,7 +1,8 @@
 // Pure helpers for the newer features: reviews due, the weekly review, search, and Anki fronts.
 // Kept free of React so the tests can check the numbers directly.
-import { INT, addDays, diff, jsDay, runsOn } from '../store'
+import { addDays, diff, jsDay, runsOn } from '../store'
 import { periodOf, prevPeriod, itemsOf } from './periods'
+import { dueReviewItems } from './scheduler'
 
 // Reviews whose date has arrived and whose task is still open, oldest first.
 export const dueReviews = (S, day) =>
@@ -9,15 +10,9 @@ export const dueReviews = (S, day) =>
     .sort((a, b) => (a.due < b.due ? -1 : 1))
 
 // Every review whose day has come and is still open, oldest first — today's included. The two
-// screens split this list: late first, then the ones due today.
-export const openReviews = (S, day) => {
-  const out = []
-  for (const it of S.items || []) INT.forEach((n, i) => {
-    const due = addDays(it.date, n)
-    if (!(it.done || [])[i] && due <= day) out.push({ item: it, stage: i, day: n, due, late: diff(day, due) })
-  })
-  return out.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.stage - b.stage))
-}
+// screens split this list: late first, then the ones due today. Each item has one next due date.
+export const openReviews = (S, day) => dueReviewItems(S, day, S.cfg || {})
+  .map(r => ({ item: r.item, stage: r.stage, day: r.planned, due: r.due, late: r.daysLate, ratio: r.ratio, retrievability: r.retrievability }))
 
 // The backlog a user catches up on one review at a time: a review due today is not late yet.
 export const missedReviews = (S, day) => openReviews(S, day).filter(r => r.due < day)
@@ -34,10 +29,10 @@ export function weekStats(S, day) {
   const readings = (S.items || []).filter(i => inWeek(i.date))
   const readingMin = readings.reduce((a, i) => a + (+i.min || 0), 0)
   const missed = []
-  for (const it of S.items || []) INT.forEach((n, i) => {
-    const due = addDays(it.date, n)
-    if (!(it.done || [])[i] && inWeek(due) && due <= day) missed.push({ item: it, stage: i, day: n, due })
-  })
+  for (const it of S.items || []) {
+    const due = it?.due || it?.dueDate
+    if (due && inWeek(due) && due <= day) missed.push({ item: it, due })
+  }
   const wk = periodOf('week', day), goals = itemsOf(S.goals, wk)
   const prev = S.goals?.[prevPeriod(wk)] || {}
   return { start, end: day, focusMin, finished, readings, readingMin, missed,

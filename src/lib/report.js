@@ -1,12 +1,13 @@
 // The two reports the views share: what a book gave us, and how focus minutes were spent.
 import { addDays, QC } from '../store'
 import { leaves } from './books'
+import { hasReviews } from './scheduler'
 
 export const bookItems = (items, id) => items.filter(i => i.book == id)
 // A section counts as read the moment its reading is logged; the review curve starts afterwards,
 // so none of the six review marks is the same thing as having read it.
 export const sectionRead = i => !!i
-export const sectionRev = i => (i?.done || []).some(Boolean)
+export const sectionRev = i => !!i && hasReviews(i)
 
 // Units read, units reviewed, and the minutes actually put into the book. The denominator is the
 // whole structure of the book (145 units), not only the ones logged so far — otherwise the first

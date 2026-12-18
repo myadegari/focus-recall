@@ -2,8 +2,15 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { L } from './i18n'
 import { useOptionalToast } from './components/ui/toast'
 import { dbMode, dbLoad, dbSave, dbSaveSync } from './db'
-import { leafOf, leafName, pickedTitle } from './lib/books'
-export const INT = [1, 3, 7, 14, 30, 60]
+import { leafOf, leafName, pickedTitle, titleWithBook } from './lib/books'
+import { normalizeFc } from './flashcards/store/model'
+import {
+  DEFAULT_LADDER, DEFAULT_CATCH_CAP, DEFAULT_FSRS, RETURN_GAP,
+  normCfg, newItemFields, stepOf,
+  migrateItems, catchupQueue, planCatchup, reviewItem,
+} from './lib/scheduler'
+// The default ladder stays exported as INT so the older review marks keep one source.
+export const INT = DEFAULT_LADDER
 // Priority after Box (pixeler/Box): urgent, medium, low and none. The keys are
 // the old quadrant codes, so tasks made before this change keep their meaning.
 export const QC = { do: 'var(--destructive)', plan: 'var(--warning)', delegate: 'var(--primary)', drop: 'var(--muted-foreground)' }
@@ -34,17 +41,32 @@ export const BAK = KEY + ':bak'
 // One write per burst: the first change schedules it, the next ones ride the same timer (drag, quick ticks).
 const WRITE_DELAY = 400
 // Stored shape version: bump it when the data changes shape, so an older or newer file is recognisable.
-export const VERSION = 2
+// Version 4 adds the selectable review method (FSRS or ladder), method states and the review log.
+export const VERSION = 4
 const parse = raw => { if (!raw || typeof raw != 'string') return null
   try { const s = JSON.parse(raw); return s && typeof s == 'object' && !Array.isArray(s) ? s : null } catch { return null } }
 const rawGet = k => { try { return localStorage.getItem(k) } catch { return null } }
 // New users follow Windows: light or dark comes from the system until they pick in the app.
 const systemTheme = () => { try { return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' } catch { return 'dark' } }
-const shape = s => ({ tasks: [], books: [], items: [], log: [], plan: {}, routines: { am: [], pm: [] }, goals: {}, boxes: [], notes: [], ...s,
-  // How many missed reviews were caught up on a day: `day` is the day, `n` the count. The cap
-  // itself is a setting, so a user can raise it for a heavy backlog.
-  catchup: { day: '', n: 0, ...s.catchup },
-  cfg: { theme: systemTheme(), lang: 'fa', sound: true, autostart: false, quick: true, backupAt: '', catchCap: 3, ...s.cfg }, pomo: { f: 25, s: 5, l: 15, ...s.pomo }, ui: { page: '', ...s.ui }, v: VERSION })
+const shape = s => {
+  const cfg = { theme: systemTheme(), lang: 'fa', sound: true, autostart: false, quick: true, backupAt: '',
+    catchCap: DEFAULT_CATCH_CAP, ladder: DEFAULT_LADDER.slice(), reviewMethod: 'fsrs',
+    fsrs: { ...DEFAULT_FSRS, weights: null }, firstReviewDelayDays: 1,
+    lastSeen: '', returnAt: '', returnDays: 0, ...s.cfg }
+  const rc = normCfg(cfg)
+  cfg.reviewMethod = rc.reviewMethod; cfg.fsrs = rc.fsrs; cfg.ladder = rc.ladder
+  cfg.firstReviewDelayDays = rc.firstReviewDelayDays; cfg.catchCap = rc.catchCap
+  const base = { tasks: [], books: [], items: [], log: [], reviewLog: [], plan: {}, routines: { am: [], pm: [] }, goals: {}, boxes: [], notes: [], fc: null, ...s,
+    // How many missed reviews were caught up on a day: `day` is the day, `n` the count. The cap
+    // itself is a setting, so a user can raise it for a heavy backlog.
+    catchup: { day: '', n: 0, ...s.catchup },
+    cfg, pomo: { f: 25, s: 5, l: 15, ...s.pomo }, ui: { page: '', ...s.ui }, v: VERSION }
+  base.reviewLog = Array.isArray(base.reviewLog) ? base.reviewLog : []
+  base.fc = normalizeFc(base.fc)
+  // Migration: old items get the new review fields, and their old marks stay in `done`.
+  base.items = migrateItems(base.items, cfg)
+  return base
+}
 // The main payload first; a missing or unreadable one falls back to the last good backup.
 const readData = () => { const raw = rawGet(KEY), s = parse(raw)
   if (s) return { s: shape(s), raw, newer: (s.v || 0) > VERSION }
@@ -148,19 +170,25 @@ export function AppProvider({ children }) {
     try { if (good.current) save(DAILYBK, good.current) } catch {}
     const n = shape(s); n.cfg.backupAt = today(); commit(n, true); syncNow(); notify(tr('importDone'), tr('importDoneSub')); return true }
   const up = fn => { const n = structuredClone(sref.current); fn(n); commit(n) }
+  // Flashcards live in the same payload: replace the whole `fc` after an import, or
+  // edit it in place. A flashed import commits once, so a failure writes nothing.
+  const setFc = (fc, now = false) => { const n = structuredClone(sref.current)
+    n.fc = normalizeFc(fc); commit(n, !!now) }
+  const upFc = fn => up(n => { const fc = n.fc || {}; fn(fc); n.fc = fc })
   // A finished study/practice task becomes a reading, so its reviews get scheduled on their own.
   // When the task named a book unit, the reading lands on that unit, so the book's structure advances.
   const logReading = (n, x) => { if (x.src || !TAGS.includes(x.tag)) return false
     const b = x.book ? (n.books || []).find(y => y.id == x.book) : null, l = b ? leafOf(b, x.unit) : null
+    const when = today(), fields = newItemFields(when, n.cfg)
     if (l) { if (n.items.some(i => i.book == b.id && i.unit == l.key)) return false
-      n.items.push({ id: uid(), book: b.id, unit: l.key, title: leafName(b, l, tr, nf), page: l.pages || '', date: today(), min: 0, done: INT.map(() => false), tag: x.tag }); return true }
+      n.items.push({ id: uid(), book: b.id, unit: l.key, title: leafName(b, l, tr, nf), page: l.pages || '', date: when, min: 0, tag: x.tag, ...fields }); return true }
     const title = x.title || pickedTitle(b, x.unit, tr, nf)
     if (!title || n.items.some(i => i.title == title)) return false
-    n.items.push({ id: uid(), title, date: today(), done: INT.map(() => false), tag: x.tag }); return true }
+    n.items.push({ id: uid(), title, date: when, tag: x.tag, ...fields }); return true }
   const setStatus = (id, s) => { let logged = false
     up(n => { const x = n.tasks.find(t => t.id == id); if (!x) return
       x.status = s; x.done = s == 'done'; x.doneAt = x.done ? (x.doneAt || today()) : ''
-      if (x.src) { const it = n.items.find(i => i.id == x.item); if (it) it.done[x.stage] = x.done }
+      if (x.src && x.stage != null) { const it = n.items.find(i => i.id == x.item); if (it) it.done[x.stage] = x.done }
       if (x.done) logged = logReading(n, x) })
     if (logged) { notify(tr('readAdded'), tr('readAddedSub')); syncNow() } }
   const setTag = (id, tag) => { let logged = false
@@ -168,28 +196,81 @@ export function AppProvider({ children }) {
       if (x.done) logged = logReading(n, x) })
     if (logged) { notify(tr('readAdded'), tr('readAddedSub')); syncNow() } }
   const setQuad = (id, v) => up(s => { const x = s.tasks.find(t => t.id == id); if (x && !x.src && QUADS.includes(v)) x.q = v })
-  // A review you did before you started using the app, or one you are correcting: the marks are the
-  // truth, so the review task for that stage is dropped and syncNow recreates it only if it is due.
-  const toggleStage = (itemId, i) => { up(n => { const it = n.items.find(x => x.id == itemId); if (!it) return
-      const v = !(it.done || [])[i]
-      it.done = INT.map((_, j) => j == i ? v : !!(it.done || [])[j])
-      n.tasks = n.tasks.filter(t => t.id != `rev-${it.id}-${i}`) })
+  // ---------------- Spaced repetition ----------------
+  // Record a grade (1 forgot, 2 hard, 3 good, 4 easy) for one study item. The pure
+  // computeNextReview does the math; here we store the result, drop the current review
+  // task, count it against today's catch-up cap and let syncNow create the next review.
+  const gradeReview = (itemId, grade) => {
+    up(n => { const it = n.items.find(x => x.id == itemId); if (!it) return
+      const d = today(), late = it.due && it.due < d
+      const res = reviewItem(it, grade, n.cfg, new Date())
+      Object.assign(it, res.item)
+      if (!Array.isArray(n.reviewLog)) n.reviewLog = []
+      n.reviewLog.push(res.log)
+      // Keep completed tasks as history; only the open review task of this item goes away.
+      n.tasks = n.tasks.filter(t => t.done || !(t.src == 'review' && t.item == it.id))
+      if (late) { const cu = n.catchup || {}
+        n.catchup = { day: d, n: (cu.day == d ? +cu.n || 0 : 0) + 1 } } })
     syncNow() }
+  // A mark clicked in the Reading view counts as a "good" review. A done rung is not
+  // cleared by hand: the next grade is what changes the schedule and the history.
+  const toggleStage = (itemId, i) => {
+    const it = sref.current.items.find(x => x.id == itemId); if (!it) return
+    if (stepOf(it, normCfg(sref.current.cfg).ladder) > i) return
+    if ((it.done || [])[i]) return
+    gradeReview(itemId, 3) }
   const fa = () => sref.current.cfg.lang == 'fa'
   const tr = k => (L[sref.current.cfg.lang] || L.en)[k] || k
   const nf = x => fa() ? String(x).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]) : String(x)
   const fd = s => new Date(s + 'T00:00').toLocaleDateString(fa() ? 'fa-IR-u-ca-persian' : 'en-US', { month: 'short', day: 'numeric' })
   const fmt = s => nf(String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'))
-  const ttl = x => { if (!x.src) return x.title; const i = sref.current.items.find(i => i.id == x.item); return `${tr('review')}: ${i ? i.title : ''} (${tr('day')} ${nf(INT[x.stage])})` }
+  const ttl = x => { if (!x.src) return x.title
+    const it = sref.current.items.find(i => i.id == x.item)
+    if (!it) return tr('review')
+    // A book reading shows its book name too, so "درس ۷" is clear on its own.
+    // titleWithBook keeps the book break (—) apart from the unit break (·).
+    const book = it.book ? (sref.current.books || []).find(b => b.id == it.book) : null
+    const name = titleWithBook(book?.title, it.title || '')
+    // Old completed review tasks carry a stage index; new ones show the step (ladder) or interval (FSRS).
+    if (x.stage != null) return `${tr('review')}: ${name} (${tr('day')} ${nf(INT[x.stage] || 0)})`
+    const c = normCfg(sref.current.cfg)
+    if (c.reviewMethod === 'ladder') return `${tr('review')}: ${name} (${tr('revStep')} ${nf(stepOf(it, c.ladder) + 1)} · ${tr('day')} ${nf(it.intervalDays || 0)})`
+    return `${tr('review')}: ${name} (${tr('day')} ${nf(it.intervalDays || 1)})` }
   const beep = () => { if (!sref.current.cfg.sound) return; try { const c = new (window.AudioContext || window.webkitAudioContext)(), n = c.currentTime
     ;[880, 1100, 1320].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), a = n + i * .25; o.frequency.value = f; o.connect(g); g.connect(c.destination)
       g.gain.setValueAtTime(.001, a); g.gain.exponentialRampToValueAtTime(.3, a + .02); g.gain.exponentialRampToValueAtTime(.001, a + .3); o.start(a); o.stop(a + .32) }) } catch {} }
   const notify = (title, body) => { beep(); toast?.toast({ title, description: body }) }
-  // Auto-import: a review task appears in "Do first" once its Ebbinghaus review date arrives
-  const syncNow = () => { const n = structuredClone(sref.current); let c = 0
-    n.items.forEach(it => INT.forEach((d, i) => { const id = `rev-${it.id}-${i}`, due = addDays(it.date, d)
-      if (!it.done[i] && due <= today() && !n.tasks.some(t => t.id == id)) { n.tasks.push({ id, title: '', q: 'do', due, src: 'review', item: it.id, stage: i, done: false }); c++ } }))
-    if (c) commit(n, true); return c }
+  // Auto-import: each study item has one due review task, created when its dueDate arrives.
+  // Overdue reviews are capped per day and the rest is spread over the next days (nothing is dropped).
+  const syncNow = () => {
+    const n = structuredClone(sref.current), d = today()
+    const cfg = normCfg(n.cfg), cap = cfg.catchCap
+    const cu = n.catchup || { day: '', n: 0 }, doneToday = cu.day == d ? (+cu.n || 0) : 0
+    const spreadDays = n.cfg.returnAt == d ? Math.max(0, +n.cfg.returnDays || 0) : 0
+    const queue = catchupQueue(n, d, cfg)
+    const planned = planCatchup(queue, d, { cap, doneToday, spreadDays })
+    const dayOf = new Map(planned.map(r => [r.item.id, r.day]))
+    const want = new Map()
+    for (const it of n.items || []) {
+      if (!it || !it.due || it.due > d) continue
+      const id = `rev-${it.id}`
+      want.set(id, { id, title: '', q: 'do', due: dayOf.get(it.id) || d, src: 'review', item: it.id, done: false })
+    }
+    let changed = 0, dueNow = 0
+    const beforeLen = n.tasks.length
+    // Remove open review tasks that are no longer wanted (old per-stage tasks, graded items, future ones).
+    n.tasks = n.tasks.filter(t => !(t.src == 'review' && !t.done) || want.has(t.id))
+    if (n.tasks.length != beforeLen) changed++
+    for (const [id, task] of want) {
+      const ex = n.tasks.find(t => t.id == id && !t.done)
+      if (ex) { if (ex.due != task.due) { ex.due = task.due; changed++ } }
+      else {
+        if (n.tasks.some(t => t.id == id && t.done)) continue   // keep the finished one as history
+        n.tasks.push(task); changed++; if (task.due <= d) dueNow++
+      }
+    }
+    if (changed) commit(n, true)
+    return dueNow }
   // ---- Pomodoro ----
   const dur = m => sref.current.pomo[m] * 60
   const [P, setP] = useState({ m: 'f', run: false, left: S.pomo.f * 60, task: '', n: 0 }), pref = useRef(P); pref.current = P
@@ -213,6 +294,19 @@ export function AppProvider({ children }) {
   useEffect(() => { if (!ready) return
     const run = () => { const c = syncNow(); if (c) notify(tr('revDue'), nf(c) + ' ' + tr('revBody')) }
     run(); const id = setInterval(run, 60000); return () => clearInterval(id) }, [ready])
+  // ---- Return mode: after a long break, offer to spread the overdue reviews ----
+  const seenOnce = useRef(false), [returnInfo, setReturnInfo] = useState(null)
+  useEffect(() => { if (!ready || seenOnce.current) return; seenOnce.current = true
+    const s = sref.current, d = today(), last = s.cfg.lastSeen
+    const gap = last ? diff(d, last) : 0
+    const q = catchupQueue(s, d, normCfg(s.cfg))
+    if (gap >= RETURN_GAP && q.length) setReturnInfo({ count: q.length, gap })
+    if (last != d) up(x => { x.cfg.lastSeen = d })
+  }, [ready])
+  const setReturnSpread = days => { const D = Math.max(1, Math.min(60, Math.round(+days) || 1))
+    up(s => { s.cfg.returnAt = today(); s.cfg.returnDays = D })
+    setReturnInfo(null); syncNow() }
+  const dismissReturn = () => setReturnInfo(null)
   // Tell the user at once when the load came from the backup, or when the file is newer than this app.
   useEffect(() => { const b = boot.current; if (!b || !ready) return
     if (b.recovered) warn(tr('restored'), tr('restoredSub'))
@@ -236,5 +330,5 @@ export function AppProvider({ children }) {
   // The countdown shows on the taskbar too: a line that fills on the button. A paused or
   // finished timer sends "stop", so the line goes away.
   useEffect(() => { window.api?.focusBar?.({ secs: P.left, total: dur(P.m), run: P.run }) }, [P.run, P.left, P.m])
-  return <Ctx.Provider value={{ S, up, P, tr, nf, fd, fmt, ttl, num: parseNum, fa: S.cfg.lang == 'fa', ready, syncNow, notify, setMode, toggle, next, setDur, setTask, dur, setStatus, setTag, setQuad, toggleStage, exportData, importData, setPageName, restoreBackup, quickAdd, dailyBackup }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ S, up, P, tr, nf, fd, fmt, ttl, num: parseNum, fa: S.cfg.lang == 'fa', ready, syncNow, notify, setMode, toggle, next, setDur, setTask, dur, setStatus, setTag, setQuad, toggleStage, gradeReview, returnInfo, setReturnSpread, dismissReturn, exportData, importData, setPageName, restoreBackup, quickAdd, dailyBackup, setFc, upFc }}>{children}</Ctx.Provider>
 }

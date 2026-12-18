@@ -91,6 +91,96 @@ fn open_json() -> Result<String, String> {
     }
 }
 
+// Binary files (Anki packages, text decks) travel as base64: the frontend has a
+// few megabytes at most and this avoids a new dependency just for that.
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn b64_encode(data: &[u8]) -> String {
+    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
+    for chunk in data.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
+        out.push(B64[(n >> 18) as usize & 63] as char);
+        out.push(B64[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { B64[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { B64[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+fn b64_decode(text: &str) -> Result<Vec<u8>, String> {
+    let mut table = [255u8; 256];
+    for (i, c) in B64.iter().enumerate() {
+        table[*c as usize] = i as u8;
+    }
+    let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    let (mut buf, mut bits) = (0u32, 0u32);
+    for c in text.bytes() {
+        if c == b'=' || c == b'\n' || c == b'\r' {
+            continue;
+        }
+        let v = table[c as usize];
+        if v == 255 {
+            return Err("bad base64 data".into());
+        }
+        buf = (buf << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    Ok(out)
+}
+
+// Note for the .apkg writer: read the whole package into the renderer, so the
+// dialog only has to hand over the path's bytes. Both commands run on a worker
+// thread: reading, base64 and writing a big package must not block the window.
+#[tauri::command]
+async fn open_bytes() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        match rfd::FileDialog::new()
+            .add_filter("Anki package", &["apkg", "zip", "colpkg"])
+            .add_filter("Text", &["txt", "tsv", "csv"])
+            .add_filter("All files", &["*"])
+            .pick_file()
+        {
+            Some(path) => {
+                let data = std::fs::read(&path).map_err(|e| e.to_string())?;
+                let name = path
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                Ok(json!({ "name": name, "data": b64_encode(&data) }))
+            }
+            None => Ok(Value::Null),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn save_bytes(name: String, data: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
+        let filter = if ext == "apkg" || ext == "zip" { "Anki package" } else { "Text" };
+        let exts: &[&str] = if filter == "Text" { &["txt", "tsv", "csv"] } else { &["apkg", "zip"] };
+        let picked = rfd::FileDialog::new()
+            .set_file_name(&name)
+            .add_filter(filter, exts)
+            .save_file();
+        match picked {
+            Some(path) => std::fs::write(&path, b64_decode(&data)?)
+                .map(|_| path.to_string_lossy().into_owned())
+                .map_err(|e| e.to_string()),
+            None => Ok(String::new()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // The renderer paints its own chrome, so the theme only has to reach the window background:
 // the surface the user sees for a frame while the page repaints after a resize.
 #[tauri::command]
@@ -201,6 +291,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             quick_capture_info,
             save_json,
             open_json,
+            open_bytes,
+            save_bytes,
             theme,
             window_visible,
             focus_bar

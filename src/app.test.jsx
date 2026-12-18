@@ -34,10 +34,11 @@ describe('Focus Recall', () => {
     fireEvent.change(await screen.findByPlaceholderText('کتاب / مقاله / فصلی که خواندید…'), { target: { value: 'Book' } })
     pickDay(8)
     fireEvent.click(screen.getByText('ثبت')); expect((await screen.findAllByText('Book')).length).toBeGreaterThan(0)
-    expect(JSON.parse(localStorage.getItem('focus-recall')).tasks.filter(t => t.src).length).toBe(3)
-    nav('میزکار'); expect(await screen.findByText('مرور: Book (روز ۷)')).toBeTruthy()
+    // one item has one next review, not one task per old stage
+    expect(JSON.parse(localStorage.getItem('focus-recall')).tasks.filter(t => t.src).length).toBe(1)
+    nav('میزکار'); expect(await screen.findByText(/مرور: Book \(روز ۱\)/)).toBeTruthy()
   })
-  it('book table shows every leaf and toggles reviews from its dots', async () => {
+  it('book table shows every leaf with FSRS info and logs an unread leaf from its study dot', async () => {
     const bk = { id: 'bk1', title: 'کتاب تست', author: 'نویسنده', created: today(), label: 'lesson', units: [
       { id: 'u1', no: 1, title: 'واحد یک', pages: 20, parts: [
         { id: 'p1', no: 1, title: 'درس یک', pages: 10 },
@@ -49,11 +50,20 @@ describe('Focus Recall', () => {
     fireEvent.click(screen.getAllByRole('button').find(b => b.textContent.includes('کتاب تست')))
     expect(await screen.findByText(/درس دو/)).toBeTruthy()          // unread leaf is a row too
     expect(screen.getAllByText(/واحد یک/).length).toBeGreaterThan(1) // unit group header + leaf name
-    fireEvent.click(screen.getByRole('button', { name: /درس یک.*روز ۱$/ }))   // first review dot
-    fireEvent.click(screen.getByRole('button', { name: /درس دو.*هنوز خوانده نشده/ })) // study dot of unread leaf
+    // FSRS mode has no ladder dots; the read leaf opens its details with review info.
+    fireEvent.click(screen.getByRole('button', { name: /درس یک — خوانده‌شده/ }))
+    expect(await screen.findByText('یادآوری تخمینی اکنون')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /درس دو — هنوز خوانده نشده/ })) // study dot of unread leaf
     await waitFor(() => { const s = JSON.parse(localStorage.getItem('focus-recall'))
-      expect(s.items.find(i => i.id == 'i1').done[0]).toBe(true)
-      expect(s.items.some(i => i.book == 'bk1' && i.unit == 'p2')).toBe(true) })
+      expect(s.items.find(i => i.id == 'i1').done).toEqual([false, false, false, false, false, false])
+      expect(s.items.find(i => i.id == 'i1').fsrsState).toBeTruthy()
+      const added = s.items.find(i => i.book == 'bk1' && i.unit == 'p2')
+      expect(added).toBeTruthy()
+      expect(added.date).toBe(today())
+      expect(added.due).toBe(addDays(today(), 1)) })
+    // The due review task names its book too, so a lesson title is clear on its own.
+    nav('میزکار')
+    expect(await screen.findByText(/مرور: کتاب تست — واحد یک · درس یک/)).toBeTruthy()
   })
   it('toggles theme and language from Settings', async () => {
     mount(); await screen.findByRole('heading', { name: 'میزکار' })

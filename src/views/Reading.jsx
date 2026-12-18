@@ -7,9 +7,10 @@ import { CircleCheckIcon } from '../components/icons/circle-check'
 import { CircleIcon } from '../components/icons/circle'
 import { AlertIcon } from '../components/icons/alert'
 import { BookOpenIcon } from '../components/icons/book-open'
-import { useApp, INT, R, today, addDays, diff, uid, toDate, toISO } from '../store'
+import { useApp, R, today, addDays, diff, uid, toDate, toISO } from '../store'
 import { bookStats } from '../lib/report'
-import { missedReviews, todayReviews } from '../lib/features'
+import { normCfg, normLadder, stepOf, catchupQueue, todayQueue, planCatchup, newItemFields, retrievabilityOf, reviewStats } from '../lib/scheduler'
+import GradeButtons from '../components/GradeButtons'
 import { BOOK_LABELS, labelKey, leaves, leafOf, leafName, genUnits } from '../lib/books'
 import { Button, Card, Badge, Input, PageHeader, Section, Stat, Bar, Divider, Tabs, TabsList, TabsTrigger, cn } from '../ui'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select'
@@ -18,14 +19,16 @@ import { InputGroup, InputGroupInput, InputGroupAddon, InputGroupButton } from '
 import { DatePicker } from '../components/ui/date-picker'
 import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '../components/ui/empty'
 function Curve({ it }) {
-  const { tr, nf } = useApp(), W = 640, H = 250, p = 34, x = t => p + t / 65 * (W - 2 * p), y = r => H - p - r * (H - 2 * p)
-  const path = revs => { let d = ''; for (let t = 0; t <= 65; t += .5) d += (t ? 'L' : 'M') + x(t).toFixed(1) + ',' + y(R(revs, t)).toFixed(1); return d }, now = Math.min(65, Math.max(0, diff(today(), it.date)))
+  const { S, tr, nf } = useApp(), ladder = normLadder(S.cfg.ladder), maxT = Math.max(65, ladder[ladder.length - 1] || 65)
+  const W = 640, H = 250, p = 34, x = t => p + t / maxT * (W - 2 * p), y = r => H - p - r * (H - 2 * p)
+  const path = revs => { let d = ''; const stepT = maxT / 130; for (let t = 0; t <= maxT; t += stepT) d += (t ? 'L' : 'M') + x(t).toFixed(1) + ',' + y(R(revs, t)).toFixed(1); return d }, now = Math.min(maxT, Math.max(0, diff(today(), it.date)))
+  const ticks = [0, .25, .5, .75, 1].map(v => Math.round(v * maxT))
   return (<div><svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ direction: 'ltr' }}>
     {[0, .25, .5, .75, 1].map(v => <g key={v}><line x1={p} x2={W - p} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray="2 6" /><text x="2" y={y(v) + 4} fontSize="12" fill="var(--muted-foreground)">{nf(v * 100)}%</text></g>)}
-    {[0, 15, 30, 45, 60].map(t => <text key={t} x={x(t) - 8} y={H - 10} fontSize="12" fill="var(--muted-foreground)">{nf(t)}</text>)}
+    {ticks.map(t => <text key={t} x={x(t) - 8} y={H - 10} fontSize="12" fill="var(--muted-foreground)">{nf(t)}</text>)}
     <path d={path([])} fill="none" stroke="var(--destructive)" strokeWidth="2" strokeDasharray="5 5" opacity=".7" />
-    <motion.path key={it.id} d={path(INT)} fill="none" stroke="var(--primary)" strokeWidth="3.5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.4, ease: 'easeOut' }} />
-    {INT.map(n => <circle key={n} cx={x(n)} cy={y(R(INT, n))} r="4" fill="var(--primary)" />)}
+    <motion.path key={it.id} d={path(ladder)} fill="none" stroke="var(--primary)" strokeWidth="3.5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.4, ease: 'easeOut' }} />
+    {ladder.map(n => <circle key={n} cx={x(n)} cy={y(R(ladder, n))} r="4" fill="var(--primary)" />)}
     <line x1={x(now)} x2={x(now)} y1={p - 10} y2={H - p} stroke="var(--warm)" strokeDasharray="3 4" /></svg>
     <div className="mt-2 flex flex-wrap gap-4 text-[0.75rem] text-muted-foreground">
       <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-0 w-5 border-t-2 border-dashed border-destructive/70" />{tr('noRev')}</span>
@@ -34,18 +37,20 @@ function Curve({ it }) {
     </div></div>)
 }
 function Marks({ it, onToggle }) {
-  const { tr, nf, fd } = useApp()
-  return (<div className="mt-4 flex flex-wrap gap-2">{INT.map((n, i) => { const d = addDays(it.date, n), st = it.done[i] ? 'd' : d <= today() ? 'due' : ''
-    const face = <>{st == 'd' ? <CircleCheckIcon className="size-3.5" /> : st ? <AlertIcon className="size-3.5" /> : <CircleIcon className="size-3.5" />}{tr('day')} {nf(n)} · {fd(d)}</>
+  const { S, tr, nf, fd } = useApp(), ladder = normLadder(S.cfg.ladder), step = stepOf(it, ladder)
+  return (<div className="mt-4 flex flex-wrap gap-2">{ladder.map((n, i) => { const done = i < step, next = i == step, d = next && it.due ? it.due : addDays(it.date, n)
+    const st = done ? 'd' : next && it.due && it.due <= today() ? 'due' : ''
+    const face = <>{st == 'd' ? <CircleCheckIcon className="size-3.5" /> : st ? <AlertIcon className="size-3.5" /> : <CircleIcon className="size-3.5" />}{tr('day')} {nf(n)}{next && it.due ? ' · ' + fd(d) : ''}</>
     const skin = cn('gap-1.5 rounded-full px-3 py-1.5 text-[0.75rem]', st == 'd' && 'bg-success/15 text-success', st == 'due' && 'border-destructive/40 bg-destructive/10 text-destructive')
     // Clicking a mark is how a review you already did (before using the app) gets recorded.
     return onToggle
-      ? <Button key={n} type="button" size="xs" variant="secondary" onClick={() => onToggle(i)} aria-pressed={!!it.done[i]} title={tr('markRev')} className={cn('h-auto rounded-full px-3 py-1.5 font-normal transition-opacity hover:opacity-80', skin)}>{face}</Button>
+      ? <Button key={n} type="button" size="xs" variant="secondary" onClick={() => onToggle(i)} aria-pressed={done} title={tr('markRev')} className={cn('h-auto rounded-full px-3 py-1.5 font-normal transition-opacity hover:opacity-80', skin)}>{face}</Button>
       : <Badge key={n} className={skin}>{face}</Badge> })}</div>)
 }
-// The six review marks of one reading: done, due, or still ahead.
+// The review marks of one reading across the ladder: done, due, or still ahead.
 function Stages({ it, bar, className }) {
-  return (<div className={className}>{INT.map((n, j) => <span key={j} className={cn(bar, 'rounded-full bg-[color-mix(in_srgb,var(--foreground)_12%,transparent)]', it.done[j] && 'bg-success', !it.done[j] && addDays(it.date, n) <= today() && 'bg-destructive')} />)}</div>)
+  const { S } = useApp(), ladder = normLadder(S.cfg.ladder), step = stepOf(it, ladder)
+  return (<div className={className}>{ladder.map((n, j) => <span key={j} className={cn(bar, 'rounded-full bg-[color-mix(in_srgb,var(--foreground)_12%,transparent)]', j < step && 'bg-success', j == step && it.due && it.due <= today() && 'bg-destructive')} />)}</div>)
 }
 
 // One study circle and six review circles for one row of the book table.
@@ -58,20 +63,30 @@ function StudyDot({ item, name, onLog, onOpen }) {
   </Button>)
 }
 function RevDot({ item, name, j }) {
-  const { tr, nf, toggleStage } = useApp()
+  const { S, tr, nf, toggleStage } = useApp(), ladder = normLadder(S.cfg.ladder)
   const hollow = 'border-2 border-[color-mix(in_srgb,var(--foreground)_18%,transparent)]'
   if (!item) return (<span aria-hidden className="grid size-6 place-items-center"><span className={cn('block size-3.5 rounded-full', hollow)} /></span>)
-  const n = INT[j], done = !!(item.done || [])[j], due = !done && addDays(item.date, n) <= today()
+  const step = stepOf(item, ladder)
+  const n = ladder[j] ?? 0, done = j < step, due = j == step && !!item.due && item.due <= today()
   const label = `${name} — ${tr('recall')} ${tr('day')} ${nf(n)}${done ? ' · ' + tr('revDone') : ''}`
   return (<Button type="button" variant="ghost" size="icon-xs" aria-pressed={done} aria-label={label} title={label} onClick={() => toggleStage(item.id, j)}
     className="size-6 rounded-full hover:bg-transparent hover:scale-110">
     <span aria-hidden className={cn('block size-3.5 rounded-full', done && 'bg-success', due && 'bg-destructive', !done && !due && hollow)} />
   </Button>)
 }
+function FsrsInfo({ it }) {
+  const { S, tr, nf, fd } = useApp(), ret = retrievabilityOf(it, S.cfg)
+  return (<div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.75rem] text-muted-foreground">
+    <span>{tr('ret')} <b className="tabular-nums text-foreground">{ret == null ? '—' : nf(Math.round(ret * 100)) + tr('pct')}</b></span>
+    <span>{tr('nextDue')} <b className="text-foreground">{it.due ? fd(it.due) : '—'}</b></span>
+    <span>{tr('revDone')} <b className="tabular-nums text-foreground">{nf(it.reps || 0)}</b></span>
+  </div>)
+}
 // The book as a table: one row per leaf of its structure, grouped under its unit.
 // Done in green, due in red; the study circle logs an unread leaf with the panel above.
 function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf, onSetItem, onDel }) {
-  const { tr, nf, toggleStage } = useApp()
+  const { S, tr, nf, fd, toggleStage } = useApp(), cfg = normCfg(S.cfg), fsrs = cfg.reviewMethod == 'fsrs', ladder = normLadder(cfg.ladder)
+  const cols = fsrs ? 6 : ladder.length + 5
   const groups = (book.units || []).map(u => ({ unit: u, leaves: leaves(book).filter(l => l.unit && l.unit.id == u.id) }))
   const leafRow = (name, pages, i, key) => {
     const on = !!i && openSec == i.id
@@ -83,14 +98,17 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
         </td>
         <td className="whitespace-nowrap px-1 py-1.5 text-[0.75rem] tabular-nums text-muted-foreground">{pages ? nf(pages) : '—'}</td>
         <td className="px-1 py-1.5 text-center"><StudyDot item={i} name={name} onLog={() => onLogLeaf(key)} onOpen={() => setOpenSec(on ? null : i.id)} /></td>
-        {INT.map((n, j) => <td key={j} className="px-0.5 py-1.5 text-center"><RevDot item={i} name={name} j={j} /></td>)}
-        <td className="whitespace-nowrap px-2 py-1.5 text-center text-[0.75rem] tabular-nums text-muted-foreground">{nf(i ? (i.done || []).filter(Boolean).length : 0)}/{nf(INT.length)}</td>
+        {fsrs ? (<>
+          <td className="whitespace-nowrap px-2 py-1.5 text-center text-[0.75rem]">{i?.due ? fd(i.due) : '—'}</td>
+          <td className="whitespace-nowrap px-2 py-1.5 text-center text-[0.75rem] tabular-nums text-muted-foreground">{nf(i?.reps || 0)}</td>
+        </>) : ladder.map((n, j) => <td key={j} className="px-0.5 py-1.5 text-center"><RevDot item={i} name={name} j={j} /></td>)}
+        {!fsrs && <td className="whitespace-nowrap px-2 py-1.5 text-center text-[0.75rem] tabular-nums text-muted-foreground">{nf(i ? stepOf(i, ladder) : 0)}/{nf(ladder.length)}</td>}
         <td className="whitespace-nowrap px-2 py-1.5 text-center text-[0.75rem] tabular-nums">{nf(i?.min || 0)} {tr('minutes')}</td>
       </tr>
-      <AnimatePresence initial={false}>{!!on && <tr><td colSpan={11} className="border-b border-border/60 bg-[color-mix(in_srgb,var(--foreground)_2%,transparent)] px-4 py-3">
+      <AnimatePresence initial={false}>{!!on && <tr><td colSpan={cols} className="border-b border-border/60 bg-[color-mix(in_srgb,var(--foreground)_2%,transparent)] px-4 py-3">
         <motion.div key={i.id} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
           transition={{ height: { duration: .32, ease: [0.4, 0, 0.2, 1] }, opacity: { duration: .22 } }} className="overflow-hidden">
-        <Curve it={i} /><Marks it={i} onToggle={j => toggleStage(i.id, j)} />
+        {fsrs ? <FsrsInfo it={i} /> : <><Curve it={i} /><Marks it={i} onToggle={j => toggleStage(i.id, j)} /></>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-[0.75rem] text-muted-foreground">{tr('timeSpent')}</span>
           <Input type="number" min="0" defaultValue={i.min || 0} onBlur={e => onSetItem(i.id, { min: Math.max(0, +e.target.value || 0) })} key={i.id + ':' + (i.min || 0)} aria-label={tr('timeSpent')} className="h-8 w-20 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
@@ -105,15 +123,24 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
   return (<div className="rounded-[12px] ring-1 ring-border/60">
     <table className="w-full border-collapse">
       <thead>
+        {fsrs ? (<tr className="text-[0.75rem] text-muted-foreground">
+          <th className="border-b border-border/60 px-2 py-2 text-start font-medium">{tr('itemCol')}</th>
+          <th className="border-b border-border/60 px-1 py-2 text-start font-medium">{tr('page')}</th>
+          <th className="border-b border-border/60 px-1 py-2 text-center font-medium">{tr('studyCol')}</th>
+          <th className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('nextDue')}</th>
+          <th className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('revDone')}</th>
+          <th className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('minutes')}</th>
+        </tr>) : (<>
         <tr className="text-[0.75rem] text-muted-foreground">
           <th rowSpan={2} className="border-b border-border/60 px-2 py-2 text-start font-medium">{tr('itemCol')}</th>
           <th rowSpan={2} className="border-b border-border/60 px-1 py-2 text-start font-medium">{tr('page')}</th>
           <th rowSpan={2} className="border-b border-border/60 px-1 py-2 text-center font-medium">{tr('studyCol')}</th>
-          <th colSpan={INT.length} className="px-1 pb-0.5 pt-2 text-center font-medium">{tr('recall')}</th>
+          <th colSpan={ladder.length} className="px-1 pb-0.5 pt-2 text-center font-medium">{tr('recall')}</th>
           <th rowSpan={2} className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('revDone')}</th>
           <th rowSpan={2} className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('minutes')}</th>
         </tr>
-        <tr className="text-[0.75rem] text-muted-foreground">{INT.map(n => <th key={n} className="border-b border-border/60 px-0.5 pb-2 text-center font-medium tabular-nums">{nf(n)}</th>)}</tr>
+        <tr className="text-[0.75rem] text-muted-foreground">{ladder.map(n => <th key={n} className="border-b border-border/60 px-0.5 pb-2 text-center font-medium tabular-nums">{nf(n)}</th>)}</tr>
+        </>)}
       </thead>
       <tbody>
         {groups.map(g => { const withParts = !!(g.unit.parts && g.unit.parts.length)
@@ -121,7 +148,7 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
           const uname = g.unit.title || `${tr('unitWord')} ${nf(g.unit.no)}`
           return (<Fragment key={g.unit.id}>
             {withParts && (<tr className="bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)]">
-              <td colSpan={11} className="px-2 py-2">
+              <td colSpan={cols} className="px-2 py-2">
                 <span className="text-[0.8125rem] font-medium">{uname}</span>
                 <span className="ms-2 text-[0.75rem] tabular-nums text-muted-foreground">{nf(rs)}/{nf(g.leaves.length)} · {nf(mins)} {tr('minutes')}</span>
               </td></tr>)}
@@ -134,70 +161,97 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
 }
 const TABS = { log: 'tabLog', lib: 'tabLib' }
 // Daily caps on offer: a short sitting for a light backlog, a longer one for a heavy week.
-const CAPS = [1, 2, 3, 4, 5, 8, 10]
-// The reviews that waited past their day, one at a time under a daily cap. Oldest first: the
-// review that waited longest risks the most forgetting. Marking one counts against today and
-// the rest stay for tomorrow, so a big backlog never becomes one long sitting. The count is
-// kept in the store, so closing the app does not reset it. Today's page shows the same number.
+const CAPS = [5, 10, 15, 20, 30, 40, 50]
+// Small review stats: today's count, 30-day success rate and the 7-day load forecast
+// (the forecast is FSRS only, so it stays hidden in ladder mode).
+function ReviewStats() {
+  const { S, tr, nf } = useApp()
+  const d = today(), st = reviewStats(S, d)
+  const rate = st.successRate == null ? '—' : nf(Math.round(st.successRate * 100)) + tr('pct')
+  const total = st.forecast ? st.forecast.reduce((a, x) => a + x.count, 0) : 0
+  return (<Section title={tr('statsTitle')} bodyClassName="p-4">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <Stat value={nf(st.todayCount)} label={tr('statsToday')} />
+      <Stat value={rate} label={tr('statsSuccess')} />
+      {st.forecast && <Stat value={nf(total)} label={tr('statsForecast')} />}
+    </div>
+    {st.forecast && <div className="mt-3 flex flex-wrap items-center gap-1.5">{st.forecast.map(x =>
+      <span key={x.day} className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] px-2 py-0.5 text-[0.6875rem] tabular-nums text-muted-foreground">
+        <span>{nf(Number(x.day.slice(8, 10)))}</span><b className="text-foreground">{nf(x.count)}</b>
+      </span>)}</div>}
+  </Section>)
+}
+// The overdue queue: first by lapses, then by lateness, then oldest due. Today's share is
+// capped; the rest is spread over the next days (return mode can spread it evenly). Nothing
+// is dropped, and none of it is reset.
 function CatchUp() {
-  const { S, up, tr, nf, fd, toggleStage } = useApp()
+  const { S, up, tr, nf, fd, gradeReview } = useApp()
   const [idx, setIdx] = useState(0)
-  const list = missedReviews(S, today())
-  if (!list.length) return null
-  const cap = Math.min(20, Math.max(1, +S.cfg.catchCap || 3))
-  const cu = S.catchup || { day: '', n: 0 }, done = cu.day == today() ? cu.n : 0
-  const cur = list[Math.min(idx, list.length - 1)], full = done >= cap
-  const bookName = cur.item.book ? ((S.books || []).find(b => b.id == cur.item.book) || {}).title : ''
-  const mark = () => { if (full) return
-    up(s => { const d = today(); s.catchup = { day: d, n: (s.catchup?.day == d ? +s.catchup.n || 0 : 0) + 1 } })
-    toggleStage(cur.item.id, cur.stage) }
-  return (<Section title={tr('lateRev')} hint={tr('lateHint')} bodyClassName="p-4" action={<Badge className="tabular-nums">{nf(list.length)}</Badge>}>
+  const d = today(), cfg = normCfg(S.cfg), fsrs = cfg.reviewMethod == 'fsrs'
+  const cap = cfg.catchCap
+  const cu = S.catchup || { day: '', n: 0 }, done = cu.day == d ? (+cu.n || 0) : 0
+  const queue = catchupQueue(S, d, S.cfg)
+  if (!queue.length) return null
+  const spreadDays = S.cfg.returnAt == d ? Math.max(0, +S.cfg.returnDays || 0) : 0
+  const planned = planCatchup(queue, d, { cap, doneToday: done, spreadDays })
+  const todayList = planned.filter(r => r.day == d)
+  const rest = planned.length - todayList.length
+  const cur = todayList[Math.min(idx, todayList.length - 1)]
+  const bookName = cur?.item.book ? ((S.books || []).find(b => b.id == cur.item.book) || {}).title : ''
+  const step = cur ? stepOf(cur.item, cfg.ladder) : 0
+  const ret = fsrs && cur ? retrievabilityOf(cur.item, S.cfg) : null
+  return (<Section title={tr('lateRev')} hint={tr('lateHint')} bodyClassName="p-4" action={<Badge className="tabular-nums">{nf(queue.length)}</Badge>}>
     <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
       <span className="text-[0.75rem] text-muted-foreground">{tr('catchCap')}</span>
-      <Select value={String(cap)} onValueChange={v => up(s => { s.cfg.catchCap = Math.min(20, Math.max(1, +v || 3)) })}>
-        <SelectTrigger size="sm" aria-label={tr('catchCap')} className="h-8 w-14 rounded-[8px] border-border/60 bg-transparent px-2 text-[0.75rem] tabular-nums"><SelectValue /></SelectTrigger>
+      <Select value={String(cap)} onValueChange={v => up(s => { s.cfg.catchCap = Math.min(200, Math.max(1, +v || DEFAULT_CATCH_CAP)) })}>
+        <SelectTrigger size="sm" aria-label={tr('catchCap')} className="h-8 w-16 rounded-[8px] border-border/60 bg-transparent px-2 text-[0.75rem] tabular-nums"><SelectValue /></SelectTrigger>
         <SelectContent position="popper">{CAPS.map(n => <SelectItem key={n} value={String(n)}>{nf(n)}</SelectItem>)}</SelectContent>
       </Select>
       <span className="ms-auto text-[0.75rem] tabular-nums text-muted-foreground">{tr('today')} {nf(done)}/{nf(cap)}</span>
     </div>
     <Bar value={cap ? Math.min(100, done / cap * 100) : 0} className="mt-2 h-1.5" />
-    {full ? (<p className="mt-3 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('catchFull')} · {nf(list.length)} {tr('catchLeft')}</p>)
-      : (<div className="mt-3 rounded-[12px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-3">
+    {!todayList.length ? (<p className="mt-3 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('catchFull')}{rest ? ` · ${nf(rest)} ${tr('catchRest')}` : ''}</p>)
+      : cur && (<div className="mt-3 rounded-[12px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-3">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <b className="min-w-0 flex-1 truncate text-[0.875rem]">{cur.item.title}</b>
           {!!bookName && <span className="shrink-0 text-[0.75rem] text-muted-foreground">{bookName}</span>}
+          {fsrs && cur.item.fsrsState?.state === 3 && <Badge className="bg-destructive/10 text-destructive">{tr('relearn')}</Badge>}
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] text-muted-foreground">
-          <span>{tr('recall')} {tr('day')} {nf(cur.day)}</span>
+          {fsrs ? <span>{tr('ret')} {nf(Math.round((ret ?? 0) * 100))}{tr('pct')}</span> : <span>{tr('revStep')} {nf(step + 1)}</span>}
           <span>{tr('lateOn')} {fd(cur.due)}</span>
-          <span className="tabular-nums text-destructive">{nf(cur.late)} {tr('dueInDays')}</span>
+          <span className="tabular-nums text-destructive">{nf(cur.daysLate)} {tr('lateDays')}</span>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" className="h-8 px-3 text-[0.75rem]" onClick={mark}><CircleCheckIcon className="size-3.5" />{tr('catchDone')}</Button>
-          {list.length > 1 && <Button variant="outline" size="sm" className="h-8 px-3 text-[0.75rem]" onClick={() => setIdx(i => (i + 1) % list.length)}>{tr('catchNext')}</Button>}
+          <GradeButtons item={cur.item} onGrade={g => gradeReview(cur.item.id, g)} />
+          {todayList.length > 1 && <Button variant="outline" size="sm" className="h-8 px-3 text-[0.75rem]" onClick={() => setIdx(i => (i + 1) % todayList.length)}>{tr('catchNext')}</Button>}
         </div>
+        {!!rest && <p className="mt-2 text-[0.75rem] text-muted-foreground">{nf(rest)} {tr('catchRest')}</p>}
       </div>)}
   </Section>)
 }
 // Reviews due today are on time, so they stay out of the backlog: no daily cap, just a short list
-// to tick off. Today's page shows their count as its own line.
+// with the four grade buttons. Today's page shows their count as its own line.
 function DueToday() {
-  const { S, tr, nf, toggleStage } = useApp()
-  const list = todayReviews(S, today())
+  const { S, tr, nf, gradeReview } = useApp()
+  const d = today(), cfg = normCfg(S.cfg), fsrs = cfg.reviewMethod == 'fsrs'
+  const list = todayQueue(S, d, S.cfg).map(r => r.item)
   if (!list.length) return null
   return (<Section title={tr('dueToday')} hint={tr('dueTodaySub')} bodyClassName="p-2.5" action={<Badge className="tabular-nums">{nf(list.length)}</Badge>}>
-    <div className="space-y-0.5">{list.map(r => { const bookName = r.item.book ? ((S.books || []).find(b => b.id == r.item.book) || {}).title : ''
-      return (<div key={r.item.id + '-' + r.stage} className="flex items-center gap-2 rounded-[10px] px-2 py-1.5 transition-colors hover:bg-accent/50">
+    <div className="space-y-0.5">{list.map(it => { const bookName = it.book ? ((S.books || []).find(b => b.id == it.book) || {}).title : ''
+      const ret = fsrs ? retrievabilityOf(it, S.cfg) : null
+      return (<div key={it.id} className="flex flex-wrap items-center gap-2 rounded-[10px] px-2 py-1.5 transition-colors hover:bg-accent/50">
         <div className="min-w-0 flex-1">
-          <b className="block truncate text-[0.8125rem]">{r.item.title}</b>
+          <b className="block truncate text-[0.8125rem]">{it.title}</b>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-[0.75rem] text-muted-foreground">
-            <span>{tr('recall')} {tr('day')} {nf(r.day)}</span>
+            {fsrs
+              ? <span>{tr('ret')} {nf(Math.round((ret ?? 0) * 100))}{tr('pct')}</span>
+              : <span>{tr('revStep')} {nf(stepOf(it, cfg.ladder) + 1)}</span>}
+            {fsrs && it.fsrsState?.state === 3 && <span className="font-medium text-destructive">{tr('relearn')}</span>}
             {!!bookName && <span className="min-w-0 truncate">{bookName}</span>}
           </div>
         </div>
-        <Button variant="outline" size="sm" className="h-8 shrink-0 px-2.5 text-[0.75rem]" onClick={() => toggleStage(r.item.id, r.stage)}>
-          <CircleCheckIcon className="size-3.5" />{tr('catchDone')}
-        </Button>
+        <GradeButtons item={it} onGrade={g => gradeReview(it.id, g)} />
       </div>) })}
     </div>
   </Section>)
@@ -215,11 +269,12 @@ export default function Reading({ goto, tab: given, onTab }) {
   // logging one unit, on any date — this is how yesterday's reading gets entered
   const [uSel, setUSel] = useState(''), [uDate, setUDate] = useState(today()), [uMin, setUMin] = useState('')
   const books = S.books || [], items = S.items, book = books.find(b => b.id == bookSel), it = items.find(i => i.id == sel)
+  const fsrs = normCfg(S.cfg).reviewMethod == 'fsrs'
   const loose = items.filter(i => !i.book), sections = bookSel ? items.filter(i => i.book == bookSel) : [], days = it ? diff(today(), it.date) : 0
   // Kept exactly as before: an item with no book, so the quick flow and its test still work.
-  const add = () => { if (!title.trim()) return; const id = uid(); up(s => { s.items.push({ id, title: title.trim(), date: date || today(), done: INT.map(() => false) }) }); syncNow(); setSel(id); setBookSel(null); setTitle('') }
+  const add = () => { if (!title.trim()) return; const id = uid(); up(s => { const when = date || today(); s.items.push({ id, title: title.trim(), date: when, ...newItemFields(when, s.cfg) }) }); syncNow(); setSel(id); setBookSel(null); setTitle('') }
   const addBook = () => { if (!bt.trim()) return; const id = uid(); up(s => { s.books = [...(s.books || []), { id, title: bt.trim(), author: au.trim(), created: today() }] }); syncNow(); setBookSel(id); setSel(null); setBt(''); setAu('') }
-  const addSec = () => { if (!sec.trim() || !bookSel) return; const id = uid(); up(s => { s.items.push({ id, book: bookSel, title: sec.trim(), page: page ? +page || '' : '', date: today(), min: 0, done: INT.map(() => false) }) }); syncNow(); setSec(''); setPage(''); setOpenSec(id) }
+  const addSec = () => { if (!sec.trim() || !bookSel) return; const id = uid(); up(s => { const when = today(); s.items.push({ id, book: bookSel, title: sec.trim(), page: page ? +page || '' : '', date: when, min: 0, ...newItemFields(when, s.cfg) }) }); syncNow(); setSec(''); setPage(''); setOpenSec(id) }
   const del = id => { up(s => { s.items = s.items.filter(i => i.id != id); s.tasks = s.tasks.filter(t => t.item != id) }); setSel(null) }
   const delBook = id => { up(s => { s.books = (s.books || []).filter(b => b.id != id); s.items = s.items.filter(i => i.book != id) }); setBookSel(null) }
   const setItem = (id, patch) => up(s => { const x = s.items.find(i => i.id == id); if (x) Object.assign(x, patch) })
@@ -239,7 +294,7 @@ export default function Reading({ goto, tab: given, onTab }) {
   const logUnit = (key = uSel) => { const l = leafOf(book, key); if (!l) return
     const had = sections.find(i => i.unit == l.key); if (had) return setOpenSec(had.id)
     const id = uid()
-    up(s => { s.items.push({ id, book: book.id, unit: l.key, title: leafName(book, l, tr, nf), page: l.pages || '', date: uDate || today(), min: +uMin || 0, done: INT.map(() => false) }) })
+    up(s => { const when = uDate || today(); s.items.push({ id, book: book.id, unit: l.key, title: leafName(book, l, tr, nf), page: l.pages || '', date: when, min: +uMin || 0, ...newItemFields(when, s.cfg) }) })
     syncNow(); setOpenSec(id); setUSel(''); setUMin('') }
   return (<div>
     <PageHeader title={tr('reading')} sub={tr('readSub')} />
@@ -248,6 +303,7 @@ export default function Reading({ goto, tab: given, onTab }) {
     </TabsList></Tabs>
     <Swap key={tab} still={vt()} data-tab-panel>
     {tab == 'log' ? (<div className="space-y-4">
+    <ReviewStats />
     <CatchUp />
     <DueToday />
     <Card className="flex flex-wrap items-center gap-2 p-2.5">
@@ -278,7 +334,7 @@ export default function Reading({ goto, tab: given, onTab }) {
             <div role="button" tabIndex={0} onClick={() => { setSel(i.id); setBookSel(null) }}
               className={cn('cursor-pointer rounded-[10px] px-2.5 py-2 transition-colors hover:bg-accent/70', i.id == sel && 'bg-accent')}>
               <b className="mb-2 block truncate text-[0.8125rem]">{i.title}</b>
-              <Stages it={i} className="flex gap-1.5" bar="h-1 flex-1" />
+              {!fsrs && <Stages it={i} className="flex gap-1.5" bar="h-1 flex-1" />}
             </div></motion.div>))}
             {!loose.length && <p className="px-1.5 py-1 text-[0.75rem] text-muted-foreground">{tr('noRead')}</p>}
           </div>
@@ -327,12 +383,12 @@ export default function Reading({ goto, tab: given, onTab }) {
                         {!!i.page && <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{tr('page')} {nf(i.page)}</span>}
                         <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(i.min || 0)} {tr('minutes')}</span>
                       </div>
-                      <Stages it={i} className="flex shrink-0 gap-1" bar="h-1.5 w-4" />
+                      {!fsrs && <Stages it={i} className="flex shrink-0 gap-1" bar="h-1.5 w-4" />}
                       <Button variant="outline" size="xs" onClick={() => setItem(i.id, { min: (i.min || 0) + 15 })} className="shrink-0 rounded-full px-2 font-semibold tabular-nums text-muted-foreground">{tr('add15')}</Button>
                       <Button variant="ghost" size="icon-xs" onClick={() => del(i.id)} aria-label={tr('delete')} className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></Button>
                     </div>
                     {on && <div className="border-t border-border/60 p-3">
-                      <Curve it={i} /><Marks it={i} onToggle={j => toggleStage(i.id, j)} />
+                      {fsrs ? <FsrsInfo it={i} /> : <><Curve it={i} /><Marks it={i} onToggle={j => toggleStage(i.id, j)} /></>}
                       <div className="mt-3 flex items-center gap-2"><span className="text-[0.75rem] text-muted-foreground">{tr('timeSpent')}</span>
                         <Input type="number" min="0" defaultValue={i.min || 0} onBlur={e => setItem(i.id, { min: Math.max(0, +e.target.value || 0) })} key={i.id + ':' + (i.min || 0)} aria-label={tr('timeSpent')} className="h-8 w-20 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
                         <span className="text-[0.75rem] text-muted-foreground">{tr('minutes')}</span></div>
@@ -349,11 +405,17 @@ export default function Reading({ goto, tab: given, onTab }) {
           <Section title={it.title} bodyClassName="p-5 md:p-6"
             action={<Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => del(it.id)}><TrashIcon className="size-4" />{tr('delete')}</Button>}>
           <div className="grid grid-cols-3 gap-2">
-            <Stat value={nf(Math.round(R(INT.filter((n, i) => it.done[i]), days) * 100)) + tr('pct')} label={tr('ret')} />
-            <Stat value={nf(it.done.filter(Boolean).length) + '/' + nf(INT.length)} label={tr('revDone')} />
-            <Stat value={nf(days)} label={tr('since')} hint={tr('day')} />
+            {fsrs ? (<>
+              <Stat value={nf(Math.round((retrievabilityOf(it, S.cfg) ?? 0) * 100)) + tr('pct')} label={tr('ret')} />
+              <Stat value={nf(it.reps || 0)} label={tr('revDone')} />
+              <Stat value={nf(days)} label={tr('since')} hint={tr('day')} />
+            </>) : (<>
+              <Stat value={nf(Math.round(R(normLadder(S.cfg.ladder).slice(0, stepOf(it, S.cfg.ladder)), days) * 100)) + tr('pct')} label={tr('ret')} />
+              <Stat value={nf(stepOf(it, S.cfg.ladder)) + '/' + nf(normLadder(S.cfg.ladder).length)} label={tr('revDone')} />
+              <Stat value={nf(days)} label={tr('since')} hint={tr('day')} />
+            </>)}
           </div>
-          <Curve it={it} /><Marks it={it} onToggle={j => toggleStage(it.id, j)} />
+          {fsrs ? <div className="mt-3"><FsrsInfo it={it} /></div> : <><Curve it={it} /><Marks it={it} onToggle={j => toggleStage(it.id, j)} /></>}
           </Section></motion.div>)
         : (<motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Card className="p-4"><Empty className="p-2 md:p-4"><EmptyHeader><EmptyMedia variant="icon"><BookOpenIcon className="size-5" /></EmptyMedia><EmptyDescription>{tr('pickBook')}</EmptyDescription></EmptyHeader></Empty></Card></motion.div>)}
       </AnimatePresence>

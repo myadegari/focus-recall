@@ -10,7 +10,8 @@ import { PlusIcon } from '../components/icons/plus'
 import { TimerIcon } from '../components/icons/timer'
 import { CircleIcon } from '../components/icons/circle'
 import { dayStream } from '../lib/features'
-import { useApp, today, QUADS, PRIO_KEY, prioKey, uid, INT, TAGS, tagKey } from '../store'
+import { useApp, today, QUADS, PRIO_KEY, prioKey, uid, TAGS, tagKey } from '../store'
+import { newItemFields } from '../lib/scheduler'
 import { PrioMark } from '../components/PriorityMark'
 import { useOptionalToast } from '../components/ui/toast'
 import { Button, Card, Input, Badge, Chip, PageHeader, Section, cn } from '../ui'
@@ -34,7 +35,7 @@ export default function Today({ goto }) {
   const setSlot = (i, id) => { const next = [...(p.mits || ['', '', ''])]; next[i] = id == 'none' ? '' : id; setPlan({ mits: next }) }
   const setEst = (id, v) => up(s => { const t = s.tasks.find(x => x.id == id); if (t) t.est = num(v) })
   const addReading = t => { const id = uid()
-    up(s => { s.items.push({ id, title: t.title, date: today(), done: INT.map(() => false) }) }); syncNow()
+    up(s => { const when = today(); s.items.push({ id, title: t.title, date: when, ...newItemFields(when, s.cfg) }) }); syncNow()
     toast?.toast({ title: tr('readAdded'), description: tr('readAddedSub') }) }
   const addTask = payload => { if (!payload?.title) return
     const id = uid(); up(s => { s.tasks.push({ id, title: payload.title, q: payload.q || 'drop', due: '', src: '', done: false, tag: payload.tag || '', book: payload.book || '', unit: payload.unit || '' }) })

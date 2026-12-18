@@ -33,6 +33,9 @@ if (isTauri) {
     // JSON backup: both resolve to '' when the user cancels the native dialog.
     saveJson: (name, text) => invoke('save_json', { name, text }),
     openJson: () => invoke('open_json'),
+    // Binary files (Anki packages, text decks) as base64; null when the dialog is cancelled.
+    openBytes: () => invoke('open_bytes'),
+    saveBytes: (name, data) => invoke('save_bytes', { name, data }),
     // The state lives in one SQLite file; load and save never throw, they answer {ok, error}.
     // `saveSync` is a normal async write here: Tauri has no synchronous IPC, and the close
     // handshake below awaits it before the window goes away.

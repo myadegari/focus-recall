@@ -1,5 +1,6 @@
 import { useApp } from '../../store'
 import { bookStats } from '../../lib/report'
+import { normLadder, stepOf } from '../../lib/scheduler'
 import { Section, Row, Badge, Stat, Bar, Divider } from '../../ui'
 import { BookOpenIcon } from '../../components/icons/book-open'
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '../../components/ui/empty'
@@ -30,11 +31,12 @@ export default function HistRead() {
         </>}
       </Section>) })}
     {!!loose.length && <Section title={tr('allReadings')} hint={tr('histReadSub')} action={<Badge>{nf(loose.length)} · {nf(looseMin)} {tr('minutes')}</Badge>} bodyClassName="p-3">
-      <div>{loose.map(i => { const done = (i.done || []).filter(Boolean).length
+      <div>{loose.map(i => { const ladder = normLadder(S.cfg?.ladder), done = stepOf(i, ladder)
+        const fsrs = S.cfg?.reviewMethod === 'fsrs'
         return (<Row key={i.id} className="gap-2">
           <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{i.title}</span>
           <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{fd(i.date)}</span>
-          <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(done)}/{nf((i.done || []).length)} {tr('revDone')}</span>
+          <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{fsrs ? `${nf(i.reps || 0)} ${tr('reviews')}` : `${nf(done)}/${nf(ladder.length)} ${tr('revDone')}`}</span>
           <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(i.min || 0)} {tr('minutes')}</span>
         </Row>) })}</div>
     </Section>}
