@@ -3,10 +3,33 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../../store'
 import { Button, Card, Input, Label, Switch, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
-import { t } from './strings'
+import { t, deckLabel } from './strings'
+import { setDeckCaps } from '../store/ops.js'
+import { compareDeckNames } from '../store/model.js'
 import { defaultEngine, pickVoice, hasLanguageVoice } from '../tts/engine.js'
 
 const SAMPLE = 'Practice makes perfect. Listen and repeat.'
+
+// Daily limits of one deck. Empty means "use the global limit".
+function DeckCaps({ d, lang, T, onSave }) {
+  const [newCap, setNewCap] = useState(d.cfg?.newPerDay == null ? '' : String(d.cfg.newPerDay))
+  const [revCap, setRevCap] = useState(d.cfg?.revPerDay == null ? '' : String(d.cfg.revPerDay))
+  const save = (key, raw, set) => {
+    const clean = String(raw).trim()
+    const v = clean === '' ? null : (Number.isFinite(+clean) && +clean >= 0 ? Math.min(9999, Math.round(+clean)) : null)
+    set(v == null ? '' : String(v))
+    onSave(d.id, { newPerDay: key === 'newPerDay' ? v : d.cfg?.newPerDay ?? null, revPerDay: key === 'revPerDay' ? v : d.cfg?.revPerDay ?? null })
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{deckLabel(d.name, lang)}</span>
+      <Input inputMode="numeric" value={newCap} onChange={e => setNewCap(e.target.value)} onBlur={() => save('newPerDay', newCap, setNewCap)}
+        placeholder="—" aria-label={`${T('newCards')} · ${deckLabel(d.name, lang)}`} className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
+      <Input inputMode="numeric" value={revCap} onChange={e => setRevCap(e.target.value)} onBlur={() => save('revPerDay', revCap, setRevCap)}
+        placeholder="—" aria-label={`${T('reviewCards')} · ${deckLabel(d.name, lang)}`} className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
+    </div>
+  )
+}
 
 export default function FcSettings() {
   const { S, upFc, nf } = useApp()
@@ -100,6 +123,22 @@ export default function FcSettings() {
           <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
             {T('newCards')}: {nf(cfg.newPerDay)} · {T('reviewCards')}: {nf(cfg.revPerDay)}
           </p>
+        </div>
+      </Card>
+
+      <Card className="p-4 lg:col-span-2">
+        <h2 className="text-[0.9375rem] font-semibold">{T('deckLimits')}</h2>
+        <p className="mt-1 text-[0.75rem] text-muted-foreground">{T('deckLimitsHint')}</p>
+        <div className="mt-3 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-[0.75rem] text-muted-foreground">
+            <span className="min-w-0 flex-1" />
+            <span className="w-20 text-center">{T('newCards')}</span>
+            <span className="w-20 text-center">{T('reviewCards')}</span>
+          </div>
+          {fc.decks.slice().sort((a, b) => compareDeckNames(a.name, b.name) || a.id - b.id).map(d => (
+            <DeckCaps key={d.id} d={d} lang={lang} T={T}
+              onSave={(id, caps) => upFc(f => setDeckCaps(f, id, caps))} />
+          ))}
         </div>
       </Card>
     </div>

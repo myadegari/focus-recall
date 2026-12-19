@@ -26,7 +26,7 @@ export function createDeck(fc, name, opts = {}) {
 }
 
 export function deleteDeck(fc, deckId) {
-  if (!deckId || deckId == 1) return
+  if (!deckId) return
   const ids = new Set([deckId])
   fc.cards = fc.cards.filter(c => !ids.has(c.deckId))
   fc.decks = fc.decks.filter(d => d.id != deckId)
@@ -41,6 +41,9 @@ export function setDeckCaps(fc, deckId, caps) {
   d.cfg = { ...d.cfg, newPerDay: cap(caps.newPerDay), revPerDay: cap(caps.revPerDay) }
 }
 
+// A deck that still exists, else the first deck of the state.
+const deckIdOf = (fc, deckId) => fc.decks.find(d => d.id == deckId)?.id ?? fc.decks[0]?.id ?? 1
+
 export function createNote(fc, { noteTypeId, deckId = 1, fields = [], tags = [] }, opts = {}) {
   const nt = fc.noteTypes.find(t => t.id == noteTypeId) || fc.noteTypes[0]
   const names = fieldsOf(nt)
@@ -48,7 +51,7 @@ export function createNote(fc, { noteTypeId, deckId = 1, fields = [], tags = [] 
   const note = {
     id: opts.newId ? opts.newId() : Date.now() + fc.notes.length + 1,
     guid: opts.guid || newGuid(opts.rng),
-    noteTypeId: nt.id, deckId: +deckId || 1,
+    noteTypeId: nt.id, deckId: deckIdOf(fc, deckId),
     fields: arr, tags: (Array.isArray(tags) ? tags : String(tags || '').split(/\s+/)).map(t => t.trim()).filter(Boolean),
     mod: Math.floor((opts.now ? new Date(opts.now).getTime() : Date.now()) / 1000),
   }
@@ -73,7 +76,7 @@ export function updateNote(fc, noteId, { noteTypeId, deckId, fields, tags }, opt
     note.fields = names.map((n, i) => String(fields[i] ?? ''))
   }
   if (deckId != null) {
-    note.deckId = +deckId || 1
+    note.deckId = deckIdOf(fc, deckId)
     for (const c of fc.cards) if (c.noteId == note.id) c.deckId = note.deckId
   }
   if (tags != null) note.tags = (Array.isArray(tags) ? tags : String(tags).split(/\s+/)).map(t => t.trim()).filter(Boolean)

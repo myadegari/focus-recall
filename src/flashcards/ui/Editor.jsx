@@ -21,7 +21,7 @@ export default function Editor({ noteId, deckId: startDeck, onClose, onSaved }) 
   const [ntId, setNtId] = useState(() => (note ? note.noteTypeId : fc.noteTypes[0]?.id))
   const nt = fc.noteTypes.find(x => x.id == ntId) || fc.noteTypes[0]
   const names = fieldsOf(nt)
-  const [deck, setDeck] = useState(() => (note ? note.deckId : (startDeck || 1)))
+  const [deck, setDeck] = useState(() => (note ? note.deckId : (fc.decks.some(d => d.id == startDeck) ? startDeck : (fc.decks[0]?.id ?? 1))))
   const [fields, setFields] = useState(() => {
     if (note) { const o = fieldsObject(noteTypeOf(fc, note) || nt, note); return names.map(n => o[n] ?? '') }
     return names.map(() => '')

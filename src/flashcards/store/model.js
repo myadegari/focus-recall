@@ -77,7 +77,6 @@ export function normalizeFc(fc) {
   const decks = Array.isArray(src.decks) && src.decks.length
     ? src.decks.map(d => ({ id: d.id, name: String(d.name || 'Default'), cfg: { newPerDay: d.cfg?.newPerDay ?? null, revPerDay: d.cfg?.revPerDay ?? null }, ankiExtra: d.ankiExtra || null }))
     : [{ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null }]
-  if (!decks.some(d => d.id == 1)) decks.unshift({ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null })
   const noteTypes = Array.isArray(src.noteTypes) && src.noteTypes.length ? src.noteTypes.slice() : []
   // Anki always ships its stock note types; add any that are missing by name.
   for (const stock of BUILTIN_NOTE_TYPES()) {

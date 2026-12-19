@@ -94,16 +94,22 @@ export function queueFor(fc, deckId, cfg = fc.cfg, now = new Date()) {
   const capNew = Math.max(0, (deck?.cfg?.newPerDay ?? cfg.newPerDay ?? 20) - done.newDone)
   const capRev = Math.max(0, (deck?.cfg?.revPerDay ?? cfg.revPerDay ?? 200) - done.revDone)
   const all = fc.cards.filter(c => !ids || ids.has(c.deckId))
-  const learning = [], review = [], fresh = []
+  const learning = [], learningLater = [], review = [], fresh = []
   for (const c of all) {
     const p = cardPhase(c, day)
-    if (p === 'learning') { if (dueMsOf(c) <= nowMs) learning.push(c); continue }
+    if (p === 'learning') {
+      // Due now, or still in learning later today (Anki counts both as Learn).
+      if (dueMsOf(c) <= nowMs) learning.push(c)
+      else if (!c.due || c.due <= day) learningLater.push(c)
+      continue
+    }
     if (p === 'review') { if (!c.due || c.due <= day) review.push(c); continue }
     if (p === 'new' && (!c.due || c.due <= day)) fresh.push(c)
   }
   // Intraday learning due now: previously seen cards first, then by due time.
   const attempted = c => ((+c.reps || 0) > 0 ? 0 : 1)
   learning.sort((a, b) => attempted(a) - attempted(b) || dueMsOf(a) - dueMsOf(b) || a.id - b.id)
+  learningLater.sort((a, b) => attempted(a) - attempted(b) || dueMsOf(a) - dueMsOf(b) || a.id - b.id)
 
   // Review order (default): due day, then Anki's fnvhash(id, mod).
   const modOf = c => Math.round(+c.ankiExtra?.mod || 0)
@@ -135,9 +141,10 @@ export function queueFor(fc, deckId, cfg = fc.cfg, now = new Date()) {
   return {
     day,
     learning, review: reviewSlice, fresh: freshSlice,
-    ids: [...learning.map(c => c.id), ...main.map(c => c.id)],
+    // Learning cards due later today come last, so the session waits for them.
+    ids: [...learning.map(c => c.id), ...main.map(c => c.id), ...learningLater.map(c => c.id)],
     counts: {
-      new: freshSlice.length, learning: learning.length,
+      new: freshSlice.length, learning: learning.length + learningLater.length,
       review: reviewSlice.length,
       newRaw: fresh.length, reviewRaw: review.length,
     },

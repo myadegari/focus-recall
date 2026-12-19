@@ -2,6 +2,7 @@
 // and edit / delete on each row.
 import { useMemo, useState } from 'react'
 import { useApp } from '../../store'
+import Modal from '../../components/Modal'
 import { Button, Card, Input, Badge, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
 import { t, deckLabel, noteTypeLabel } from './strings'
 import { fieldsOf, fieldsObject, noteTypeOf, deckName, deckChildrenIds } from '../store/model.js'
@@ -16,6 +17,7 @@ export default function Browse({ onEdit }) {
   const T = k => t(lang, k)
   const [q, setQ] = useState('')
   const [deck, setDeck] = useState('all')
+  const [pending, setPending] = useState(null)
   const needle = normText(q)
 
   const rows = useMemo(() => {
@@ -36,8 +38,8 @@ export default function Browse({ onEdit }) {
   }, [fc, q, deck, lang])
 
   const remove = note => {
-    if (!window.confirm(T('deleteNoteConfirm'))) return
     upFc(f => deleteNote(f, note.id), true)
+    setPending(null)
   }
   const unsuspend = note => upFc(f => {
     for (const c of f.cards) if (c.noteId == note.id) c.suspended = false
@@ -79,10 +81,18 @@ export default function Browse({ onEdit }) {
               <Button size="sm" variant="outline" onClick={() => unsuspend(note)} className="px-3">{T('unsuspend')}</Button>
             </>)}
             <Button size="sm" variant="outline" onClick={() => onEdit(note.id)} className="px-3">{T('edit')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => remove(note)} className="px-2.5 text-muted-foreground hover:text-destructive">{T('delete')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setPending(note)} className="px-2.5 text-muted-foreground hover:text-destructive">{T('delete')}</Button>
           </div>))}
         {!rows.length && <p className="px-4 py-10 text-center text-[0.8125rem] text-muted-foreground">{T('noResults')}</p>}
       </Card>
+
+      <Modal open={!!pending} onOpenChange={o => !o && setPending(null)}
+        title={T('delete')} description={T('deleteNoteConfirm')}>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setPending(null)} className="px-4">{T('cancel')}</Button>
+          <Button variant="destructive" size="sm" onClick={() => remove(pending)} className="px-4">{T('delete')}</Button>
+        </div>
+      </Modal>
     </div>
   )
 }

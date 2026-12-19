@@ -40,10 +40,14 @@ describe('Anki minute learning steps', () => {
     expect(c1.intervalDays).toBe(0)
     expect(again.fc.dayLog.byDeck[1].new).toBe(1)
 
-    // Not in the queue before the minute is up, back in it at the due moment.
-    expect(queueFor(again.fc, null, {}, plus(NOW, 59000)).counts).toMatchObject({ learning: 0, new: 0 })
+    // Counted as learning today right away, but not due to study until the minute is up.
+    const early = queueFor(again.fc, null, {}, plus(NOW, 59000))
+    expect(early.counts).toMatchObject({ learning: 1, new: 0 })
+    expect(early.learning).toHaveLength(0)
+    expect(early.ids).toEqual([1])
     const dueNow = queueFor(again.fc, null, {}, plus(NOW, 60000))
     expect(dueNow.counts.learning).toBe(1)
+    expect(dueNow.learning.map(c => c.id)).toEqual([1])
     expect(dueNow.ids).toEqual([1])
 
     const at1 = plus(NOW, 60000)
@@ -108,8 +112,10 @@ describe('Anki minute learning steps', () => {
     expect(lapse.fc.dayLog.byDeck[1].rev).toBe(1)
 
     // Learning cards do not use up the new or review cap.
-    expect(queueFor(lapse.fc, null, {}, plus(later, 9 * 60000)).counts.learning).toBe(0)
-    expect(queueFor(lapse.fc, null, {}, plus(later, 10 * 60000)).counts.learning).toBe(1)
+    const beforeDue = queueFor(lapse.fc, null, {}, plus(later, 9 * 60000))
+    expect(beforeDue.counts.learning).toBe(1)
+    expect(beforeDue.learning).toHaveLength(0)
+    expect(queueFor(lapse.fc, null, {}, plus(later, 10 * 60000)).learning).toHaveLength(1)
 
     const at = plus(later, 600000)
     const p = previewOf(c, at)
