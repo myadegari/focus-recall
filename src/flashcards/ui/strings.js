@@ -28,13 +28,13 @@ const M = {
   emptyDeckSub: ['کارت اضافه کنید یا یک بسته Anki درون‌ریزی کنید.', 'Add a card, or import an Anki package.'],
   noNotes: ['هنوز یادداشتی نیست', 'No notes yet'],
   showAnswer: ['نمایش پاسخ', 'Show answer'],
-  again: ['فراموش', 'Again'],
-  hard: ['سخت', 'Hard'],
-  good: ['خوب', 'Good'],
-  easy: ['آسان', 'Easy'],
-  undo: ['بازگشت', 'Undo'],
-  suspend: ['تعلیق', 'Suspend'],
-  bury: ['کنارگذاشتن', 'Bury'],
+  again: ['فراموش کردم', 'Again'],
+  hard: ['سخت بود', 'Hard'],
+  good: ['خوب بود', 'Good'],
+  easy: ['آسان بود', 'Easy'],
+  undo: ['واگرد', 'Undo'],
+  suspend: ['تعلیق کارت', 'Suspend card'],
+  bury: ['کنارگذاشتن تا فردا', 'Bury until tomorrow'],
   unsuspend: ['رفع تعلیق', 'Unsuspend'],
   replay: ['پخش دوباره', 'Replay'],
   progress: ['پیشرفت', 'Progress'],
@@ -64,7 +64,7 @@ const M = {
   addField: ['فیلد جدید', 'Add field'],
   addTemplate: ['قالب جدید', 'Add template'],
   sortField: ['فیلد مرتب‌سازی', 'Sort field'],
-  cloze: ['جاخالی (cloze)', 'Cloze'],
+  cloze: ['جاخالی', 'Cloze'],
   standard: ['معمولی', 'Standard'],
   importMode: ['اگر یادداشت تکراری بود', 'For a duplicate note'],
   modeIgnore: ['نادیده بگیر', 'Ignore it'],
@@ -97,6 +97,7 @@ const M = {
   warnNoCollection: ['فایل بسته، پایگاه‌داده Anki ندارد.', 'The package has no Anki collection inside.'],
   warnNoteTypeKept: ['نوع یادداشت به‌روز نشد (نام فیلدها یکی نبود).', 'Note type not updated (the field names differ).'],
   warnMedia: ['چند فایل رسانه خوانده نشد.', 'Some media files could not be read.'],
+  warnRow: ['چند ردیف قابل درون‌ریزی نبود.', 'Some rows could not be imported.'],
   notApkg: ['این فایل بسته Anki نیست.', 'This is not an Anki package.'],
   pickDeck: ['دسته مقصد', 'Target deck'],
   allDecks: ['همه دسته‌ها', 'All decks'],
@@ -127,6 +128,31 @@ const M = {
   waitNextSub: ['این کارت در حال یادگیری است و کمی بعد دوباره می‌آید.', 'This card is still learning and comes back in a moment.'],
   waitIn: ['زمان تا کارت بعدی', 'Next card in'],
   studyNow: ['همین حالا نشان بده', 'Study now'],
+  defaultDeck: ['پیش‌فرض', 'Default'],
+  media: ['رسانه‌ها', 'Media'],
+  bold: ['پررنگ', 'Bold'],
+  italic: ['کج', 'Italic'],
+  typeLabel: ['نوع', 'Type'],
+  frontTpl: ['قالب روی کارت', 'Front template'],
+  backTpl: ['قالب پشت کارت', 'Back template'],
+  editNote: ['ویرایش یادداشت', 'Edit note'],
+  addNoteSub: ['فیلدها را پر کن و کارت را همان‌جا ببین.', 'Fill the fields and see the card live.'],
+  close: ['بستن', 'Close'],
+  viewDecks: ['مشاهده دسته‌ها', 'View decks'],
+  importAnother: ['درون‌ریزی فایل دیگر', 'Import another file'],
+  importedSub: ['یادداشت‌ها و کارت‌ها ذخیره شدند.', 'The notes and cards are saved.'],
+  exportAnother: ['برون‌ریزی دوباره', 'Export again'],
+  gradePrompt: ['چقدر خوب یادت بود؟', 'How well did you remember?'],
+  suspendHint: ['این کارت از مرور خارج می‌شود تا وقتی که رفع تعلیق شود.', 'Hides this card from reviews until you unsuspend it.'],
+  buryHint: ['این کارت فقط تا فردا نشان داده نمی‌شود.', 'Hides this card only until tomorrow.'],
+  undoHint: ['آخرین پاسخ را برمی‌گرداند (U)', 'Takes back the last answer (U)'],
+  ntBasic: ['پایه', 'Basic'],
+  ntBasicRev: ['پایه (با کارت برگشتی)', 'Basic (and reversed card)'],
+  ntBasicOptRev: ['پایه (برگشتی اختیاری)', 'Basic (optional reversed card)'],
+  ntBasicType: ['پایه (تایپ پاسخ)', 'Basic (type in the answer)'],
+  ntCloze: ['جاخالی', 'Cloze'],
+  fieldFront: ['روی کارت', 'Front'],
+  fieldBack: ['پشت کارت', 'Back'],
 }
 
 export const fcLang = lang => (lang === 'fa' ? 0 : 1)
@@ -134,4 +160,20 @@ export const t = (lang, key) => {
   const row = M[key]
   if (!row) return key
   return row[fcLang(lang)] || row[1]
+}
+
+// The stock Anki names stay in the data (so import/export match), but the
+// screens show them in the app language.
+const STOCK_NT = {
+  'basic': 'ntBasic', 'basic (and reversed card)': 'ntBasicRev',
+  'basic (optional reversed card)': 'ntBasicOptRev', 'basic (type in the answer)': 'ntBasicType', 'cloze': 'ntCloze',
+}
+export const noteTypeLabel = (name, lang) => {
+  const k = STOCK_NT[String(name || '').trim().toLowerCase()]
+  return k ? t(lang, k) : String(name || '')
+}
+export const deckLabel = (name, lang) => (String(name || '') === 'Default' ? t(lang, 'defaultDeck') : String(name || ''))
+export const templateLabel = (name, lang, nf = x => String(x)) => {
+  const m = /^Card (\d+)$/.exec(String(name || ''))
+  return m ? `${t(lang, 'cardOf')} ${nf(m[1])}` : String(name || '')
 }

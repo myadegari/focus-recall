@@ -3,6 +3,7 @@
 // new state together with a report. A failure leaves the old state untouched, so a
 // rollback is simply "do not commit".
 import { normalizeFc, nextFreeId } from '../store/model.js'
+import { todayISO } from '../../lib/scheduler/index.js'
 import { convertNoteType, convertDeck, convertExtra, FIELD_SEP, ankiTagsString, splitTags } from './convert.js'
 import { importCardSchedule } from './schedule.js'
 import { addMedia } from './media.js'
@@ -234,9 +235,14 @@ function addCards(fc, note, cardRows, ctx) {
     const { logs, approx, ...schedule } = importCardSchedule(row, revlogByCid.get(Math.round(+row.id)) || [], crt, { preserve: preserveScheduling, now, appCfg })
     const id = cardIds.take(Math.round(+row.id))
     const flags = cardFlags(row)
+    // A new card's `due` in Anki is its position; keeping it preserves Anki's order.
+    const pos = +row.type === 0 && Number.isFinite(+row.due) ? Math.max(0, Math.round(+row.due)) : null
+    const isNewState = !schedule.fsrsState?.state && !schedule.lastReviewedAt
     const card = {
       id, noteId: note.id, templateIndex: ord, deckId: deckOf(row, deckByKey, note.deckId),
-      ...flags, ...schedule,
+      ...flags, ...(flags.buried ? { buriedOn: todayISO(now) } : {}),
+      ...(pos != null && isNewState ? { position: pos } : {}),
+      ...schedule,
       ankiExtra: { flags: +row.flags || 0, data: row.data || '', mod: Math.max(0, Math.round(+row.mod || 0)), originalId: Math.round(+row.id) },
     }
     fc.cards.push(card)

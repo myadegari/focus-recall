@@ -6,6 +6,7 @@ import { TrashIcon } from '../components/icons/trash'
 import { CircleCheckIcon } from '../components/icons/circle-check'
 import { CircleIcon } from '../components/icons/circle'
 import { AlertIcon } from '../components/icons/alert'
+import { SearchIcon } from '../components/icons/search'
 import { BookOpenIcon } from '../components/icons/book-open'
 import { useApp, R, today, addDays, diff, uid, toDate, toISO } from '../store'
 import { bookStats } from '../lib/report'
@@ -87,7 +88,51 @@ function FsrsInfo({ it }) {
 function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf, onSetItem, onDel }) {
   const { S, tr, nf, fd, toggleStage } = useApp(), cfg = normCfg(S.cfg), fsrs = cfg.reviewMethod == 'fsrs', ladder = normLadder(cfg.ladder)
   const cols = fsrs ? 6 : ladder.length + 5
-  const groups = (book.units || []).map(u => ({ unit: u, leaves: leaves(book).filter(l => l.unit && l.unit.id == u.id) }))
+  // A long book (145 lessons) is searchable and shows 20 rows at a time.
+  const PAGE = 20
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(PAGE)
+  const norm = s => String(s ?? '').toLowerCase()
+    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\s+/g, ' ').trim()
+  const needle = norm(query)
+  const allLeaves = leaves(book)
+  const groups = (book.units || []).map(u => ({ unit: u, all: allLeaves.filter(l => l.unit && l.unit.id == u.id) }))
+    .map(g => {
+      const unitName = norm(g.unit.title) + ' ' + norm(tr('unitWord')) + ' ' + nf(g.unit.no)
+      const kept = !needle || unitName.includes(needle) ? g.all : g.all.filter(l =>
+        (norm(leafName(book, l, tr, nf)) + ' ' + norm(l.title) + ' ' + norm(l.pages)).includes(needle))
+      return { ...g, leaves: kept }
+    })
+    .filter(g => g.leaves.length)
+  const shownOrphans = !needle ? orphans : orphans.filter(i => norm((i.title || '') + ' ' + (i.page || '')).includes(needle))
+  const totalRows = groups.reduce((n, g) => n + g.leaves.length, 0) + shownOrphans.length
+  useEffect(() => { setLimit(PAGE) }, [needle])
+  // A lesson opened from the picker or a row must be on screen and not filtered out.
+  useEffect(() => {
+    if (openSec == null) return
+    const leafIdx = allLeaves.findIndex(l => itemOf(l)?.id == openSec)
+    const orphanIdx = leafIdx < 0 ? orphans.findIndex(o => o.id == openSec) : -1
+    if (leafIdx < 0 && orphanIdx < 0) return
+    let before = 0, visible = false
+    for (const g of groups) {
+      const pos = g.leaves.findIndex(l => itemOf(l)?.id == openSec)
+      if (pos >= 0) { before += pos; visible = true; break }
+      before += g.leaves.length
+    }
+    if (!visible && orphanIdx < 0) { setQuery(''); setLimit(leafIdx + 1); return }
+    if (orphanIdx >= 0) before = groups.reduce((n, g) => n + g.leaves.length, 0) + orphanIdx
+    setLimit(n => Math.max(n, before + 1))
+  }, [openSec])
+  const shown = []
+  let left = Math.max(0, limit)
+  for (const g of groups) {
+    if (left <= 0) break
+    const part = g.leaves.slice(0, left)
+    left -= part.length
+    shown.push({ ...g, shown: part })
+  }
+  const shownOrphanRows = shownOrphans.slice(0, left)
+  const shownCount = shown.reduce((n, g) => n + g.shown.length, 0) + shownOrphanRows.length
   const leafRow = (name, pages, i, key) => {
     const on = !!i && openSec == i.id
     return (<Fragment key={key}>
@@ -120,7 +165,15 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
       </td></tr>}</AnimatePresence>
     </Fragment>)
   }
-  return (<div className="rounded-[12px] ring-1 ring-border/60">
+  return (<div className="space-y-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="relative min-w-48 flex-1 sm:max-w-72">
+        <SearchIcon className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input value={query} onChange={e => setQuery(e.target.value)} placeholder={tr('searchBookUnits')} aria-label={tr('searchBookUnits')} className="h-9 rounded-[10px] ps-8 text-[0.8125rem]" />
+      </div>
+      <span className="ms-auto text-[0.75rem] tabular-nums text-muted-foreground">{nf(shownCount)} / {nf(totalRows)}</span>
+    </div>
+    <div className="rounded-[12px] ring-1 ring-border/60">
     <table className="w-full border-collapse">
       <thead>
         {fsrs ? (<tr className="text-[0.75rem] text-muted-foreground">
@@ -143,20 +196,27 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
         </>)}
       </thead>
       <tbody>
-        {groups.map(g => { const withParts = !!(g.unit.parts && g.unit.parts.length)
-          const rs = g.leaves.filter(l => itemOf(l)).length, mins = g.leaves.reduce((a, l) => a + (+itemOf(l)?.min || 0), 0)
+        {shown.map(g => { const withParts = !!(g.unit.parts && g.unit.parts.length)
+          const rs = g.all.filter(l => itemOf(l)).length, mins = g.all.reduce((a, l) => a + (+itemOf(l)?.min || 0), 0)
           const uname = g.unit.title || `${tr('unitWord')} ${nf(g.unit.no)}`
           return (<Fragment key={g.unit.id}>
             {withParts && (<tr className="bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)]">
               <td colSpan={cols} className="px-2 py-2">
                 <span className="text-[0.8125rem] font-medium">{uname}</span>
-                <span className="ms-2 text-[0.75rem] tabular-nums text-muted-foreground">{nf(rs)}/{nf(g.leaves.length)} · {nf(mins)} {tr('minutes')}</span>
+                <span className="ms-2 text-[0.75rem] tabular-nums text-muted-foreground">{nf(rs)}/{nf(g.all.length)} · {nf(mins)} {tr('minutes')}</span>
               </td></tr>)}
-            {g.leaves.map(l => leafRow(leafName(book, l, tr, nf), l.pages, itemOf(l), l.key))}
+            {g.shown.map(l => leafRow(leafName(book, l, tr, nf), l.pages, itemOf(l), l.key))}
           </Fragment>) })}
-        {orphans.map(i => leafRow(i.title, i.page, i, i.id))}
+        {shownOrphanRows.map(i => leafRow(i.title, i.page, i, i.id))}
+        {!totalRows && <tr><td colSpan={cols} className="px-4 py-8 text-center text-[0.8125rem] text-muted-foreground">{tr('noUnitFound')}</td></tr>}
       </tbody>
     </table>
+    </div>
+    {shownCount < totalRows && (
+      <div className="flex items-center justify-center">
+        <Button type="button" variant="outline" size="sm" onClick={() => setLimit(n => n + 40)} className="px-4">{tr('showMore')}</Button>
+      </div>
+    )}
   </div>)
 }
 const TABS = { log: 'tabLog', lib: 'tabLib' }

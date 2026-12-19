@@ -6,19 +6,22 @@ import { Button, cn } from '../ui'
 import { Input } from './ui/input'
 import Modal from './Modal'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select'
+import { Combobox } from './ui/combobox'
 // One item of a book, with its page count, for the places that log or plan a reading.
+// The list is searchable: a book with 145 lessons stays quick to use.
 export function UnitSelect({ book, value, onChange, className }) {
   const { tr, nf } = useApp(), ls = leaves(book), ok = ls.some(l => l.key == value)
   if (!ls.length) return null
-  return (<Select value={ok ? value : 'none'} onValueChange={v => onChange(v == 'none' ? '' : v)}>
-    <SelectTrigger size="sm" aria-label={tr('studyUnit')} className={cn('h-8 max-w-[13rem] rounded-lg border-border/60 bg-transparent px-2 text-[0.75rem]', className)}>
-      <SelectValue />
-    </SelectTrigger>
-    <SelectContent position="popper" className="max-h-72 min-w-44">
-      <SelectItem value="none">{tr('pickUnit')}</SelectItem>
-      {ls.map(l => <SelectItem key={l.key} value={l.key}>{leafName(book, l, tr, nf)}{l.pages ? ` · ${nf(l.pages)} ${tr('page')}` : ''}</SelectItem>)}
-    </SelectContent>
-  </Select>)
+  const options = ls.map(l => ({
+    value: l.key,
+    label: `${leafName(book, l, tr, nf)}${l.pages ? ` · ${nf(l.pages)} ${tr('page')}` : ''}`,
+    keywords: `${nf(l.no)} ${l.part ? nf(l.unit.no) + '.' + nf(l.no) : ''} ${l.title || ''} ${l.unit?.title || ''}`,
+  }))
+  return (<Combobox value={ok ? value : ''} onValueChange={v => onChange(v)} options={options}
+    placeholder={tr('pickUnit')} searchPlaceholder={tr('searchUnit')} emptyText={tr('noUnitMatch')}
+    ariaLabel={tr('studyUnit')} className={className}
+    triggerClassName="h-8 max-w-[13rem] border-border/60 bg-transparent px-2 text-[0.75rem]"
+    contentClassName="max-h-none" />)
 }
 /** Pick the book and the unit a study/practice task is about — or add a book right here. */
 export default function StudyPick({ book, unit, onChange, compact = false }) {

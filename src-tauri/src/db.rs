@@ -254,20 +254,19 @@ impl Store {
             .unwrap_or_default();
 
         let data = if counts > 0 || !raw.is_empty() || !bak.is_empty() {
-            json!({
-                // sessions carry their columns directly, not a JSON blob
-                "tasks": rows_of(db, "tasks"),
-                "books": rows_of(db, "books"),
-                "items": rows_of(db, "items"),
-                "log": log,
-                "plan": plan,
-                "routines": routines,
-                "goals": goals,
-                "cfg": base.get("cfg").cloned().unwrap_or(Value::Null),
-                "ui": base.get("ui").cloned().unwrap_or(Value::Null),
-                "pomo": base.get("pomo").cloned().unwrap_or(Value::Null),
-                "v": base.get("v").cloned().unwrap_or(Value::Null),
-            })
+            // Keep every extra key of the full payload (flashcards, review logs,
+            // notes, boxes, catchup, cfg, ui, ...), then refresh the values that
+            // have their own tables. Drop nothing: the payload is the source of truth.
+            let mut map = base.as_object().cloned().unwrap_or_default();
+            // sessions carry their columns directly, not a JSON blob
+            map.insert("tasks".into(), json!(rows_of(db, "tasks")));
+            map.insert("books".into(), json!(rows_of(db, "books")));
+            map.insert("items".into(), json!(rows_of(db, "items")));
+            map.insert("log".into(), json!(log));
+            map.insert("plan".into(), Value::Object(plan));
+            map.insert("routines".into(), Value::Object(routines));
+            map.insert("goals".into(), Value::Object(goals));
+            Value::Object(map)
         } else {
             Value::Null
         };
@@ -469,6 +468,40 @@ impl Store {
             Ok(_) => json!({ "ok": true, "at": now_secs() }),
             Err(e) => json!({ "ok": false, "error": e.to_string() }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_all_keeps_flashcards_and_extra_payload_keys() {
+        let dir = std::env::temp_dir().join(format!("focus-recall-db-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let payload = json!({
+            "tasks": [],
+            "items": [],
+            "books": [],
+            "fc": { "notes": [{ "id": 1 }], "cards": [{ "id": 2 }], "decks": [{ "id": 1, "name": "Default" }] },
+            "reviewLog": [{ "id": 9, "rating": 3 }],
+            "catchup": { "day": "2026-12-19", "n": 2 },
+            "cfg": { "lang": "fa" },
+            "v": 4
+        });
+        {
+            let store = Store::open(&dir).unwrap();
+            let res = store.write_all(&payload.to_string());
+            assert_eq!(res["ok"], true);
+            let read = store.read_all();
+            let data = &read["data"];
+            assert_eq!(data["fc"]["cards"].as_array().unwrap().len(), 1);
+            assert_eq!(data["fc"]["decks"][0]["name"], "Default");
+            assert_eq!(data["reviewLog"].as_array().unwrap().len(), 1);
+            assert_eq!(data["catchup"]["n"], 2);
+            assert_eq!(data["cfg"]["lang"], "fa");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

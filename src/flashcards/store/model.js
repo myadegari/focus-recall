@@ -83,11 +83,21 @@ export function normalizeFc(fc) {
   for (const stock of BUILTIN_NOTE_TYPES()) {
     if (!noteTypes.some(t => String(t?.name || '').toLowerCase() === stock.name.toLowerCase())) noteTypes.push(stock)
   }
+  // New cards carry their Anki position (the order new cards are shown in).
+  // Cards saved before this field existed get one, so their order stays stable.
+  const cards = Array.isArray(src.cards) ? src.cards.map(c => (c && typeof c === 'object' ? { ...c } : c)) : []
+  let maxPos = 0
+  for (const c of cards) { const p = +c?.position; if (Number.isFinite(p) && p > maxPos) maxPos = p }
+  for (const c of cards) {
+    if (!c || typeof c !== 'object') continue
+    const isNew = !c.fsrsState?.state && !c.lastReviewedAt && !(+c.reps > 0)
+    if (isNew && !Number.isFinite(+c.position)) { maxPos += 1; c.position = maxPos }
+  }
   return {
     decks,
     noteTypes,
     notes: Array.isArray(src.notes) ? src.notes : [],
-    cards: Array.isArray(src.cards) ? src.cards : [],
+    cards,
     reviewLogs: Array.isArray(src.reviewLogs) ? src.reviewLogs : [],
     media: Array.isArray(src.media) ? src.media : [],
     dayLog: src.dayLog && typeof src.dayLog == 'object' ? { day: src.dayLog.day || '', byDeck: src.dayLog.byDeck || {} } : { day: '', byDeck: {} },
@@ -104,6 +114,25 @@ export const deckChildrenIds = (fc, deckId) => {
   return fc.decks.filter(d => d.id == deckId || d.name === root.name || d.name.startsWith(prefix)).map(d => d.id)
 }
 export const deckDepth = name => String(name).split('::').length
+
+// Anki's deck order: alphabetical preorder by name parts, a parent before its
+// children and siblings in name order.
+export const compareDeckNames = (a, b) => {
+  const as = String(a || '').split('::'), bs = String(b || '').split('::')
+  const n = Math.min(as.length, bs.length)
+  for (let i = 0; i < n; i++) {
+    const c = as[i].localeCompare(bs[i], undefined, { sensitivity: 'base' })
+    if (c) return c
+  }
+  return as.length - bs.length
+}
+
+// Next free new-card position: after the highest position in the deck state.
+export const nextNewPosition = fc => {
+  let max = 0
+  for (const c of fc?.cards || []) { const p = +c?.position; if (Number.isFinite(p) && p > max) max = p }
+  return max + 1
+}
 
 export const fieldsOf = nt => (nt.fields || []).slice().sort((a, b) => (a.ord ?? 0) - (b.ord ?? 0)).map(f => (typeof f === 'string' ? f : f.name))
 export function fieldsObject(nt, note) {
@@ -155,7 +184,8 @@ export function syncNoteCards(fc, note, opts = {}) {
     const id = opts.newId ? opts.newId() : Date.now() + fc.cards.length + 1
     fc.cards.push({
       id, noteId: note.id, templateIndex: ord, deckId: note.deckId || 1,
-      suspended: false, buried: false, ...newFlashcardFields(opts.now || new Date(), opts.cfg || fc.cfg),
+      suspended: false, buried: false, position: nextNewPosition(fc),
+      ...newFlashcardFields(opts.now || new Date(), opts.cfg || fc.cfg),
     })
   }
 }

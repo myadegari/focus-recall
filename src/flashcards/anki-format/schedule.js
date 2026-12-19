@@ -139,7 +139,8 @@ export function exportCardSchedule(card, now = new Date(), idGen = null) {
   const today = todayISO(now)
   const dueDay = card.due || today
   if (state === 0 && !card.lastReviewedAt && !(+card.reps > 0)) {
-    return { type: 0, queue: 0, due: 0, ivl: 0, factor: 0, reps: +card.reps || 0, lapses: +card.lapses || 0, left: 0 }
+    // For a new card, Anki's due column is its position in the new queue.
+    return { type: 0, queue: 0, due: Math.max(0, Math.round(+card.position || 0)), ivl: 0, factor: 0, reps: +card.reps || 0, lapses: +card.lapses || 0, left: 0 }
   }
   if (state === 1 || state === 3) {
     const steps = state === 1 ? LEARN_STEPS : RELEARN_STEPS

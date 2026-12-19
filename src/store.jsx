@@ -169,12 +169,12 @@ export function AppProvider({ children }) {
     if (!window.confirm(tr('importConfirm'))) return false
     try { if (good.current) save(DAILYBK, good.current) } catch {}
     const n = shape(s); n.cfg.backupAt = today(); commit(n, true); syncNow(); notify(tr('importDone'), tr('importDoneSub')); return true }
-  const up = fn => { const n = structuredClone(sref.current); fn(n); commit(n) }
+  const up = (fn, now = false) => { const n = structuredClone(sref.current); fn(n); commit(n, now) }
   // Flashcards live in the same payload: replace the whole `fc` after an import, or
   // edit it in place. A flashed import commits once, so a failure writes nothing.
   const setFc = (fc, now = false) => { const n = structuredClone(sref.current)
     n.fc = normalizeFc(fc); commit(n, !!now) }
-  const upFc = fn => up(n => { const fc = n.fc || {}; fn(fc); n.fc = fc })
+  const upFc = (fn, now = false) => up(n => { const fc = n.fc || {}; fn(fc); n.fc = fc }, now)
   // A finished study/practice task becomes a reading, so its reviews get scheduled on their own.
   // When the task named a book unit, the reading lands on that unit, so the book's structure advances.
   const logReading = (n, x) => { if (x.src || !TAGS.includes(x.tag)) return false

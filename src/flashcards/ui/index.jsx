@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { useApp } from '../../store'
 import { Button, Chip, PageHeader, Switch, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
 import Modal from '../../components/Modal'
-import { t } from './strings'
+import { CircleCheckIcon } from '../../components/icons/circle-check'
+import { t, deckLabel } from './strings'
 import DeckList from './DeckList'
 import Review from './Review'
 import Browse from './Browse'
@@ -21,6 +22,7 @@ const TAB_KEY = { decks: 'decks', browse: 'browse', noteTypes: 'noteTypes', sett
 const WARN_KEY = {
   'new-format': 'warnAnki21b', 'no-collection': 'warnNoCollection', 'bad-zip': 'notApkg',
   noteTypeKept: 'warnNoteTypeKept', media: 'warnMedia',
+  noRows: 'warnRow', missingNoteType: 'warnRow', fieldCount: 'warnRow', badOrdinal: 'warnRow',
 }
 const PHASE_KEY = { decode: 'phaseDecode', encode: 'phaseEncode', read: 'phaseRead', notes: 'phaseNotes', cards: 'phaseCards', media: 'phaseMedia', zip: 'phaseZip' }
 const NO_COUNT_PHASES = new Set(['read', 'zip', 'decode', 'encode'])
@@ -43,6 +45,25 @@ function ProgressBar({ label, prog, nf }) {
   )
 }
 
+// The clear "it worked" block: icon, counts, deck name, warnings.
+function SuccessBox({ title, sub, children, warnings, warnText }) {
+  return (
+    <div className="rounded-[12px] border border-success/30 bg-success/10 px-3.5 py-3.5">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-success/20 text-success">
+          <CircleCheckIcon className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1 text-[0.8125rem] leading-relaxed">
+          <p className="font-semibold text-foreground">{title}</p>
+          {sub && <p className="mt-0.5 text-[0.75rem] text-muted-foreground">{sub}</p>}
+          {children}
+          {(warnings || []).map(w => <p key={w.code + (w.detail || '')} className="mt-1 text-[0.75rem] text-destructive">{warnText(w.code)}</p>)}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function Flashcards() {
   const { S, setFc, dailyBackup, tr, nf } = useApp()
   const fc = S.fc
@@ -60,6 +81,7 @@ export default function Flashcards() {
 
   const openImport = () => { setImp({ mode: 'ignore', preserve: true, deck: 1 }); setReport(null); setErr(''); setProg(null) }
   const openExport = () => { setExp({ deck: 'all', sched: true, media: true, format: 'apkg' }); setReport(null); setErr(''); setProg(null) }
+  const closeImport = () => { setImp(null); if (report) setTab('decks') }
 
   const runImport = async () => {
     if (busy || !imp) return
@@ -71,6 +93,8 @@ export default function Flashcards() {
       const isZip = /\.(apkg|colpkg|zip)$/i.test(picked.name) || (picked.bytes
         ? picked.bytes[0] === 0x50 && picked.bytes[1] === 0x4b
         : String(picked.base64 || '').startsWith('UEs'))
+      const beforeDecks = new Set(fc.decks.map(d => d.name))
+      const beforeCards = fc.cards.length
       try { dailyBackup?.() } catch {}
       if (isZip) {
         // The whole package (base64 decode, zip, sql.js, state merge) runs in a Web Worker.
@@ -78,16 +102,27 @@ export default function Flashcards() {
           ...(picked.bytes ? { bytes: picked.bytes } : { base64: picked.base64 }), fc,
           opts: { mode: imp.mode, preserveScheduling: imp.preserve, now: Date.now(), appCfg: S.cfg },
         }, p => setProg(p))
-        setFc(res.fc, true)
-        setReport({ kind: 'apkg', ...res.report })
+        // Wait for the disk write before the success state shows.
+        await Promise.resolve(setFc(res.fc, true))
+        const deckName = res.fc.decks.find(d => !beforeDecks.has(d.name))?.name
+          || res.fc.decks.find(d => d.id == imp.deck)?.name || ''
+        setTab('decks')
+        setReport({ kind: 'apkg', ...res.report, deckName })
       } else {
         const text = decodeText(picked.bytes || base64ToBytes(picked.base64))
         const res = importText(fc, text, {
           separator: 'tab', hasHeader: true, deckId: imp.deck, noteTypeId: fc.noteTypes[0]?.id,
           now: new Date(), sourceName: picked.name,
         })
-        setFc(res.fc, true)
-        setReport({ kind: 'text', notesAdded: res.report.added, notesSkipped: res.report.skipped, cardsAdded: 0, warnings: res.report.warnings })
+        await Promise.resolve(setFc(res.fc, true))
+        const deckName = res.fc.decks.find(d => !beforeDecks.has(d.name))?.name
+          || res.fc.decks.find(d => d.id == imp.deck)?.name || ''
+        setTab('decks')
+        setReport({
+          kind: 'text', notesAdded: res.report.added, notesSkipped: res.report.skipped,
+          cardsAdded: Math.max(0, res.fc.cards.length - beforeCards),
+          decksAdded: res.report.decksCreated || 0, warnings: res.report.warnings, deckName,
+        })
       }
     } catch (e) {
       const code = e?.code || ''
@@ -106,16 +141,16 @@ export default function Flashcards() {
       const base = `focus-recall-${new Date().toISOString().slice(0, 10)}`
       if (exp.format == 'text') {
         const out = exportText(fc, { deckIds })
-        await saveBytes(`${base}.txt`, encodeText(out.text))
-        setReport({ kind: 'text', count: out.count })
+        const path = await saveBytes(`${base}.txt`, encodeText(out.text))
+        if (path !== '') setReport({ kind: 'text', count: out.count })
       } else {
         // Building the .apkg and encoding it for the desktop dialog run in a Web Worker.
         const out = await runApkgJob('export', {
           fc, output: window.api?.saveBytes ? 'base64' : 'bytes',
           opts: { includeScheduling: exp.sched, includeMedia: exp.media, deckIds, now: Date.now() },
         }, p => setProg(p))
-        await saveBytes(`${base}.apkg`, out.base64 ?? out.bytes)
-        setReport({ kind: 'apkg', ...out.stats })
+        const path = await saveBytes(`${base}.apkg`, out.base64 ?? out.bytes)
+        if (path !== '') setReport({ kind: 'apkg', ...out.stats })
       }
     } catch (e) {
       setErr(`${T('exportFail')}${e?.message ? ' — ' + e.message : ''}`)
@@ -130,61 +165,37 @@ export default function Flashcards() {
     return <Review deckId={review} onExit={() => setReview(undefined)} />
   }
 
+  const impDone = !!report && !busy
+  const expDone = !!report && !busy
+
   return (
     <div className="pb-2">
       <PageHeader title={T('flashcards')} sub={T('fcSub')}
-        action={<Button onClick={() => setEdit({ noteId: null, deckId: 1 })} className="h-11 rounded-full px-5">{T('addNote')}</Button>} />
+        action={<Button onClick={() => setEdit({ noteId: null, deckId: 1 })} className="h-11 px-5">{T('addNote')}</Button>} />
 
-      {edit ? (
-        <Editor noteId={edit.noteId} deckId={edit.deckId} onClose={() => setEdit(null)} onSaved={() => setEdit(null)} />
-      ) : (
-        <>
-          <div className="mb-4 flex flex-wrap items-center gap-1" role="tablist" aria-label={T('flashcards')}>
-            {TABS.map(k => <Chip key={k} active={tab == k} onClick={() => setTab(k)}>{T(TAB_KEY[k])}</Chip>)}
-          </div>
-          {tab == 'decks' && (
-            <DeckList onReview={id => setReview(id)} onAddNote={deckId => setEdit({ noteId: null, deckId })}
-              onImport={openImport} onExport={openExport}
-              onBrowse={() => setTab('browse')} onTypes={() => setTab('noteTypes')} onSettings={() => setTab('settings')} />)}
-          {tab == 'browse' && <Browse onEdit={noteId => setEdit({ noteId, deckId: 1 })} />}
-          {tab == 'noteTypes' && <NoteTypes />}
-          {tab == 'settings' && <FcSettings />}
-        </>
-      )}
+      <div className="mb-4 flex flex-wrap items-center gap-1" role="tablist" aria-label={T('flashcards')}>
+        {TABS.map(k => <Chip key={k} active={tab == k} onClick={() => setTab(k)}>{T(TAB_KEY[k])}</Chip>)}
+      </div>
+      {tab == 'decks' && (
+        <DeckList onReview={id => setReview(id)} onAddNote={deckId => setEdit({ noteId: null, deckId })}
+          onImport={openImport} onExport={openExport} />)}
+      {tab == 'browse' && <Browse onEdit={noteId => setEdit({ noteId, deckId: 1 })} />}
+      {tab == 'noteTypes' && <NoteTypes />}
+      {tab == 'settings' && <FcSettings />}
 
-      <Modal open={!!imp} onOpenChange={o => !o && !busy && setImp(null)} title={T('import')} description={T('importApkg')}>
+      <Modal open={!!edit} onOpenChange={o => !o && setEdit(null)}
+        title={edit?.noteId != null ? T('editNote') : T('addNote')} description={T('addNoteSub')}
+        className="sm:max-w-[920px]" innerClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-6">
+        {edit && <Editor key={edit.noteId ?? 'new'} noteId={edit.noteId} deckId={edit.deckId}
+          onClose={() => setEdit(null)} onSaved={() => setEdit(null)} />}
+      </Modal>
+
+      <Modal open={!!imp} onOpenChange={o => { if (!o && !busy) closeImport() }}
+        title={impDone ? T('imported') : T('import')} description={impDone ? T('importedSub') : T('importApkg')}>
         {imp && (
           <div className="mt-4 space-y-3">
-            <div>
-              <Label className="mb-1 block text-[0.75rem] text-muted-foreground">{T('importMode')}</Label>
-              <Select value={imp.mode} onValueChange={v => setImp(x => ({ ...x, mode: v }))}>
-                <SelectTrigger size="sm" aria-label={T('importMode')} className="h-9 w-full text-[0.8125rem]"><SelectValue /></SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectItem value="ignore">{T('modeIgnore')}</SelectItem>
-                  <SelectItem value="update">{T('modeUpdate')}</SelectItem>
-                  <SelectItem value="new">{T('modeCopy')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-[0.8125rem] font-medium">{T('keepProgress')}</p>
-                <p className="mt-0.5 text-[0.75rem] leading-relaxed text-muted-foreground">{T('keepProgressSub')}</p>
-              </div>
-              <Switch checked={imp.preserve} onCheckedChange={v => setImp(x => ({ ...x, preserve: !!v }))} aria-label={T('keepProgress')} />
-            </div>
-            <div>
-              <Label className="mb-1 block text-[0.75rem] text-muted-foreground">{T('pickDeck')}</Label>
-              <Select value={String(imp.deck)} onValueChange={v => setImp(x => ({ ...x, deck: +v }))}>
-                <SelectTrigger size="sm" aria-label={T('pickDeck')} className="h-9 w-full text-[0.8125rem]"><SelectValue /></SelectTrigger>
-                <SelectContent position="popper">{fc.decks.map(d => <SelectItem key={d.id} value={String(d.id)}>{d.name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            {busy && prog && <ProgressBar label={T(PHASE_KEY[prog.phase] || 'importing')} prog={prog} nf={nf} />}
-            {!!err && <p className="rounded-[10px] bg-destructive/10 px-3 py-2 text-[0.75rem] leading-relaxed text-destructive">{err}</p>}
-            {report && (
-              <div className="rounded-[10px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] px-3 py-2.5 text-[0.75rem] leading-relaxed">
-                <p className="font-medium">{T('imported')}</p>
+            {impDone ? (<>
+              <SuccessBox title={T('imported')} warnings={report.warnings} warnText={warnText}>
                 <p className="mt-1 tabular-nums text-muted-foreground">
                   {T('notesAdded')}: {nf(report.notesAdded || 0)} · {T('cardsAdded')}: {nf(report.cardsAdded || 0)}
                   {!!report.notesUpdated && <> · {T('notesUpdated')}: {nf(report.notesUpdated)}</>}
@@ -193,63 +204,104 @@ export default function Flashcards() {
                   {!!report.logsAdded && <> · {T('logsAdded')}: {nf(report.logsAdded)}</>}
                   {!!report.approx && <> · {T('approx')}: {nf(report.approx)}</>}
                 </p>
-                {(report.warnings || []).map(w => <p key={w.code} className="mt-1 text-[0.75rem] text-destructive">{warnText(w.code)}</p>)}
-              </div>)}
-            <div className="flex justify-end gap-2 pt-1">
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setImp(null)}>{T('cancel')}</Button>
-              <Button size="sm" disabled={busy} onClick={runImport}>{busy ? T('importing') : T('chooseFile')}</Button>
-            </div>
+                {!!report.deckName && (
+                  <p className="mt-1 text-muted-foreground">{T('deck')}: <b className="font-medium text-foreground">{deckLabel(report.deckName, lang)}</b></p>
+                )}
+              </SuccessBox>
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                <Button variant="outline" size="sm" onClick={() => { setReport(null); setErr(''); setProg(null) }}>{T('importAnother')}</Button>
+                <Button size="sm" onClick={closeImport} className="px-4">{T('viewDecks')}</Button>
+              </div>
+            </>) : (<>
+              <div>
+                <Label className="mb-1 block text-[0.75rem] text-muted-foreground">{T('importMode')}</Label>
+                <Select value={imp.mode} disabled={busy} onValueChange={v => setImp(x => ({ ...x, mode: v }))}>
+                  <SelectTrigger size="sm" aria-label={T('importMode')} className="h-9 w-full text-[0.8125rem]"><SelectValue /></SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectItem value="ignore">{T('modeIgnore')}</SelectItem>
+                    <SelectItem value="update">{T('modeUpdate')}</SelectItem>
+                    <SelectItem value="new">{T('modeCopy')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[0.8125rem] font-medium">{T('keepProgress')}</p>
+                  <p className="mt-0.5 text-[0.75rem] leading-relaxed text-muted-foreground">{T('keepProgressSub')}</p>
+                </div>
+                <Switch checked={imp.preserve} disabled={busy} onCheckedChange={v => setImp(x => ({ ...x, preserve: !!v }))} aria-label={T('keepProgress')} />
+              </div>
+              <div>
+                <Label className="mb-1 block text-[0.75rem] text-muted-foreground">{T('pickDeck')}</Label>
+                <Select value={String(imp.deck)} disabled={busy} onValueChange={v => setImp(x => ({ ...x, deck: +v }))}>
+                  <SelectTrigger size="sm" aria-label={T('pickDeck')} className="h-9 w-full text-[0.8125rem]"><SelectValue /></SelectTrigger>
+                  <SelectContent position="popper">{fc.decks.map(d => <SelectItem key={d.id} value={String(d.id)}>{deckLabel(d.name, lang)}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              {busy && prog && <ProgressBar label={T(PHASE_KEY[prog.phase] || 'importing')} prog={prog} nf={nf} />}
+              {!!err && <p className="rounded-[10px] bg-destructive/10 px-3 py-2 text-[0.75rem] leading-relaxed text-destructive">{err}</p>}
+              <div className="flex justify-end gap-2 pt-1">
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => setImp(null)} className="text-muted-foreground">{T('cancel')}</Button>
+                <Button size="sm" disabled={busy} onClick={runImport} className="px-4">{busy ? T('importing') : T('chooseFile')}</Button>
+              </div>
+            </>)}
           </div>)}
       </Modal>
 
-      <Modal open={!!exp} onOpenChange={o => !o && !busy && setExp(null)} title={T('export')} description={T('exportApkg')}>
+      <Modal open={!!exp} onOpenChange={o => !o && !busy && setExp(null)}
+        title={expDone ? T('exported') : T('export')} description={T('exportApkg')}>
         {exp && (
           <div className="mt-4 space-y-3">
-            <div>
-              <Label className="mb-1 block text-[0.75rem] text-muted-foreground">{T('deck')}</Label>
-              <Select value={String(exp.deck)} onValueChange={v => setExp(x => ({ ...x, deck: v }))}>
-                <SelectTrigger size="sm" aria-label={T('deck')} className="h-9 w-full text-[0.8125rem]"><SelectValue /></SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectItem value="all">{T('allDecks')}</SelectItem>
-                  {fc.decks.map(d => <SelectItem key={d.id} value={String(d.id)}>{d.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="mb-1 block text-[0.75rem] text-muted-foreground">{T('export')}</Label>
-              <Select value={exp.format} onValueChange={v => setExp(x => ({ ...x, format: v }))}>
-                <SelectTrigger size="sm" aria-label={T('export')} className="h-9 w-full text-[0.8125rem]"><SelectValue /></SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectItem value="apkg">{T('exportApkg')}</SelectItem>
-                  <SelectItem value="text">{T('exportText')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {exp.format == 'apkg' && (<>
-              <div className="flex items-center gap-3">
-                <p className="min-w-0 flex-1 text-[0.8125rem] font-medium">{T('keepProgress')}</p>
-                <Switch checked={exp.sched} onCheckedChange={v => setExp(x => ({ ...x, sched: !!v }))} aria-label={T('keepProgress')} />
-              </div>
-              <div className="flex items-center gap-3">
-                <p className="min-w-0 flex-1 text-[0.8125rem] font-medium">Media</p>
-                <Switch checked={exp.media} onCheckedChange={v => setExp(x => ({ ...x, media: !!v }))} aria-label="Media" />
-              </div>
-            </>)}
-            {busy && prog && <ProgressBar label={T(PHASE_KEY[prog.phase] || 'exporting')} prog={prog} nf={nf} />}
-            {!!err && <p className="rounded-[10px] bg-destructive/10 px-3 py-2 text-[0.75rem] leading-relaxed text-destructive">{err}</p>}
-            {report && (
-              <div className="rounded-[10px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] px-3 py-2.5 text-[0.75rem] leading-relaxed">
-                <p className="font-medium">{T('exported')}</p>
+            {expDone ? (<>
+              <SuccessBox title={T('exported')}>
                 {report.kind == 'apkg' && (
                   <p className="mt-1 tabular-nums text-muted-foreground">
                     {T('notesAdded')}: {nf(report.notes || 0)} · {T('cardsAdded')}: {nf(report.cards || 0)} · {T('decksAdded')}: {nf(report.decks || 0)}
                   </p>)}
                 {report.kind == 'text' && <p className="mt-1 tabular-nums text-muted-foreground">{T('notesAdded')}: {nf(report.count || 0)}</p>}
-              </div>)}
-            <div className="flex justify-end gap-2 pt-1">
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setExp(null)}>{T('cancel')}</Button>
-              <Button size="sm" disabled={busy} onClick={runExport}>{busy ? T('exporting') : T('export')}</Button>
-            </div>
+              </SuccessBox>
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                <Button variant="outline" size="sm" onClick={() => { setReport(null); setErr(''); setProg(null) }}>{T('exportAnother')}</Button>
+                <Button size="sm" onClick={() => setExp(null)} className="px-4">{T('close')}</Button>
+              </div>
+            </>) : (<>
+              <div>
+                <Label className="mb-1 block text-[0.75rem] text-muted-foreground">{T('deck')}</Label>
+                <Select value={String(exp.deck)} disabled={busy} onValueChange={v => setExp(x => ({ ...x, deck: v }))}>
+                  <SelectTrigger size="sm" aria-label={T('deck')} className="h-9 w-full text-[0.8125rem]"><SelectValue /></SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectItem value="all">{T('allDecks')}</SelectItem>
+                    {fc.decks.map(d => <SelectItem key={d.id} value={String(d.id)}>{deckLabel(d.name, lang)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="mb-1 block text-[0.75rem] text-muted-foreground">{T('typeLabel')}</Label>
+                <Select value={exp.format} disabled={busy} onValueChange={v => setExp(x => ({ ...x, format: v }))}>
+                  <SelectTrigger size="sm" aria-label={T('typeLabel')} className="h-9 w-full text-[0.8125rem]"><SelectValue /></SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectItem value="apkg">{T('exportApkg')}</SelectItem>
+                    <SelectItem value="text">{T('exportText')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {exp.format == 'apkg' && (<>
+                <div className="flex items-center gap-3">
+                  <p className="min-w-0 flex-1 text-[0.8125rem] font-medium">{T('keepProgress')}</p>
+                  <Switch checked={exp.sched} disabled={busy} onCheckedChange={v => setExp(x => ({ ...x, sched: !!v }))} aria-label={T('keepProgress')} />
+                </div>
+                <div className="flex items-center gap-3">
+                  <p className="min-w-0 flex-1 text-[0.8125rem] font-medium">{T('media')}</p>
+                  <Switch checked={exp.media} disabled={busy} onCheckedChange={v => setExp(x => ({ ...x, media: !!v }))} aria-label={T('media')} />
+                </div>
+              </>)}
+              {busy && prog && <ProgressBar label={T(PHASE_KEY[prog.phase] || 'exporting')} prog={prog} nf={nf} />}
+              {!!err && <p className="rounded-[10px] bg-destructive/10 px-3 py-2 text-[0.75rem] leading-relaxed text-destructive">{err}</p>}
+              <div className="flex justify-end gap-2 pt-1">
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => setExp(null)} className="text-muted-foreground">{T('cancel')}</Button>
+                <Button size="sm" disabled={busy} onClick={runExport} className="px-4">{busy ? T('exporting') : T('export')}</Button>
+              </div>
+            </>)}
           </div>)}
       </Modal>
     </div>

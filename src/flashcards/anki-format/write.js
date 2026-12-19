@@ -240,7 +240,8 @@ export function cardRow(card, { includeScheduling = true, now = new Date(), crtD
   const s = exportCardSchedule(card, now)
   const dueISO = card.due || isoOf(now)
   const due = s.type === 2 ? Math.max(0, dayNum(dueISO) - crtDay)
-    : (s.type === 1 || s.type === 3) ? s.due : 0
+    : (s.type === 1 || s.type === 3) ? s.due
+    : s.type === 0 ? Math.max(0, Math.round(+card.position ?? s.due ?? 0)) : 0
   const queue = card.suspended ? -1 : card.buried ? -2 : s.queue
   return { type: s.type, queue, due, ivl: s.ivl, factor: s.factor, reps: s.reps, lapses: s.lapses, left: s.left }
 }

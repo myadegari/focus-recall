@@ -1,21 +1,23 @@
 // The deck list: every deck with what is due today, and the way into a review,
-// a new note, import and export.
+// a new note, import and export. The tabs above the list own browse, note types
+// and settings, so these controls are not repeated here.
 import { useState } from 'react'
 import { useApp } from '../../store'
 import { Button, Card, Badge, Input, cn } from '../../ui'
-import { t } from './strings'
+import { PlusIcon } from '../../components/icons/plus'
+import { t, deckLabel } from './strings'
 import { deckCounts, dueTotal } from '../store/queue.js'
-import { deckDepth } from '../store/model.js'
+import { deckDepth, compareDeckNames } from '../store/model.js'
 import { ensureDeck, deleteDeck } from '../store/ops.js'
 
-export default function DeckList({ onReview, onAddNote, onImport, onExport, onBrowse, onTypes, onSettings }) {
+export default function DeckList({ onReview, onAddNote, onImport, onExport }) {
   const { S, upFc, nf } = useApp()
   const fc = S.fc
   const lang = S.cfg.lang == 'fa' ? 'fa' : 'en'
   const T = k => t(lang, k)
   const [name, setName] = useState('')
   const now = new Date()
-  const decks = fc.decks.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)))
+  const decks = fc.decks.slice().sort((a, b) => compareDeckNames(a.name, b.name) || a.id - b.id)
   const all = deckCounts(fc, null, fc.cfg, now)
   const allDue = dueTotal(all)
 
@@ -37,15 +39,11 @@ export default function DeckList({ onReview, onAddNote, onImport, onExport, onBr
         <form onSubmit={e => { e.preventDefault(); addDeck() }} className="flex min-w-52 flex-1 items-center gap-2 sm:max-w-72">
           <Input value={name} onChange={e => setName(e.target.value)} placeholder={T('deckName')} aria-label={T('newDeck')}
             className="h-9 flex-1 text-[0.8125rem]" />
-          <Button type="submit" size="sm" variant="secondary" className="h-9 shrink-0 rounded-full px-3">{T('create')}</Button>
+          <Button type="submit" size="sm" variant="secondary" className="h-9 shrink-0 px-3">{T('create')}</Button>
         </form>
         <div className="ms-auto flex flex-wrap items-center gap-1.5">
-          <Button size="sm" variant="outline" onClick={() => onAddNote(1)} className="rounded-full">{T('addNote')}</Button>
-          <Button size="sm" variant="outline" onClick={onImport} className="rounded-full">{T('import')}</Button>
-          <Button size="sm" variant="outline" onClick={onExport} className="rounded-full">{T('export')}</Button>
-          <Button size="sm" variant="ghost" onClick={onBrowse} className="rounded-full text-muted-foreground">{T('browse')}</Button>
-          <Button size="sm" variant="ghost" onClick={onTypes} className="rounded-full text-muted-foreground">{T('noteTypes')}</Button>
-          <Button size="sm" variant="ghost" onClick={onSettings} className="rounded-full text-muted-foreground">{T('settings')}</Button>
+          <Button size="sm" variant="outline" onClick={onImport} className="h-9 px-3">{T('import')}</Button>
+          <Button size="sm" variant="outline" onClick={onExport} className="h-9 px-3">{T('export')}</Button>
         </div>
       </div>
 
@@ -57,16 +55,16 @@ export default function DeckList({ onReview, onAddNote, onImport, onExport, onBr
               {T('newCards')}: {nf(all.new)} · {T('learning')}: {nf(all.learning)} · {T('reviewCards')}: {nf(all.review)}
             </p>
           </div>
-          <Button size="sm" disabled={!allDue} onClick={() => onReview(null)} className="rounded-full px-4">{T('startReview')}</Button>
+          <Button size="sm" disabled={!allDue} onClick={() => onReview(null)} className="px-4">{T('startReview')}</Button>
         </div>
         {decks.map(d => {
           const c = deckCounts(fc, d.id, fc.cfg, now)
           const due = dueTotal(c)
           const depth = deckDepth(d.name) - 1
           return (
-            <div key={d.id} className="flex flex-wrap items-center gap-3 border-b border-border/50 px-4 py-3 last:border-b-0">
+            <div key={d.id} className="flex flex-wrap items-center gap-2 border-b border-border/50 px-4 py-3 last:border-b-0">
               <div className="min-w-0 flex-1" style={{ paddingInlineStart: depth * 16 }}>
-                <p className="truncate text-[0.875rem] font-medium">{d.name}</p>
+                <p className="truncate text-[0.875rem] font-medium">{deckLabel(d.name, lang)}</p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.75rem] tabular-nums text-muted-foreground">
                   <span className={cn(c.new > 0 && 'text-primary')}>{T('newCards')}: {nf(c.new)}</span>
                   <span>{T('learning')}: {nf(c.learning)}</span>
@@ -74,9 +72,9 @@ export default function DeckList({ onReview, onAddNote, onImport, onExport, onBr
                 </p>
               </div>
               <Badge className={cn(due > 0 && 'bg-primary/10 text-primary')}>{T('due')}: {nf(due)}</Badge>
-              <Button size="sm" variant={due ? 'default' : 'outline'} disabled={!due} onClick={() => onReview(d.id)} className="rounded-full">{T('startReview')}</Button>
-              <Button size="sm" variant="ghost" onClick={() => onAddNote(d.id)} className="rounded-full text-muted-foreground">{T('addNote')}</Button>
-              {d.id != 1 && <Button size="sm" variant="ghost" onClick={() => removeDeck(d.id)} className="rounded-full text-muted-foreground hover:text-destructive">{T('deleteDeck')}</Button>}
+              <Button size="sm" variant={due ? 'default' : 'outline'} disabled={!due} onClick={() => onReview(d.id)} className="px-3">{T('startReview')}</Button>
+              <Button size="icon-sm" variant="ghost" onClick={() => onAddNote(d.id)} aria-label={T('addNote')} title={T('addNote')} className="text-muted-foreground hover:text-foreground"><PlusIcon className="size-4" /></Button>
+              {d.id != 1 && <Button size="sm" variant="ghost" onClick={() => removeDeck(d.id)} className="px-2.5 text-muted-foreground hover:text-destructive">{T('deleteDeck')}</Button>}
             </div>)
         })}
       </Card>

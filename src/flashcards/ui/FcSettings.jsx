@@ -71,7 +71,7 @@ export default function FcSettings() {
               <Input id="fc-rate" inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)} onBlur={saveRate}
                 className="h-9 w-24 text-center text-[0.8125rem] tabular-nums" />
             </div>
-            <Button size="sm" variant="outline" onClick={testVoice} className="h-9 rounded-full">🔊 {T('testVoice')}</Button>
+            <Button size="sm" variant="outline" onClick={testVoice} className="h-9 px-3">🔊 {T('testVoice')}</Button>
           </div>
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">

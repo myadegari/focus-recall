@@ -1,6 +1,8 @@
 // One card face. The HTML and the note type's CSS live in a shadow root, so the
 // card looks the way its Anki model says and never changes the app's own style.
 // The card content is always left-to-right (English), even inside the RTL app.
+// In dark mode the card gets Anki's `nightMode` class and a matching dark
+// override, so a deck with a white background does not stay white.
 import { useEffect, useRef } from 'react'
 import { resolveMedia } from '../anki-format/media.js'
 
@@ -19,7 +21,19 @@ const BASE_CSS = `
 .fc-media-audio { max-width: 100%; }
 `
 
-export default function CardView({ html = '', css = '', media = [], playing = -1, onTts, className = '' }) {
+// Appended after the note type's own CSS: `.card.nightMode` has a higher
+// specificity than `.card`, so a white background from the deck yields to the
+// app theme. Zero-specificity defaults only fill in when the deck has none.
+const DARK_CSS = `
+.card.nightMode { color: #ececf0; background-color: transparent; }
+.card.nightMode a { color: #7cb8ff; }
+:where(.card.nightMode) .cloze { color: #8ab4f8; }
+:where(.card.nightMode) hr { border-color: rgba(255, 255, 255, 0.18); }
+:where(.card.nightMode) .fc-type-result.ok { color: #4ade80; }
+:where(.card.nightMode) .fc-type-result.bad { color: #f87171; }
+`
+
+export default function CardView({ html = '', css = '', media = [], playing = -1, onTts, dark = false, className = '' }) {
   const host = useRef(null)
   const cb = useRef(onTts)
   cb.current = onTts
@@ -28,9 +42,9 @@ export default function CardView({ html = '', css = '', media = [], playing = -1
     if (!el) return
     const root = el.shadowRoot || el.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = `${BASE_CSS}\n${css || ''}`
+    style.textContent = `${BASE_CSS}\n${css || ''}\n${dark ? DARK_CSS : ''}`
     const box = document.createElement('div')
-    box.className = 'card'
+    box.className = dark ? 'card nightMode' : 'card'
     box.innerHTML = resolveMedia(html, media, { player: true })
     root.replaceChildren(style, box)
     const onClick = e => {
@@ -51,7 +65,7 @@ export default function CardView({ html = '', css = '', media = [], playing = -1
     }
     root.addEventListener('click', onClick)
     return () => root.removeEventListener('click', onClick)
-  }, [html, css, media])
+  }, [html, css, media, dark])
   useEffect(() => {
     const root = host.current?.shadowRoot
     if (!root) return

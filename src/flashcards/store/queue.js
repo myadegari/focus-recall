@@ -1,14 +1,22 @@
 // Queues, daily caps, card phases and FSRS grading for flashcards.
+// The queue follows Anki's v3 scheduler defaults: intraday learning cards due
+// now first, review cards by due day then a stable hash, new cards gathered by
+// deck order and position then sorted by template ordinal, and new cards mixed
+// evenly with the reviews.
 import { todayISO } from '../../lib/scheduler/index.js'
 import { gradeFlashcard, previewFlashcard } from './scheduler.js'
-import { deckChildrenIds, deckName, fieldsObject, noteOfCard, noteTypeOf, templateOfCard } from './model.js'
+import { deckChildrenIds, deckName, fieldsObject, noteOfCard, noteTypeOf, templateOfCard, compareDeckNames } from './model.js'
 import { renderCard } from '../template-engine/index.js'
 import { stripHtml } from '../template-engine/html.js'
 
 // 'new' | 'learning' | 'review' | 'suspended' | 'buried'
-export function cardPhase(card) {
+// A buried card only stays hidden for the day it was buried (as in Anki).
+export function cardPhase(card, day = null) {
   if (card?.suspended) return 'suspended'
-  if (card?.buried) return 'buried'
+  if (card?.buried) {
+    const today = day || dayStamp(new Date())
+    if (!card.buriedOn || card.buriedOn === today) return 'buried'
+  }
   const s = card?.fsrsState?.state
   if (s === 2) return 'review'
   if (s === 1 || s === 3) return 'learning'
@@ -37,6 +45,44 @@ export function dayDone(fc, day, deckIds = null) {
   return { newDone: n, revDone: r }
 }
 
+// 64-bit FNV-1a over the card id and mod (little-endian i64 words), the same
+// tie-break Anki uses for "due date, then random" review order.
+export function ankiFnvHash(id, mod = 0) {
+  let h = 0xcbf29ce484222325n
+  const prime = 0x100000001b3n
+  const mask = 0xffffffffffffffffn
+  for (const n of [id, mod]) {
+    const v = BigInt.asUintN(64, BigInt(Math.trunc(+n || 0)))
+    for (let i = 0n; i < 8n; i++) {
+      h ^= (v >> (8n * i)) & 0xffn
+      h = (h * prime) & mask
+    }
+  }
+  return BigInt.asIntN(64, h)
+}
+const cmpHash = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+
+// Evenly mix two ordered lists, as Anki's Intersperser does when new cards
+// are mixed with reviews: the ratio comes from the two lengths.
+export function intersperse(one, two) {
+  const a = one || [], b = two || []
+  if (!a.length) return b.slice()
+  if (!b.length) return a.slice()
+  const ratio = (a.length + 1) / (b.length + 1)
+  const out = []
+  let i1 = 0, i2 = 0
+  while (i1 < a.length && i2 < b.length) {
+    const relative2 = (i2 + 1) * ratio
+    if (relative2 < (i1 + 1)) out.push(b[i2++])
+    else out.push(a[i1++])
+  }
+  while (i1 < a.length) out.push(a[i1++])
+  while (i2 < b.length) out.push(b[i2++])
+  return out
+}
+
+const newPositionOf = card => (Number.isFinite(+card?.position) ? +card.position : Number.MAX_SAFE_INTEGER)
+
 // Cards that are due now. Limits follow the deck's caps, or the global ones.
 export function queueFor(fc, deckId, cfg = fc.cfg, now = new Date()) {
   const nowDate = now instanceof Date ? now : new Date(now)
@@ -50,21 +96,49 @@ export function queueFor(fc, deckId, cfg = fc.cfg, now = new Date()) {
   const all = fc.cards.filter(c => !ids || ids.has(c.deckId))
   const learning = [], review = [], fresh = []
   for (const c of all) {
-    const p = cardPhase(c)
+    const p = cardPhase(c, day)
     if (p === 'learning') { if (dueMsOf(c) <= nowMs) learning.push(c); continue }
     if (p === 'review') { if (!c.due || c.due <= day) review.push(c); continue }
     if (p === 'new' && (!c.due || c.due <= day)) fresh.push(c)
   }
-  learning.sort((a, b) => dueMsOf(a) - dueMsOf(b) || a.id - b.id)
-  review.sort((a, b) => String(a.due).localeCompare(String(b.due)) || a.id - b.id)
-  fresh.sort((a, b) => a.id - b.id)
+  // Intraday learning due now: previously seen cards first, then by due time.
+  const attempted = c => ((+c.reps || 0) > 0 ? 0 : 1)
+  learning.sort((a, b) => attempted(a) - attempted(b) || dueMsOf(a) - dueMsOf(b) || a.id - b.id)
+
+  // Review order (default): due day, then Anki's fnvhash(id, mod).
+  const modOf = c => Math.round(+c.ankiExtra?.mod || 0)
+  const hashes = new Map()
+  const hashOf = c => {
+    const k = `${c.id}:${modOf(c)}`
+    if (!hashes.has(k)) hashes.set(k, ankiFnvHash(Math.round(+c.id || 0), modOf(c)))
+    return hashes.get(k)
+  }
+  review.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || cmpHash(hashOf(a), hashOf(b)) || a.id - b.id)
+
+  // New gather order (default): decks in alphabetical preorder, then ascending
+  // position; siblings with the same position stay in template order.
+  const decksInScope = fc.decks.filter(d => !ids || ids.has(d.id)).slice().sort((a, b) => compareDeckNames(a.name, b.name) || a.id - b.id)
+  const rank = new Map(decksInScope.map((d, i) => [d.id, i]))
+  const rankOf = c => (rank.has(c.deckId) ? rank.get(c.deckId) : Number.MAX_SAFE_INTEGER)
+  fresh.sort((a, b) => rankOf(a) - rankOf(b) || newPositionOf(a) - newPositionOf(b)
+    || (+a.templateIndex || 0) - (+b.templateIndex || 0) || a.id - b.id)
+
+  // New sort order (default): template ordinal, gather order kept inside it.
+  const reviewSlice = review.slice(0, capRev)
+  const freshSlice = fresh.slice(0, capNew)
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => ((+a.c.templateIndex || 0) - (+b.c.templateIndex || 0)) || a.i - b.i)
+    .map(x => x.c)
+
+  // Mix new cards with the reviews (default "show after/before" is not used).
+  const main = intersperse(reviewSlice, freshSlice)
   return {
     day,
-    learning, review: review.slice(0, capRev), fresh: fresh.slice(0, capNew),
-    ids: [...learning.map(c => c.id), ...review.slice(0, capRev).map(c => c.id), ...fresh.slice(0, capNew).map(c => c.id)],
+    learning, review: reviewSlice, fresh: freshSlice,
+    ids: [...learning.map(c => c.id), ...main.map(c => c.id)],
     counts: {
-      new: Math.min(fresh.length, capNew), learning: learning.length,
-      review: Math.min(review.length, capRev),
+      new: freshSlice.length, learning: learning.length,
+      review: reviewSlice.length,
       newRaw: fresh.length, reviewRaw: review.length,
     },
   }
@@ -90,7 +164,7 @@ export function gradeCard(fc, cardId, rating, cfg, now = new Date(), extra = {})
   const card = next.cards.find(c => c.id == cardId)
   if (!card) return null
   const day = dayStamp(now)
-  const before = cardPhase(card)
+  const before = cardPhase(card, day)
   const res = gradeFlashcard(card, rating, cfg, now)
   Object.assign(card, {
     due: res.due, dueAt: res.dueAt ?? null, lastReviewedAt: res.lastReviewedAt,
@@ -113,12 +187,16 @@ export function gradeCard(fc, cardId, rating, cfg, now = new Date(), extra = {})
   return { fc: next, card, log }
 }
 
-export function setCardFlags(fc, cardId, flags) {
+export function setCardFlags(fc, cardId, flags, now = new Date()) {
   const next = structuredClone(fc)
   const card = next.cards.find(c => c.id == cardId)
   if (!card) return next
   if ('suspended' in flags) card.suspended = !!flags.suspended
-  if ('buried' in flags) card.buried = !!flags.buried
+  if ('buried' in flags) {
+    card.buried = !!flags.buried
+    if (card.buried) card.buriedOn = dayStamp(now)
+    else delete card.buriedOn
+  }
   return next
 }
 
@@ -131,7 +209,7 @@ export function renderForCard(fc, card, { showAnswer = false, front = null, type
   const deck = deckName(fc, card.deckId)
   const out = renderCard({ template, noteType: nt, fields, tags: note.tags || [], deck, cardOrd: card.templateIndex || 0, showAnswer, front, typed, cardFlag: cardFlagOf(card) })
   // Anki shows a message instead of an empty question side.
-  if (!showAnswer && stripHtml(out.html) === '' && !/<(img|audio|video|iframe|hr|table|canvas|svg)/i.test(out.html)) {
+  if (!showAnswer && stripHtml(out.html) === '' && !/<(img|audio|video|iframe|hr|table|canvas|svg)\b/i.test(out.html)) {
     out.html = '<div>The front of this card is blank.</div>'
   }
   return { ...out, note, nt, template, deck }

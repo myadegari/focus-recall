@@ -4,7 +4,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../store'
 import { Button, Card, Bar, Badge, cn } from '../../ui'
-import { t } from './strings'
+import { ChevronLeftIcon } from '../../components/icons/chevron-left'
+import { CircleCheckIcon } from '../../components/icons/circle-check'
+import { InboxIcon } from '../../components/icons/inbox'
+import { PauseIcon } from '../../components/icons/pause'
+import { RefreshCcwIcon } from '../../components/icons/refresh-ccw'
+import { t, deckLabel, templateLabel } from './strings'
 import CardView from './CardView'
 import { queueFor, gradeCard, renderForCard, previewCard, setCardFlags, cardPhase, dayStamp, dueMsOf } from '../store/queue.js'
 import { deckName } from '../store/model.js'
@@ -12,17 +17,18 @@ import { TtsPlayer } from '../tts/session.js'
 import { defaultEngine, hasLanguageVoice } from '../tts/engine.js'
 
 const GRADES = [
-  [1, 'again', 'border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive'],
-  [2, 'hard', ''],
-  [3, 'good', ''],
-  [4, 'easy', ''],
+  [1, 'again', 'border border-destructive/35 bg-destructive/5 text-destructive hover:bg-destructive/10 hover:text-destructive'],
+  [2, 'hard', 'border border-border/70 bg-card text-foreground hover:bg-accent'],
+  [3, 'good', 'border border-primary/25 bg-primary/10 text-primary hover:bg-primary/15'],
+  [4, 'easy', 'border border-transparent bg-primary text-primary-foreground hover:opacity-90'],
 ]
 
 export default function Review({ deckId, onExit }) {
-  const { S, setFc, tr, nf } = useApp()
+  const { S, setFc, tr, nf, notify } = useApp()
   const fc = S.fc
   const lang = S.cfg.lang == 'fa' ? 'fa' : 'en'
   const T = k => t(lang, k)
+  const dark = S.cfg.theme === 'dark'
   const cfg = fc.cfg
   const player = useRef(null)
   if (!player.current) player.current = new TtsPlayer(defaultEngine())
@@ -64,6 +70,7 @@ export default function Review({ deckId, onExit }) {
   }, [waiting, card?.id])
   useEffect(() => { startedAt.current = Date.now() }, [card?.id, waiting])
 
+  const exit = () => { player.current?.stop(); onExit() }
   const playList = (list, offset = 0) => {
     const p = player.current
     const items = (list || []).filter(it => it && it.text).map(it => ({ ...it, rate: it.rate || cfg.ttsRate }))
@@ -98,6 +105,7 @@ export default function Review({ deckId, onExit }) {
     if (!hasVoice) { setNotice(T('noVoice')); return }
     playList([it], i)
   }
+  const skipped = (c, today) => { const p = cardPhase(c, today); return p === 'suspended' || p === 'buried' }
   // Keep the session queue in order: learning cards due now, then the rest of
   // today's queue, then learning cards that are due later today.
   const nextIds = (nextFc, restIds, newId, now) => {
@@ -110,14 +118,14 @@ export default function Review({ deckId, onExit }) {
     for (const c of queueFor(nextFc, deckId, cfg, now).learning) add(c.id)
     for (const id of restIds) {
       const c = byId.get(id)
-      if (!c || c.suspended || c.buried) continue
-      if (cardPhase(c) === 'learning' && dueMsOf(c) > nowMs) continue
+      if (!c || skipped(c, today)) continue
+      if (cardPhase(c, today) === 'learning' && dueMsOf(c) > nowMs) continue
       add(c.id)
     }
     const wait = []
     const consider = id => {
       const c = byId.get(id)
-      if (!c || c.suspended || c.buried || cardPhase(c) !== 'learning') return
+      if (!c || skipped(c, today) || cardPhase(c, today) !== 'learning') return
       const due = dueMsOf(c)
       if (due > nowMs && c.due === today) wait.push({ id: c.id, due })
     }
@@ -156,14 +164,16 @@ export default function Review({ deckId, onExit }) {
   const studyNow = () => { if (waiting) setClock(cardDueMs) }
   const flag = key => {
     if (!card) return
-    const next = setCardFlags(fc, card.id, { [key]: true })
+    const now = new Date()
+    const next = setCardFlags(fc, card.id, { [key]: true }, now)
     player.current?.stop()
     setUndoStack(st => [...st.slice(-19), { fc, ids, done }])
     setFc(next)
     setIds(cur => cur.slice(1))
     setShow(false)
-    setClock(Date.now())
+    setClock(now.getTime())
     startedAt.current = Date.now()
+    notify(key === 'suspended' ? T('suspend') : T('bury'), key === 'suspended' ? T('suspendHint') : T('buryHint'))
   }
 
   useEffect(() => {
@@ -185,26 +195,44 @@ export default function Review({ deckId, onExit }) {
   const total = done + ids.length
   const previews = card ? previewCard(card, cfg, new Date()) : []
   const byRating = new Map(previews.map(p => [p.rating, p]))
-  const heading = deckId == null ? T('allDecks') : deckName(fc, deckId)
+  const heading = deckId == null ? T('allDecks') : deckLabel(deckName(fc, deckId), lang)
+  const today = dayStamp(new Date(clock))
+  const phaseText = card ? cardPhaseLabel(card, T, today) : ''
+  const utility = card && !waiting ? (
+    <div className="rounded-[12px] border border-border/60 bg-[color-mix(in_srgb,var(--foreground)_3%,transparent)] px-3 py-3">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => flag('suspended')} title={T('suspendHint')}>
+          <PauseIcon className="size-3.5" />{T('suspend')}
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => flag('buried')} title={T('buryHint')}>
+          <InboxIcon className="size-3.5" />{T('bury')}
+        </Button>
+      </div>
+      <p className="mt-2 text-center text-[0.6875rem] leading-relaxed text-muted-foreground">{T('suspendHint')} · {T('buryHint')}</p>
+    </div>
+  ) : null
 
   return (
-    <div className="mx-auto w-full max-w-[760px]">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={() => { player.current?.stop(); onExit() }} className="rounded-full text-muted-foreground">
-          {T('backToDecks')}
+    <div className="mx-auto w-full max-w-[780px]">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={exit} className="px-3">
+          <ChevronLeftIcon className="size-4 rtl:rotate-180" />{T('backToDecks')}
         </Button>
-        <span className="truncate text-[0.8125rem] font-medium text-muted-foreground">{heading}</span>
-        <span className="ms-auto text-[0.75rem] tabular-nums text-muted-foreground">{nf(done)} / {nf(total)}</span>
-        <Button variant="outline" size="sm" onClick={undo} disabled={!undoStack.length} className="rounded-full">{T('undo')}</Button>
+        <span className="min-w-0 flex-1 truncate px-1 text-[0.875rem] font-semibold">{heading}</span>
+        <span className="rounded-[8px] bg-muted px-2.5 py-1 text-[0.75rem] tabular-nums text-muted-foreground">{nf(done)} / {nf(total)}</span>
+        <Button variant="outline" size="sm" onClick={undo} disabled={!undoStack.length} title={T('undoHint')} aria-label={T('undoHint')} className="px-3">
+          <RefreshCcwIcon className="size-3.5" />{T('undo')}
+        </Button>
       </div>
       <Bar value={total ? done / total * 100 : 100} className="mb-4 h-1.5" />
 
       {!card ? (
         <Card className="px-6 py-12 text-center">
+          <span className="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-success/15 text-success"><CircleCheckIcon className="size-5" /></span>
           <p className="text-[1.0625rem] font-semibold">{T('sessionDone')}</p>
           <p className="mt-2 text-[0.8125rem] text-muted-foreground">{T('sessionDoneSub')}</p>
           <p className="mt-4 text-[0.8125rem] tabular-nums text-muted-foreground">{T('reviewedToday')}: {nf(done)}</p>
-          <Button onClick={onExit} className="mt-5 rounded-full px-5">{T('backToDecks')}</Button>
+          <Button onClick={exit} className="mt-5 px-5">{T('backToDecks')}</Button>
         </Card>
       ) : waiting ? (
         <Card className="px-6 py-12 text-center">
@@ -212,69 +240,72 @@ export default function Review({ deckId, onExit }) {
           <p className="mt-2 text-[0.8125rem] text-muted-foreground">{T('waitNextSub')}</p>
           <p className="mt-4 text-[0.875rem] tabular-nums text-muted-foreground">{T('waitIn')}: {nf(waitMinutes)} {T('minutes')}</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            <Button onClick={studyNow} className="rounded-full px-5">{T('studyNow')}</Button>
-            <Button variant="outline" onClick={() => { player.current?.stop(); onExit() }} className="rounded-full px-5">{T('backToDecks')}</Button>
+            <Button onClick={studyNow} className="px-5">{T('studyNow')}</Button>
+            <Button variant="outline" onClick={exit} className="px-5">{T('backToDecks')}</Button>
           </div>
         </Card>
       ) : (
-        <>
+        <div className="space-y-4">
           <Card className="overflow-hidden">
-            <div className="flex items-center gap-2 border-b border-border/60 px-4 py-2.5">
-              <Badge>{view?.template?.name || T('newCard')}</Badge>
-              <Badge>{deckName(fc, card.deckId)}</Badge>
-              {cardPhaseLabel(card, T) && <Badge>{cardPhaseLabel(card, T)}</Badge>}
-              <span className="ms-auto flex items-center gap-1.5">
-                <Button variant="ghost" size="sm" onClick={replay} className="rounded-full text-muted-foreground" title="R">🔊 {T('replay')}</Button>
-              </span>
+            <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-2.5">
+              <Badge>{templateLabel(view?.template?.name, lang, nf) || T('newCard')}</Badge>
+              <Badge>{deckLabel(view?.deck || deckName(fc, card.deckId), lang)}</Badge>
+              {!!phaseText && <Badge>{phaseText}</Badge>}
+              <Button variant="ghost" size="sm" onClick={replay} className="ms-auto px-2.5 text-muted-foreground" title="R">
+                🔊 {T('replay')}
+              </Button>
             </div>
-            <div className="px-5 py-8 sm:px-8">
-              <CardView html={view?.html || ''} css={view?.nt?.css || ''} media={fc.media || []}
-                playing={playing} onTts={speakOne} className="fc-face text-[1.25rem] leading-relaxed" />
+            <div className={cn('px-5 sm:px-8', show ? 'py-7' : 'py-10')}>
+              <div className="mx-auto flex min-h-[200px] w-full max-w-[620px] items-center justify-center">
+                <CardView html={view?.html || ''} css={view?.nt?.css || ''} media={fc.media || []} dark={dark}
+                  playing={playing} onTts={speakOne} className="fc-face w-full text-[1.25rem] leading-relaxed" />
+              </div>
             </div>
-            {!!notice && <p className="px-5 pb-3 text-[0.75rem] text-muted-foreground sm:px-8">{notice}</p>}
+            {!!notice && <p className="px-5 pb-3 text-center text-[0.75rem] text-muted-foreground sm:px-8">{notice}</p>}
           </Card>
 
           {!hasVoice && (
-            <p className="mt-3 text-[0.75rem] leading-relaxed text-muted-foreground">
+            <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
               <b className="font-medium text-foreground">{T('noVoice')}.</b> {T('noVoiceSub')}
             </p>
           )}
 
-          <div className="mt-4 flex flex-col items-center gap-3">
-            {!show ? (
-              <Button onClick={reveal} className="h-11 rounded-full px-8 text-[0.9375rem]">{T('showAnswer')}</Button>
-            ) : (
-              <>
-                <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={T('review')}>
-                  {GRADES.map(([g, key, tone]) => {
-                    const p = byRating.get(g)
-                    return (
-                      <Button key={g} variant={g == 4 ? 'default' : g == 1 ? 'outline' : 'secondary'}
-                        onClick={() => grade(g)}
-                        className={cn('h-auto flex-col gap-0.5 rounded-[14px] px-3 py-2.5 text-[0.8125rem] leading-tight', tone)}>
-                        <span>{T(key)}</span>
-                        <span className="text-[0.6875rem] font-normal opacity-75 tabular-nums">
-                          {p ? (p.minutes ? `${nf(p.minutes)} ${T('minutes')}` : `${nf(p.intervalDays)} ${tr('day')}`) : nf(g)}
-                        </span>
-                      </Button>)
-                  })}
-                </div>
-              </>
-            )}
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
-              <Button variant="ghost" size="sm" onClick={() => flag('suspended')} className="rounded-full text-muted-foreground">{T('suspend')}</Button>
-              <Button variant="ghost" size="sm" onClick={() => flag('buried')} className="rounded-full text-muted-foreground">{T('bury')}</Button>
-              <Button variant="ghost" size="sm" onClick={undo} disabled={!undoStack.length} className="rounded-full text-muted-foreground">{T('undo')}</Button>
+          {!show ? (
+            <div className="flex justify-center">
+              <Button onClick={reveal} className="h-12 min-w-52 px-8 text-[0.9375rem]">{T('showAnswer')}</Button>
             </div>
-          </div>
-        </>
+          ) : (
+            <div className="space-y-2.5">
+              <p className="text-center text-[0.75rem] font-medium text-muted-foreground">{T('gradePrompt')}</p>
+              <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={T('review')}>
+                {GRADES.map(([g, key, tone]) => {
+                  const p = byRating.get(g)
+                  return (
+                    <Button key={g} variant="ghost"
+                      onClick={() => grade(g)}
+                      className={cn('h-auto min-h-[3.75rem] flex-col gap-1 rounded-[10px] px-2.5 py-2.5 text-[0.8125rem] font-semibold leading-tight shadow-none', tone)}>
+                      <span className="flex items-center gap-1.5">
+                        <span className="grid size-4 place-items-center rounded-[4px] text-[0.625rem] font-medium opacity-65 ring-1 ring-current/25">{nf(g)}</span>
+                        <span>{T(key)}</span>
+                      </span>
+                      <span className="text-[0.6875rem] font-normal opacity-80 tabular-nums">
+                        {p ? (p.minutes ? `${nf(p.minutes)} ${T('minutes')}` : `${nf(p.intervalDays)} ${tr('day')}`) : nf(g)}
+                      </span>
+                    </Button>)
+                })}
+              </div>
+            </div>
+          )}
+          {utility}
+        </div>
       )}
     </div>
   )
 }
 
-const cardPhaseLabel = (card, T) => {
+const cardPhaseLabel = (card, T, day) => {
   if (card.suspended) return T('suspend')
+  if (card.buried && (!card.buriedOn || card.buriedOn === day)) return T('bury')
   const s = card.fsrsState?.state
   if (s === 2) return T('reviewCards')
   if (!s && !card.lastReviewedAt) return T('newCards')
