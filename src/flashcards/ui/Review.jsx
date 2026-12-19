@@ -127,7 +127,7 @@ export default function Review({ deckId, onExit }) {
       const c = byId.get(id)
       if (!c || skipped(c, today) || cardPhase(c, today) !== 'learning') return
       const due = dueMsOf(c)
-      if (due > nowMs && c.due === today) wait.push({ id: c.id, due })
+      if (due > nowMs && (!c.due || c.due <= today)) wait.push({ id: c.id, due })
     }
     for (const id of restIds) consider(id)
     if (newId != null) consider(newId)

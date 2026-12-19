@@ -171,7 +171,7 @@ export default function Flashcards() {
   return (
     <div className="pb-2">
       <PageHeader title={T('flashcards')} sub={T('fcSub')}
-        action={<Button onClick={() => setEdit({ noteId: null, deckId: fc.decks[0]?.id ?? 1 })} className="h-11 px-5">{T('addNote')}</Button>} />
+        action={<Button onClick={() => setEdit({ noteId: null, deckId: fc.decks[0].id })} className="h-11 px-5">{T('addNote')}</Button>} />
 
       <div className="mb-4 flex flex-wrap items-center gap-1" role="tablist" aria-label={T('flashcards')}>
         {TABS.map(k => <Chip key={k} active={tab == k} onClick={() => setTab(k)}>{T(TAB_KEY[k])}</Chip>)}
@@ -179,7 +179,7 @@ export default function Flashcards() {
       {tab == 'decks' && (
         <DeckList onReview={id => setReview(id)} onAddNote={deckId => setEdit({ noteId: null, deckId })}
           onImport={openImport} onExport={openExport} />)}
-      {tab == 'browse' && <Browse onEdit={noteId => setEdit({ noteId, deckId: fc.decks[0]?.id ?? 1 })} />}
+      {tab == 'browse' && <Browse onEdit={noteId => setEdit({ noteId, deckId: fc.decks[0].id })} />}
       {tab == 'noteTypes' && <NoteTypes />}
       {tab == 'settings' && <FcSettings />}
 

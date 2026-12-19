@@ -14,18 +14,22 @@ const SAMPLE = 'Practice makes perfect. Listen and repeat.'
 function DeckCaps({ d, lang, T, onSave }) {
   const [newCap, setNewCap] = useState(d.cfg?.newPerDay == null ? '' : String(d.cfg.newPerDay))
   const [revCap, setRevCap] = useState(d.cfg?.revPerDay == null ? '' : String(d.cfg.revPerDay))
-  const save = (key, raw, set) => {
-    const clean = String(raw).trim()
-    const v = clean === '' ? null : (Number.isFinite(+clean) && +clean >= 0 ? Math.min(9999, Math.round(+clean)) : null)
-    set(v == null ? '' : String(v))
-    onSave(d.id, { newPerDay: key === 'newPerDay' ? v : d.cfg?.newPerDay ?? null, revPerDay: key === 'revPerDay' ? v : d.cfg?.revPerDay ?? null })
+  const save = () => {
+    const num = raw => {
+      const s = String(raw).trim()
+      const n = Math.round(Number(s))
+      return s !== '' && Number.isFinite(n) && n >= 0 ? Math.min(9999, n) : null
+    }
+    const nv = num(newCap), rv = num(revCap)
+    setNewCap(nv == null ? '' : String(nv)); setRevCap(rv == null ? '' : String(rv))
+    onSave(d.id, { newPerDay: nv, revPerDay: rv })
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{deckLabel(d.name, lang)}</span>
-      <Input inputMode="numeric" value={newCap} onChange={e => setNewCap(e.target.value)} onBlur={() => save('newPerDay', newCap, setNewCap)}
+      <Input inputMode="numeric" value={newCap} onChange={e => setNewCap(e.target.value)} onBlur={save}
         placeholder="—" aria-label={`${T('newCards')} · ${deckLabel(d.name, lang)}`} className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
-      <Input inputMode="numeric" value={revCap} onChange={e => setRevCap(e.target.value)} onBlur={() => save('revPerDay', revCap, setRevCap)}
+      <Input inputMode="numeric" value={revCap} onChange={e => setRevCap(e.target.value)} onBlur={save}
         placeholder="—" aria-label={`${T('reviewCards')} · ${deckLabel(d.name, lang)}`} className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
     </div>
   )

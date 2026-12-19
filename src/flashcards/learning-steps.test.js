@@ -156,6 +156,37 @@ describe('Anki minute learning steps', () => {
     expect(row2.due).toBe(Math.floor(plus(NOW, 600000).getTime() / 1000))
   })
 
+  it('counts a learning card today, keeps it after midnight, and waits until tomorrow if its step crosses midnight', () => {
+    const fc = fcWith(mkCard(1))
+    const good = gradeCard(fc, 1, 3, {}, NOW)
+    const c = good.fc.cards[0]
+    // Still waiting a few minutes later: counted as learning and kept in the session last.
+    const q = queueFor(good.fc, null, {}, plus(NOW, 60000))
+    expect(q.counts).toMatchObject({ learning: 1, new: 0, review: 0 })
+    expect(q.learning).toHaveLength(0)
+    expect(q.ids).toEqual([1])
+    // The next morning the card is overdue, not lost.
+    const nextDay = new Date(2026, 11, 19, 9, 0, 0)
+    const later = queueFor(good.fc, null, {}, nextDay)
+    expect(later.counts.learning).toBe(1)
+    expect(later.learning.map(x => x.id)).toEqual([1])
+    // Suspended learning cards are hidden from every count.
+    const hidden = structuredClone(good.fc)
+    hidden.cards[0].suspended = true
+    expect(queueFor(hidden, null, {}, NOW).counts.learning).toBe(0)
+    expect(queueFor(hidden, null, {}, NOW).ids).toEqual([])
+    // A step that ends after midnight belongs to the next day.
+    const late = new Date(2026, 11, 18, 23, 55, 0)
+    const crossed = gradeCard(fc, 1, 3, {}, late).fc.cards[0]
+    expect(crossed.due).toBe(todayISO(plus(late, 600000)))
+    const sameNight = queueFor(fcWith(crossed), null, {}, plus(late, 60000))
+    expect(sameNight.counts.learning).toBe(0)
+    expect(sameNight.ids).toEqual([])
+    const afterMidnight = queueFor(fcWith(crossed), null, {}, plus(late, 11 * 60000))
+    expect(afterMidnight.counts.learning).toBe(1)
+    expect(afterMidnight.learning.map(x => x.id)).toEqual([1])
+  })
+
   it('keeps a relearning card as type 3 with one relearn step left', () => {
     const fc = fcWith(mkCard(1))
     const easy = gradeCard(fc, 1, 4, {}, NOW).fc

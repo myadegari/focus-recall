@@ -27,11 +27,15 @@ export function createDeck(fc, name, opts = {}) {
 
 export function deleteDeck(fc, deckId) {
   if (!deckId) return
-  const ids = new Set([deckId])
-  fc.cards = fc.cards.filter(c => !ids.has(c.deckId))
-  fc.decks = fc.decks.filter(d => d.id != deckId)
+  const id = String(deckId)
+  fc.cards = fc.cards.filter(c => String(c.deckId) !== id)
+  fc.decks = fc.decks.filter(d => String(d.id) !== id)
   const used = new Set(fc.cards.map(c => c.noteId))
   fc.notes = fc.notes.filter(n => used.has(n.id))
+  // Today's counts of a deleted deck must not stick to a deck that later reuses the id.
+  if (fc.dayLog?.byDeck) for (const k of Object.keys(fc.dayLog.byDeck)) if (String(k) === id) delete fc.dayLog.byDeck[k]
+  // The app always needs one deck to add notes to.
+  if (!fc.decks.length) fc.decks.push({ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null })
 }
 
 export function setDeckCaps(fc, deckId, caps) {

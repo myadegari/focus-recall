@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { normalizeFc, newFlashcardFields } from './store/model.js'
-import { createNote } from './store/ops.js'
+import { createNote, deleteDeck } from './store/ops.js'
 import { queueFor, cardPhase, setCardFlags, intersperse, ankiFnvHash } from './store/queue.js'
 import { cardRow, buildApkg } from './anki-format/write.js'
 import { readApkg } from './anki-format/read.js'
@@ -89,6 +89,34 @@ describe('Anki queue order (v3 defaults)', () => {
     const q = queueFor(fc, null, { ...fc.cfg, newPerDay: 20 }, NOW)
     expect(q.ids).toEqual([2, 1, 3])
     expect(q.counts).toMatchObject({ learning: 2, new: 1 })
+  })
+})
+
+describe('deck delete', () => {
+  it('deletes the default deck without bringing it back', () => {
+    const decks = [{ id: 1, name: 'Default', cfg: {} }, { id: 2, name: 'Other', cfg: {} }]
+    const fc = fcWith([
+      fresh(1, { deckId: 1, noteId: 1 }),
+      fresh(2, { deckId: 2, noteId: 2 }),
+    ], decks)
+    fc.notes = [{ id: 1, deckId: 1 }, { id: 2, deckId: 2 }]
+    fc.dayLog = { day: TODAY, byDeck: { 1: { new: 5, rev: 0 }, 2: { new: 1, rev: 0 } } }
+    deleteDeck(fc, 1)
+    expect(fc.decks.map(d => d.id)).toEqual([2])
+    expect(fc.cards.map(c => c.id)).toEqual([2])
+    expect(fc.notes.map(n => n.id)).toEqual([2])
+    expect(fc.dayLog.byDeck[1]).toBeUndefined()
+    expect(fc.dayLog.byDeck[2]).toEqual({ new: 1, rev: 0 })
+    expect(normalizeFc(fc).decks.map(d => d.id)).toEqual([2])
+  })
+
+  it('keeps one empty default deck after deleting the last deck', () => {
+    const fc = fcWith([fresh(1, { noteId: 1 })])
+    fc.notes = [{ id: 1, deckId: 1 }]
+    deleteDeck(fc, 1)
+    expect(fc.decks).toEqual([{ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null }])
+    expect(fc.cards).toEqual([])
+    expect(fc.notes).toEqual([])
   })
 })
 

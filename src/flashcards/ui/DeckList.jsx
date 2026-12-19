@@ -35,7 +35,7 @@ export default function DeckList({ onReview, onAddNote, onImport, onExport }) {
     for (const c of cards) {
       const s = c.fsrsState?.state
       if (s === 1 || s === 2 || s === 3 || c.lastReviewedAt || (+c.reps || 0) > 0) learned++
-      if (s === 2 && c.due && c.due > day && (!nextDue || c.due < nextDue)) nextDue = c.due
+      if (s === 2 && c.due > day && (!nextDue || c.due < nextDue)) nextDue = c.due
     }
     const d = dayDone(fc, day, ids)
     return { total: cards.length, learned, studiedToday: d.newDone + d.revDone, nextDue }
@@ -99,7 +99,7 @@ export default function DeckList({ onReview, onAddNote, onImport, onExport }) {
                 </p>
                 {st.total > 0 && (
                   <div className="mt-1.5 flex items-center gap-2">
-                    <Bar value={st.total ? st.learned / st.total * 100 : 0} className="h-1 max-w-40 flex-1" />
+                    <Bar value={st.learned / st.total * 100} className="h-1 max-w-40 flex-1" />
                     <span className="text-[0.6875rem] tabular-nums text-muted-foreground">{T('progress')}: {nf(st.learned)} / {nf(st.total)}</span>
                     {st.studiedToday > 0 && <span className="text-[0.6875rem] tabular-nums text-muted-foreground">· {T('reviewedToday')}: {nf(st.studiedToday)}</span>}
                   </div>

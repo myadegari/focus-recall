@@ -106,10 +106,11 @@ export function queueFor(fc, deckId, cfg = fc.cfg, now = new Date()) {
     if (p === 'review') { if (!c.due || c.due <= day) review.push(c); continue }
     if (p === 'new' && (!c.due || c.due <= day)) fresh.push(c)
   }
-  // Intraday learning due now: previously seen cards first, then by due time.
+  // Learning order: due now first; previously seen cards first, then by due time.
   const attempted = c => ((+c.reps || 0) > 0 ? 0 : 1)
-  learning.sort((a, b) => attempted(a) - attempted(b) || dueMsOf(a) - dueMsOf(b) || a.id - b.id)
-  learningLater.sort((a, b) => attempted(a) - attempted(b) || dueMsOf(a) - dueMsOf(b) || a.id - b.id)
+  const byLearningOrder = (a, b) => attempted(a) - attempted(b) || dueMsOf(a) - dueMsOf(b) || a.id - b.id
+  learning.sort(byLearningOrder)
+  learningLater.sort(byLearningOrder)
 
   // Review order (default): due day, then Anki's fnvhash(id, mod).
   const modOf = c => Math.round(+c.ankiExtra?.mod || 0)
