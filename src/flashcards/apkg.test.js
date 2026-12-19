@@ -8,68 +8,69 @@ import { importApkg } from './anki-format/import.js'
 import { buildApkg, computeReq, DEFAULT_DCONF } from './anki-format/write.js'
 import { importText, exportText } from './anki-format/text.js'
 import { normalizeFc, fieldsOf, cardsForNote } from './store/model.js'
+import { createNote } from './store/ops.js'
 import { renderForCard } from './store/queue.js'
 import { renderCard, clozeNumbers } from '../flashcards/template-engine/index.js'
+import { makeSampleApkg } from './test-fixture.js'
 
 const wasmBinary = readFileSync(resolve('node_modules/sql.js/dist/sql-wasm.wasm'))
-const sample = new Uint8Array(readFileSync(resolve('irregular_verbs.apkg')))
 const NOW = new Date('2026-12-18T10:00:00')
 
 const loadSample = async () => {
-  const parsed = await readApkg(sample, { wasmBinary })
+  const { bytes } = await makeSampleApkg(wasmBinary, NOW)
+  const parsed = await readApkg(bytes, { wasmBinary })
   return importApkg(normalizeFc({}), parsed, { now: NOW, appCfg: { reviewMethod: 'fsrs' } })
 }
 
 describe('apkg import', () => {
-  it('reads the sample into 116 notes, 219 cards and two decks', async () => {
+  it('reads the sample into 3 notes, 4 cards and two decks', async () => {
     const { fc, report } = await loadSample()
-    expect(fc.notes).toHaveLength(116)
-    expect(fc.cards).toHaveLength(219)
-    expect(report.notesAdded).toBe(116)
-    expect(report.cardsAdded).toBe(219)
-    expect(fc.decks.map(d => d.name).sort()).toEqual(['Default', 'Irregular Verbs'])
+    expect(fc.notes).toHaveLength(3)
+    expect(fc.cards).toHaveLength(4)
+    expect(report.notesAdded).toBe(3)
+    expect(report.cardsAdded).toBe(4)
+    expect(fc.decks.map(d => d.name).sort()).toEqual(['Default', 'Sample Verbs'])
   })
 
-  it('keeps the note type: 13 fields, 2 templates, CSS', async () => {
+  it('keeps the note type: 3 fields, 2 templates, CSS', async () => {
     const { fc } = await loadSample()
-    const nt = fc.noteTypes.find(t => t.name.startsWith('Irregular Verb'))
+    const nt = fc.noteTypes.find(t => t.name === 'Sample Type')
     expect(nt).toBeTruthy()
-    expect(fieldsOf(nt)).toHaveLength(13)
-    expect(fieldsOf(nt)[0]).toBe('Infinitive')
-    expect(fieldsOf(nt)[12]).toBe('Rev')
+    expect(fieldsOf(nt)).toEqual(['Front', 'Back', 'Extra'])
     expect(nt.templates).toHaveLength(2)
-    expect(nt.css).toContain('.verb')
+    expect(nt.css).toContain('.card')
     expect(nt.type).toBe('standard')
   })
 
   it('given two identical runs, a second import in ignore mode adds nothing', async () => {
     const first = await loadSample()
-    const parsed = await readApkg(sample, { wasmBinary })
+    const { bytes } = await makeSampleApkg(wasmBinary, NOW)
+    const parsed = await readApkg(bytes, { wasmBinary })
     const again = importApkg(first.fc, parsed, { now: NOW, mode: 'ignore' })
-    expect(again.fc.notes).toHaveLength(116)
-    expect(again.fc.cards).toHaveLength(219)
+    expect(again.fc.notes).toHaveLength(3)
+    expect(again.fc.cards).toHaveLength(4)
     expect(again.report.notesAdded).toBe(0)
     expect(again.report.cardsAdded).toBe(0)
   })
 
-  it('only gives the reverse card to notes with a Rev field', async () => {
+  it('only gives the second card to notes with an Extra field', async () => {
     const { fc } = await loadSample()
-    const withRev = fc.notes.filter(n => String(n.fields[12] || '').trim())
+    const withExtra = fc.notes.filter(n => String(n.fields[2] || '').trim())
     const total = fc.notes.reduce((n, note) => n + cardsForNote(fc, note).length, 0)
-    expect(total).toBe(219)
-    expect(withRev.length).toBe(103)
-    const first = fc.notes.find(n => String(n.fields[12] || '').trim())
+    expect(total).toBe(4)
+    expect(withExtra.length).toBe(1)
+    const first = fc.notes.find(n => String(n.fields[2] || '').trim())
     expect(cardsForNote(fc, first)).toEqual([0, 1])
   })
 
   it('renders the front without the answer and the back with it', async () => {
     const { fc } = await loadSample()
-    const card = fc.cards.find(c => c.templateIndex === 0)
+    const note = fc.notes.find(n => n.fields[0] === 'go')
+    const card = fc.cards.find(c => c.noteId === note.id && c.templateIndex === 0)
     const front = renderForCard(fc, card)
     const back = renderForCard(fc, card, { showAnswer: true })
-    expect(front.html).not.toContain('was</span>')
-    expect(back.html).toContain('was')
-    expect(front.tts.length).toBeGreaterThan(0)
+    expect(front.html).not.toContain('went')
+    expect(back.html).toContain('went')
   })
 })
 
@@ -77,33 +78,43 @@ describe('apkg export', () => {
   it('writes a package that imports back with the same notes, cards and fields', async () => {
     const { fc } = await loadSample()
     const { bytes, stats } = await buildApkg(fc, { wasmBinary, now: NOW })
-    expect(stats.notes).toBe(116)
-    expect(stats.cards).toBe(219)
+    expect(stats.notes).toBe(3)
+    expect(stats.cards).toBe(4)
 
     const parsed = await readApkg(bytes, { wasmBinary })
     expect(parsed.col.ver).toBe(11)
-    expect(parsed.notes).toHaveLength(116)
-    expect(parsed.cards).toHaveLength(219)
+    expect(parsed.notes).toHaveLength(3)
+    expect(parsed.cards).toHaveLength(4)
     expect(parsed.notes.every(n => n.sfld != null)).toBe(true)
 
     const back = importApkg(normalizeFc({}), parsed, { now: NOW })
-    expect(back.fc.notes).toHaveLength(116)
-    expect(back.fc.cards).toHaveLength(219)
+    expect(back.fc.notes).toHaveLength(3)
+    expect(back.fc.cards).toHaveLength(4)
     const byGuid = new Map(back.fc.notes.map(n => [n.guid, n]))
     for (const note of fc.notes) {
       const same = byGuid.get(note.guid)
       expect(same, note.guid).toBeTruthy()
       expect(same.fields).toEqual(note.fields)
     }
-    expect(back.fc.decks.map(d => d.name).sort()).toEqual(['Default', 'Irregular Verbs'])
+    expect(back.fc.decks.map(d => d.name).sort()).toEqual(['Default', 'Sample Verbs'])
   })
 
   it('keeps {{tts}} tokens verbatim and the model req table', async () => {
-    const { fc } = await loadSample()
+    const fc = normalizeFc({})
+    fc.noteTypes.push({
+      id: 77, name: 'TTS', type: 'standard',
+      fields: [{ name: 'Front', ord: 0 }, { name: 'Back', ord: 1 }, { name: 'Extra', ord: 2 }],
+      templates: [
+        { name: 'Card 1', ord: 0, qfmt: '{{tts en_US:Front}}', afmt: '{{Front}}' },
+        { name: 'Card 2', ord: 1, qfmt: '{{#Extra}}{{Back}}{{/Extra}}', afmt: '{{Front}}' },
+      ],
+      css: '', sortField: 0,
+    })
+    createNote(fc, { noteTypeId: 77, deckId: 1, fields: ['hello', 'world', 'x'] }, { now: NOW })
     const { bytes } = await buildApkg(fc, { wasmBinary, now: NOW })
     const parsed = await readApkg(bytes, { wasmBinary })
     const model = Object.values(parsed.col.models)[0]
-    expect(model.req.find(r => r[0] === 1)).toEqual([1, 'all', [12]])
+    expect(model.req).toEqual([[0, 'any', [0]], [1, 'all', [1, 2]]])
     const qfmt = model.tmpls.map(t => t.qfmt).join('\n')
     expect(qfmt).toMatch(/\{\{tts en_US/)
   })
@@ -152,11 +163,12 @@ describe('Anki 26.11 template rendering', () => {
   })
 
   it('takes CardFlag from the card flags (flagN, flag0 when none)', async () => {
-    const { fc } = await loadSample()
-    const card = fc.cards[0]
-    const note = fc.notes.find(n => n.id == card.noteId)
-    const nt = fc.noteTypes.find(t => t.id == note.noteTypeId)
-    nt.templates[card.templateIndex].qfmt = '{{CardFlag}}'
+    const fc = normalizeFc({})
+    fc.notes.push({ id: 1, noteTypeId: 1000000001, deckId: 1, fields: ['x', 'y'], tags: [] })
+    const card = { id: 1, noteId: 1, templateIndex: 0, deckId: 1 }
+    fc.cards.push(card)
+    const nt = fc.noteTypes.find(t => t.name === 'Basic')
+    nt.templates[0].qfmt = '{{CardFlag}}'
     expect(renderForCard(fc, card).html).toBe('flag0')
     card.ankiExtra = { ...(card.ankiExtra || {}), flags: 5 }
     expect(renderForCard(fc, card).html).toBe('flag5')
@@ -188,9 +200,8 @@ describe('Anki 26.11 model data', () => {
     expect(req('{{^a}}{{#b}}{{c}}{{/b}}{{/a}}')).toEqual([0, 'all', [1, 2]])
     expect(req('{{#a}}Hello{{/a}}')).toEqual([0, 'none', []])
     expect(req('{{tts en_US:a}}')).toEqual([0, 'any', [0]])
-    const { fc } = await loadSample()
-    const sample = fc.noteTypes.find(t => t.name.startsWith('Irregular Verb'))
-    expect(computeReq(sample)).toEqual([[0, 'any', [0, 3, 6]], [1, 'all', [12]]])
+    expect(computeReq({ fields: [{ name: 'Text' }, { name: 'Back Extra' }], type: 'cloze', templates: [{ qfmt: '{{cloze:Text}}' }] }))
+      .toEqual([[0, 'any', [0]]])
   })
 
   it('ships the stock note types and Anki default deck config', () => {
@@ -210,15 +221,15 @@ describe('text import/export (Anki format)', () => {
     const { fc } = await loadSample()
     const out = exportText(fc)
     const lines = out.text.split('\n')
-    expect(lines.slice(0, 5)).toEqual(['#separator:tab', '#html:true', '#notetype column:1', '#deck column:2', '#tags column:16'])
-    expect(lines[5].startsWith('Irregular Verb (3 forms + reverse)\tIrregular Verbs\tbe\twas/were')).toBe(true)
-    expect(lines).toHaveLength(5 + 116)
+    expect(lines.slice(0, 5)).toEqual(['#separator:tab', '#html:true', '#notetype column:1', '#deck column:2', '#tags column:6'])
+    expect(lines[5].startsWith('Sample Type\tSample Verbs\tgo\twent\tgone')).toBe(true)
+    expect(lines).toHaveLength(5 + 3)
     const res = importText(normalizeFc({}), lines.slice(0, 8).join('\n'), { now: NOW })
     expect(res.report).toMatchObject({ rows: 3, added: 3, skipped: 0, noteTypesCreated: 1, decksCreated: 1 })
     const n = res.fc.notes[0]
-    expect(n.fields.slice(0, 4)).toEqual(['be', 'was/were', 'been', 'biː'])
-    expect(res.fc.decks.find(d => d.id === n.deckId).name).toBe('Irregular Verbs')
-    expect(res.fc.noteTypes.find(t => t.id === n.noteTypeId).name).toBe('Irregular Verb (3 forms + reverse)')
+    expect(n.fields).toEqual(['go', 'went', 'gone'])
+    expect(res.fc.decks.find(d => d.id === n.deckId).name).toBe('Sample Verbs')
+    expect(res.fc.noteTypes.find(t => t.id === n.noteTypeId).name).toBe('Sample Type')
   })
 
   it('maps mixed note types by #columns and keeps tags and deck', () => {

@@ -9,10 +9,11 @@ import { normalizeFc } from './store/model.js'
 import { handleApkgMessage, progressEvent, decodeBase64, encodeBase64 } from './anki-format/jobs.js'
 import { runApkgJob } from './anki-format/worker-client.js'
 import { bytesToBase64, base64ToBytes } from './anki-format/media.js'
+import { makeSampleApkg } from './test-fixture.js'
 
 const wasmBinary = readFileSync(resolve('node_modules/sql.js/dist/sql-wasm.wasm'))
-const sample = new Uint8Array(readFileSync(resolve('irregular_verbs.apkg')))
 const NOW = new Date('2026-12-18T10:00:00').getTime()
+const { bytes: sample } = await makeSampleApkg(wasmBinary, new Date(NOW))
 const isSorted = arr => arr.every((v, i) => i === 0 || v >= arr[i - 1])
 
 describe('apkg worker jobs', () => {
@@ -64,11 +65,11 @@ describe('apkg worker jobs', () => {
     expect(progress.some(p => p.phase === 'zip')).toBe(true)
     const done = messages.find(m => m.type === 'done')
     expect(done.id).toBe(7)
-    expect(done.result.stats).toMatchObject({ notes: 116, cards: 219, decks: 2 })
+    expect(done.result.stats).toMatchObject({ notes: 3, cards: 4, decks: 2 })
     expect(done.result.bytes).toBeInstanceOf(Uint8Array)
     expect(transferred).toHaveLength(1)
     const back = await readApkg(done.result.bytes, { wasmBinary })
-    expect(back.notes).toHaveLength(116)
+    expect(back.notes).toHaveLength(3)
   })
 
   it('runs an import job with read and note progress and returns the new state', async () => {
@@ -80,13 +81,13 @@ describe('apkg worker jobs', () => {
     )
     const progress = messages.filter(m => m.type === 'progress').map(m => m.progress)
     expect(progress[0]).toMatchObject({ phase: 'read', pct: 5 })
-    expect(progress.some(p => p.phase === 'notes' && p.total === 116)).toBe(true)
+    expect(progress.some(p => p.phase === 'notes' && p.total === 3)).toBe(true)
     expect(progress[progress.length - 1]).toMatchObject({ phase: 'done', pct: 100 })
     expect(isSorted(progress.map(p => p.pct))).toBe(true)
     const done = messages.find(m => m.type === 'done')
-    expect(done.result.report.notesAdded).toBe(116)
-    expect(done.result.fc.notes).toHaveLength(116)
-    expect(done.result.fc.cards).toHaveLength(219)
+    expect(done.result.report.notesAdded).toBe(3)
+    expect(done.result.fc.notes).toHaveLength(3)
+    expect(done.result.fc.cards).toHaveLength(4)
   })
 
   it('imports a desktop package given as base64 inside the job and shows decode progress', async () => {
@@ -102,8 +103,8 @@ describe('apkg worker jobs', () => {
     expect(progress[progress.length - 1]).toMatchObject({ phase: 'done', pct: 100 })
     expect(isSorted(progress.map(p => p.pct))).toBe(true)
     const done = messages.find(m => m.type === 'done')
-    expect(done.result.report.notesAdded).toBe(116)
-    expect(done.result.fc.cards).toHaveLength(219)
+    expect(done.result.report.notesAdded).toBe(3)
+    expect(done.result.fc.cards).toHaveLength(4)
   })
 
   it('exports base64 for the desktop save dialog and reports the encode phase', async () => {
@@ -125,7 +126,7 @@ describe('apkg worker jobs', () => {
     expect(typeof done.result.base64).toBe('string')
     expect(transferred).toHaveLength(0)
     const back = await readApkg(base64ToBytes(done.result.base64), { wasmBinary })
-    expect(back.notes).toHaveLength(116)
+    expect(back.notes).toHaveLength(3)
   })
 
   it('sends the error code back when the package is bad', async () => {

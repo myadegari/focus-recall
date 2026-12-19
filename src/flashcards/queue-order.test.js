@@ -9,6 +9,7 @@ import { cardRow, buildApkg } from './anki-format/write.js'
 import { readApkg } from './anki-format/read.js'
 import { importApkg } from './anki-format/import.js'
 import { todayISO } from '../lib/scheduler/index.js'
+import { makeSampleApkg } from './test-fixture.js'
 
 const NOW = new Date(2026, 11, 18, 10, 0, 0)
 const DAY = 86400000
@@ -127,7 +128,7 @@ describe('bury and position', () => {
     expect(cardRow(card, { includeScheduling: true, now: NOW, crtDay: 0 })).toMatchObject({ type: 0, queue: 0, due: 42 })
 
     const wasmBinary = readFileSync(resolve('node_modules/sql.js/dist/sql-wasm.wasm'))
-    const sample = new Uint8Array(readFileSync(resolve('irregular_verbs.apkg')))
+    const { bytes: sample } = await makeSampleApkg(wasmBinary, NOW)
     const parsed = await readApkg(sample, { wasmBinary })
     const first = importApkg(normalizeFc({}), parsed, { now: NOW, appCfg: { reviewMethod: 'fsrs' } })
     const newPositions = f => f.cards.filter(c => cardPhase(c, TODAY) === 'new').map(c => c.position).sort((a, b) => a - b)
