@@ -2,6 +2,7 @@
 // One row per choice, grouped by what the choice is about.
 import { useEffect, useState } from 'react'
 import { useApp, today, uid } from '../store'
+import { useOptionalToast } from '../components/ui/toast'
 import { stripHtml } from '../lib/features'
 import { normCfg, newItemFields, reconcileWithLadder, switchMethodItems, FSRS_PRESETS, reviewLogCount, canOptimize, OPTIMIZE_AT, RETENTION_MIN, RETENTION_MAX } from '../lib/scheduler'
 import { optimizerSequences, optimizeFsrs } from '../lib/scheduler/optimizer'
@@ -21,12 +22,16 @@ const Title = ({ children, sub }) => (
 
 export default function Settings({ onShortcuts, onCheckUpdate }) {
   const { S, up, tr, nf, fd, exportData, importData, restoreBackup, syncNow } = useApp()
+  const toast = useOptionalToast()
   const [msg, setMsg] = useState(''), [quickOn, setQuickOn] = useState(null)
   const [checking, setChecking] = useState(false), [upMsg, setUpMsg] = useState('')
   const [pendingMethod, setPendingMethod] = useState(null), [methodMsg, setMethodMsg] = useState('')
   const [optBusy, setOptBusy] = useState(false), [optMsg, setOptMsg] = useState('')
+  const [bad, setBad] = useState('')
+  // Clear old success and error lines when a new action starts.
+  const clearMsgs = () => { setMsg(''); setMethodMsg(''); setOptMsg('') }
   const checkUpdates = async () => {
-    setChecking(true); setUpMsg('')
+    clearMsgs(); setChecking(true); setUpMsg('')
     const r = await onCheckUpdate?.({ manual: true })
     setChecking(false)
     if (r == 'latest') setUpMsg(tr('updLatest'))
@@ -36,7 +41,7 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
   const refreshQuick = () => window.api?.quickCaptureInfo?.().then(r => setQuickOn(!!r?.on)).catch(() => {})
   useEffect(() => { refreshQuick(); const id = setInterval(refreshQuick, 30000); return () => clearInterval(id) }, [])
   const toggleQuick = async next => {
-    cfg('quick', next)
+    clearMsgs(); cfg('quick', next)
     const r = await window.api?.setQuickCapture?.(next)
     setQuickOn(r?.ok ? next : !!S.cfg.quick)
     if (!r?.ok) setMsg(tr('qcFail')) }
@@ -47,6 +52,7 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
   // A failure leaves the current parameters alone and only reports it.
   const optimizeNow = async () => {
     if (optBusy || !canOpt) return
+    clearMsgs()
     const { sequences, cards, reviews } = optimizerSequences(S.reviewLog)
     if (!cards) return setOptMsg(tr('optimizerNeed').replace('{n}', nf(1)).replace('{c}', nf(logCount)))
     const running = p => tr('optRunning').replace('{c}', nf(reviews)).replace('{p}', nf(p))
@@ -59,8 +65,9 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
     } catch { setOptMsg(tr('optFail')) }
     setOptBusy(false)
   }
-  const chooseMethod = m => { if (m == rc.reviewMethod) return; setMethodMsg(''); setPendingMethod(m) }
+  const chooseMethod = m => { if (m == rc.reviewMethod) return; clearMsgs(); setPendingMethod(m) }
   const applyMethod = () => { const m = pendingMethod; if (!m) return
+    clearMsgs()
     up(s => {
       const c = normCfg(s.cfg)
       s.items = switchMethodItems(s.items || [], s.reviewLog || [], m, { ...s.cfg, reviewMethod: m })
@@ -70,6 +77,7 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
     syncNow(); setPendingMethod(null); setMethodMsg(tr('methodSwitched')) }
   const dark = S.cfg.theme == 'dark', sound = !!S.cfg.sound
   const importAnki = async () => {
+    clearMsgs()
     let raw = ''
     try { raw = window.api?.openJson ? await window.api.openJson() : await new Promise(res => {
       const i = document.createElement('input'); i.type = 'file'; i.accept = '.txt,.tsv,text/plain,text/tab-separated-values'
@@ -87,7 +95,7 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
     syncNow(); setMsg(`${tr('ankiDone')}: ${nf(cards.length)}`)
     toast?.toast?.({ title: tr('ankiDone'), description: nf(cards.length) })
   }
-  const doRestore = async () => { if (await restoreBackup()) setMsg(tr('bakDone')) }
+  const doRestore = async () => { clearMsgs(); if (await restoreBackup()) setMsg(tr('bakDone')) }
   // Review settings are checked before they are saved: a bad value is ignored and the field shows the old one.
   const toEnDigits = s => String(s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.').replace(/٬/g, '')
   const saveLadder = (e) => { const nums = e.target.value.split(/[،,\s]+/).map(x => parseInt(toEnDigits(x), 10)).filter(n => Number.isFinite(n) && n > 0)
@@ -100,21 +108,23 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
         syncNow()
       }
       e.target.value = clean.join(', ')
-    } else e.target.value = rc.ladder.join(', ') }
+      if (bad == 'ladder') setBad('')
+    } else { e.target.value = rc.ladder.join(', '); setBad('ladder') } }
   const saveRetention = (e) => { const n = parseFloat(toEnDigits(e.target.value).replace(',', '.'))
     if (Number.isFinite(n) && n >= RETENTION_MIN && n <= RETENTION_MAX) {
       const v = Math.round(n * 100) / 100
       setFsrs({ requestRetention: v }); e.target.value = nf(v)
-    } else e.target.value = nf(rc.fsrs.requestRetention) }
+      if (bad == 'retention') setBad('')
+    } else { e.target.value = nf(rc.fsrs.requestRetention); setBad('retention') } }
   const saveMaxInterval = (e) => { const n = parseInt(toEnDigits(e.target.value), 10)
-    if (Number.isFinite(n) && n >= 1 && n <= 3650) { setFsrs({ maximumInterval: n }); e.target.value = nf(n) }
-    else e.target.value = nf(rc.fsrs.maximumInterval) }
+    if (Number.isFinite(n) && n >= 1 && n <= 3650) { setFsrs({ maximumInterval: n }); e.target.value = nf(n); if (bad == 'maxInterval') setBad('') }
+    else { e.target.value = nf(rc.fsrs.maximumInterval); setBad('maxInterval') } }
   const saveFirstDelay = (e) => { const n = parseInt(toEnDigits(e.target.value), 10)
-    if (Number.isFinite(n) && n >= 1 && n <= 365) { cfg('firstReviewDelayDays', n); e.target.value = nf(n) }
-    else e.target.value = nf(rc.firstReviewDelayDays) }
+    if (Number.isFinite(n) && n >= 1 && n <= 365) { cfg('firstReviewDelayDays', n); e.target.value = nf(n); if (bad == 'firstDelay') setBad('') }
+    else { e.target.value = nf(rc.firstReviewDelayDays); setBad('firstDelay') } }
   const saveCap = (e) => { const n = parseInt(toEnDigits(e.target.value), 10)
-    if (Number.isFinite(n) && n >= 1 && n <= 200) { cfg('catchCap', n); syncNow() }
-    e.target.value = nf(rc.catchCap) }
+    if (Number.isFinite(n) && n >= 1 && n <= 200) { cfg('catchCap', n); syncNow(); e.target.value = nf(n); if (bad == 'catchCap') setBad('') }
+    else { e.target.value = nf(rc.catchCap); setBad('catchCap') } }
   const group = 'mb-2 px-1 text-[0.6875rem] font-semibold tracking-[.07em] text-muted-foreground/80'
   return (
     <div className="mx-auto max-w-[46rem]">
@@ -178,35 +188,50 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
               </div>
               <Row>
                 <Title sub={tr('retentionHint')}>{tr('retention')}</Title>
-                <Input key={'ret:' + rc.fsrs.requestRetention} inputMode="decimal" defaultValue={nf(rc.fsrs.requestRetention)} aria-label={tr('retention')}
-                  onBlur={saveRetention}
-                  className="h-9 w-20 shrink-0 text-center text-[0.8125rem] tabular-nums" />
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <Input key={'ret:' + rc.fsrs.requestRetention} inputMode="decimal" defaultValue={nf(rc.fsrs.requestRetention)} aria-label={tr('retention')}
+                    onBlur={saveRetention}
+                    className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
+                  {bad == 'retention' && <span role="status" className="max-w-40 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
+                </div>
               </Row>
               <Row>
                 <Title sub={tr('maxIntervalHint')}>{tr('maxInterval')}</Title>
-                <Input key={'mx:' + rc.fsrs.maximumInterval} inputMode="numeric" defaultValue={nf(rc.fsrs.maximumInterval)} aria-label={tr('maxInterval')}
-                  onBlur={saveMaxInterval}
-                  className="h-9 w-20 shrink-0 text-center text-[0.8125rem] tabular-nums" />
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <Input key={'mx:' + rc.fsrs.maximumInterval} inputMode="numeric" defaultValue={nf(rc.fsrs.maximumInterval)} aria-label={tr('maxInterval')}
+                    onBlur={saveMaxInterval}
+                    className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
+                  {bad == 'maxInterval' && <span role="status" className="max-w-40 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
+                </div>
               </Row>
             </>) : (
               <Row>
                 <Title sub={tr('ladderHint')}>{tr('ladderLabel')}</Title>
-                <Input key={'ladder:' + rc.ladder.join(',')} defaultValue={rc.ladder.join(', ')} aria-label={tr('ladderLabel')}
-                  onBlur={saveLadder}
-                  className="h-9 w-44 shrink-0 text-[0.8125rem] tabular-nums" />
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <Input key={'ladder:' + rc.ladder.join(',')} defaultValue={rc.ladder.join(', ')} aria-label={tr('ladderLabel')}
+                    onBlur={saveLadder}
+                    className="h-9 w-44 text-[0.8125rem] tabular-nums" />
+                  {bad == 'ladder' && <span role="status" className="max-w-44 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
+                </div>
               </Row>
             )}
             <Row>
               <Title sub={tr('firstDelayHint')}>{tr('firstDelay')}</Title>
-              <Input key={'fdelay:' + rc.firstReviewDelayDays} inputMode="numeric" defaultValue={nf(rc.firstReviewDelayDays)} aria-label={tr('firstDelay')}
-                onBlur={saveFirstDelay}
-                className="h-9 w-20 shrink-0 text-center text-[0.8125rem] tabular-nums" />
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Input key={'fdelay:' + rc.firstReviewDelayDays} inputMode="numeric" defaultValue={nf(rc.firstReviewDelayDays)} aria-label={tr('firstDelay')}
+                  onBlur={saveFirstDelay}
+                  className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
+                {bad == 'firstDelay' && <span role="status" className="max-w-40 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
+              </div>
             </Row>
             <Row>
               <Title>{tr('catchCap')}</Title>
-              <Input key={'cap:' + rc.catchCap} inputMode="numeric" defaultValue={nf(rc.catchCap)} aria-label={tr('catchCap')}
-                onBlur={saveCap}
-                className="h-9 w-20 shrink-0 text-center text-[0.8125rem] tabular-nums" />
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Input key={'cap:' + rc.catchCap} inputMode="numeric" defaultValue={nf(rc.catchCap)} aria-label={tr('catchCap')}
+                  onBlur={saveCap}
+                  className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
+                {bad == 'catchCap' && <span role="status" className="max-w-40 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
+              </div>
             </Row>
             {rc.reviewMethod == 'fsrs' && (<>
               <Row>
@@ -222,7 +247,7 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" disabled={!canOpt || optBusy} onClick={optimizeNow}>{optBusy ? tr('optBtnBusy') : tr('optimizerBtn')}</Button>
                   {!!rc.fsrs.weights && !optBusy && (
-                    <Button size="sm" variant="ghost" onClick={() => { setFsrs({ weights: null, optimizedAt: '' }); setOptMsg(tr('optResetDone')) }}>{tr('optReset')}</Button>)}
+                    <Button size="sm" variant="ghost" onClick={() => { clearMsgs(); setFsrs({ weights: null, optimizedAt: '' }); setOptMsg(tr('optResetDone')) }}>{tr('optReset')}</Button>)}
                 </div>
                 {!!optMsg && <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground" aria-live="polite">{optMsg}</p>}
               </div>
@@ -235,11 +260,11 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
           <Card className="divide-y divide-border/60">
             <Row>
               <Title>{tr('exportJson')}</Title>
-              <Button size="sm" variant="outline" className="shrink-0" onClick={exportData}><DownloadIcon className="size-4" />{tr('exportJson')}</Button>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={() => { clearMsgs(); exportData() }}><DownloadIcon className="size-4" />{tr('exportJson')}</Button>
             </Row>
             <Row>
               <Title>{tr('importJson')}</Title>
-              <Button size="sm" variant="outline" className="shrink-0" onClick={importData}><UploadIcon className="size-4" />{tr('importJson')}</Button>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={() => { clearMsgs(); importData() }}><UploadIcon className="size-4" />{tr('importJson')}</Button>
             </Row>
             <Row>
               <Title sub={`${tr('lastBackup')}: ${S.cfg.backupAt ? fd(S.cfg.backupAt) : tr('never')}`}>{tr('grpBackup')}</Title>

@@ -182,8 +182,8 @@ const RowEditor = ({ x, onClose }) => { const { up, tr, S, num, nf } = useApp()
           <div key={s.id} className="group/sub flex items-center gap-2 rounded-[8px] border border-border/50 bg-card/60 px-2.5 py-1.5">
             <Checkbox checked={s.done} onCheckedChange={v => setSubs(subs.map(z => z.id == s.id ? { ...z, done: !!v } : z))} aria-label={tr('done')} />
             <span className={cn('min-w-0 flex-1 text-[0.8125rem]', s.done && 'text-muted-foreground line-through')}>{s.title}</span>
-            <Button type="button" variant="ghost" size="icon-xs" onClick={() => setSubs(subs.filter(z => z.id != s.id))} aria-label={tr('delete')}
-              className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/sub:opacity-100">
+            <Button type="button" variant="ghost" size="icon-xs" onClick={() => setSubs(subs.filter(z => z.id != s.id))} aria-label={tr('delNamed').replace('{name}', s.title || '')}
+              className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover/sub:opacity-100">
               <XIcon className="size-3.5" />
             </Button>
           </div>))}
@@ -449,7 +449,8 @@ export default function AllTasks({ goto }) {
                       onClick={() => setEditing(editing == x.id ? null : x.id)}>
                       <PrioMark q={x.q} className="absolute start-2.5 top-3" />
                       <div className="flex items-start gap-2">
-                        <span className={cn('min-w-0 flex-1 text-[0.8125rem] font-medium leading-snug', k == 'done' && 'text-muted-foreground line-through')}>{ttl(x)}</span>
+                        <Button type="button" variant="ghost" onClick={e => { e.stopPropagation(); setEditing(editing == x.id ? null : x.id) }} title={x.src ? undefined : tr('change')}
+                          className={cn('h-auto min-w-0 flex-1 justify-start whitespace-normal rounded-[6px] px-0 py-0 text-start text-[0.8125rem] font-medium leading-snug transition-colors hover:bg-transparent', k == 'done' ? 'text-muted-foreground line-through decoration-1' : 'text-foreground')}>{ttl(x)}</Button>
                         <span onClick={e => e.stopPropagation()} className="flex shrink-0 items-center gap-0.5 transition-opacity md:opacity-0 md:group-hover/row:opacity-100 md:focus-within:opacity-100">
                           {PREV[k] && <Button variant="ghost" size="icon-xs" title={tr(PREV[k])} aria-label={tr(PREV[k])} onClick={() => setStatus(x.id, PREV[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronRightIcon className="size-3.5" /></Button>}
                           {NEXT[k] && <Button variant="ghost" size="icon-xs" title={tr(NEXT[k])} aria-label={tr(NEXT[k])} onClick={() => setStatus(x.id, NEXT[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronLeftIcon className="size-3.5" /></Button>}
@@ -526,7 +527,7 @@ export default function AllTasks({ goto }) {
                             className={x.pin ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}><PinIcon className="size-3.5" /></Button>}
                           {!x.src && <Button type="button" variant="ghost" size="icon-xs" onClick={() => dup(x.id)} aria-label={tr('duplicate')} title={tr('duplicate')}
                             className="text-muted-foreground hover:text-foreground"><CopyIcon className="size-3.5" /></Button>}
-                          {!x.src && <Button type="button" variant="ghost" size="icon-xs" onClick={() => setAskDel(x)} aria-label={tr('delete')} title={tr('delete')}
+                          {!x.src && <Button type="button" variant="ghost" size="icon-xs" onClick={() => setAskDel(x)} aria-label={tr('delNamed').replace('{name}', x.title || '')} title={tr('delete')}
                             className="text-muted-foreground hover:text-destructive"><TrashIcon className="size-3.5" /></Button>}
                           {!x.src && <TaskMenu x={x} onEdit={() => setEditing(x.id)} onFocus={() => startFocus(x.id)} onDelete={() => setAskDel(x)} />}
                         </span>
@@ -556,7 +557,7 @@ export default function AllTasks({ goto }) {
     )}
 
     <Modal open={!!askDel} onOpenChange={o => !o && setAskDel(null)} title={tr('delTaskTitle')}
-      description={askDel?.repeat ? tr('delRepeatSub') : tr('delTaskSub')}>
+      description={tr(askDel?.repeat ? 'delRepeatSub' : 'delTaskSub').replace('{name}', askDel?.title || '')}>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         {!!askDel?.repeat && <Button variant="secondary" onClick={skipOne}>{tr('deleteOne')}</Button>}
         <Button variant="destructive" onClick={removeAll}>{askDel?.repeat ? tr('deleteAll') : tr('deleteBtn')}</Button>

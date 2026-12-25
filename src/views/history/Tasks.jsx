@@ -17,7 +17,7 @@ export default function HistTasks() {
         <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted-foreground">{t.title}</span>
         <span className="shrink-0 text-[0.75rem] text-muted-foreground">{tr(prioKey(t.q))}</span>
         <Button size="sm" variant="ghost" onClick={() => restore(t.id)} className="h-7 shrink-0 px-2 text-[0.75rem]">{tr('restore')}</Button>
-        <Button variant="ghost" size="icon-xs" onClick={() => del(t.id)} aria-label={tr('delete')} className="shrink-0 text-muted-foreground opacity-0 focus-visible:opacity-100 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><TrashIcon className="size-3.5" /></Button>
+        <Button variant="ghost" size="icon-xs" onClick={() => del(t.id)} aria-label={tr('delNamed').replace('{name}', t.title || '')} className="shrink-0 text-muted-foreground opacity-0 focus-visible:opacity-100 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><TrashIcon className="size-3.5" /></Button>
       </Row>))}</div>
     </Section>) })}</div>)
 }

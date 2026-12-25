@@ -81,7 +81,7 @@ export default function Browse({ onEdit }) {
               <Button size="sm" variant="outline" onClick={() => unsuspend(note)} className="px-3">{T('unsuspend')}</Button>
             </>)}
             <Button size="sm" variant="outline" onClick={() => onEdit(note.id)} className="px-3">{T('edit')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => setPending(note)} className="px-2.5 text-muted-foreground hover:text-destructive">{T('delete')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setPending(note)} aria-label={T('deleteNamed').replace('{name}', first || '')} className="px-2.5 text-muted-foreground hover:text-destructive">{T('delete')}</Button>
           </div>))}
         {!rows.length && <p className="px-4 py-10 text-center text-[0.8125rem] text-muted-foreground">{T('noResults')}</p>}
       </Card>

@@ -2,7 +2,7 @@
 // place, plus the import and export dialogs that speak Anki's .apkg format.
 import { useState } from 'react'
 import { useApp } from '../../store'
-import { Button, Chip, PageHeader, Switch, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
+import { Button, PageHeader, Switch, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Tabs, TabsList, TabsTrigger } from '../../ui'
 import Modal from '../../components/Modal'
 import { CircleCheckIcon } from '../../components/icons/circle-check'
 import { t, deckLabel } from './strings'
@@ -173,9 +173,11 @@ export default function Flashcards() {
       <PageHeader title={T('flashcards')} sub={T('fcSub')}
         action={<Button onClick={() => setEdit({ noteId: null, deckId: fc.decks[0].id })} className="h-11 px-5">{T('addNote')}</Button>} />
 
-      <div className="mb-4 flex flex-wrap items-center gap-1" role="tablist" aria-label={T('flashcards')}>
-        {TABS.map(k => <Chip key={k} active={tab == k} onClick={() => setTab(k)}>{T(TAB_KEY[k])}</Chip>)}
-      </div>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="mb-4 grid w-full grid-cols-4 sm:inline-flex sm:w-auto">
+          {TABS.map(k => <TabsTrigger key={k} value={k} className="justify-center">{T(TAB_KEY[k])}</TabsTrigger>)}
+        </TabsList>
+      </Tabs>
       {tab == 'decks' && (
         <DeckList onReview={id => setReview(id)} onAddNote={deckId => setEdit({ noteId: null, deckId })}
           onImport={openImport} onExport={openExport} />)}

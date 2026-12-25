@@ -13,7 +13,7 @@ export function ensureDeck(fc, name, opts = {}) {
     const p = parts.slice(0, i).join('::')
     if (!fc.decks.some(d => d.name === p)) {
       const id = opts.idGen ? opts.idGen() : Date.now() + fc.decks.length + 1
-      fc.decks.push({ id, name: p, cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null })
+      fc.decks.push({ id, name: p, cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null, groupId: null })
     }
   }
   return fc.decks.find(d => d.name === clean)
@@ -35,7 +35,51 @@ export function deleteDeck(fc, deckId) {
   // Today's counts of a deleted deck must not stick to a deck that later reuses the id.
   if (fc.dayLog?.byDeck) for (const k of Object.keys(fc.dayLog.byDeck)) if (String(k) === id) delete fc.dayLog.byDeck[k]
   // The app always needs one deck to add notes to.
-  if (!fc.decks.length) fc.decks.push({ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null })
+  if (!fc.decks.length) fc.decks.push({ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null, groupId: null })
+}
+
+function nextGroupId(fc) {
+  let id = Date.now()
+  while ((fc.deckGroups || []).some(g => String(g.id) === String(id))) id += 1
+  return id
+}
+
+// A named group in the deck list. Decks point to their group, so one deck is
+// never in two groups.
+export function createGroup(fc, name, opts = {}) {
+  if (!Array.isArray(fc.deckGroups)) fc.deckGroups = []
+  const clean = String(name ?? '').trim() || 'Group'
+  const id = opts.idGen ? opts.idGen() : nextGroupId(fc)
+  const group = { id, name: clean, collapsed: false }
+  fc.deckGroups.push(group)
+  return group
+}
+
+export function updateGroup(fc, groupId, patch = {}) {
+  const group = (fc.deckGroups || []).find(g => String(g.id) === String(groupId))
+  if (!group) return null
+  if (patch.name != null) {
+    const clean = String(patch.name).trim()
+    if (clean) group.name = clean
+  }
+  if ('collapsed' in patch) group.collapsed = !!patch.collapsed
+  if (Array.isArray(patch.deckIds)) {
+    const wanted = new Set(patch.deckIds.map(String))
+    for (const d of fc.decks) {
+      const key = String(d.id)
+      if (wanted.has(key)) d.groupId = group.id
+      else if (String(d.groupId) === String(group.id)) d.groupId = null
+    }
+  }
+  return group
+}
+
+export function deleteGroup(fc, groupId) {
+  const groups = fc.deckGroups || []
+  const group = groups.find(g => String(g.id) === String(groupId))
+  if (!group) return
+  fc.deckGroups = groups.filter(g => String(g.id) !== String(groupId))
+  for (const d of fc.decks) if (String(d.groupId) === String(groupId)) d.groupId = null
 }
 
 export function setDeckCaps(fc, deckId, caps) {

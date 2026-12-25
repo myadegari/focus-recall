@@ -114,7 +114,7 @@ describe('deck delete', () => {
     const fc = fcWith([fresh(1, { noteId: 1 })])
     fc.notes = [{ id: 1, deckId: 1 }]
     deleteDeck(fc, 1)
-    expect(fc.decks).toEqual([{ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null }])
+    expect(fc.decks).toEqual([{ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null, groupId: null }])
     expect(fc.cards).toEqual([])
     expect(fc.notes).toEqual([])
   })

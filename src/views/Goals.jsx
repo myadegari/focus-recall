@@ -1,7 +1,6 @@
 // Goals on three horizons, and the line that ties them: a week goal points at a
 // month goal, a month at a year. The align tab shows what still floats free.
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
 import { Swap, shown, swapContent, vt } from '../components/swap'
 import { TargetIcon } from '../components/icons/target'
 import { CheckIcon } from '../components/icons/check'
@@ -63,7 +62,7 @@ export default function Goals({ tab: given, onTab }) {
                 {i.done && <CheckIcon className="size-2.5 text-primary-foreground" strokeWidth={3.5} />}</Button>
               <span className={cn('min-w-0 flex-1 text-[0.875rem]', i.done && 'text-muted-foreground line-through')}>{i.text}</span>
               <ParentPick item={i} list={above} onPick={v => patch(i.id, { parent: v })} className="hidden shrink-0 sm:inline-flex" />
-              <Button variant="ghost" size="icon-xs" onClick={() => del(i.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-[color-mix(in_srgb,var(--destructive)_12%,transparent)] hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
+              <Button variant="ghost" size="icon-xs" onClick={() => del(i.id)} aria-label={tr('delNamed').replace('{name}', i.text || '')} className="text-muted-foreground opacity-0 hover:bg-[color-mix(in_srgb,var(--destructive)_12%,transparent)] hover:text-destructive focus-visible:opacity-100 group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
             </div>))}
             {!items.length && <Empty className="gap-2 p-6"><EmptyHeader><EmptyMedia variant="icon"><TargetIcon className="size-4" /></EmptyMedia><EmptyTitle className="text-[0.8125rem] font-normal text-muted-foreground">{tr('none')}</EmptyTitle></EmptyHeader></Empty>}
           </div>

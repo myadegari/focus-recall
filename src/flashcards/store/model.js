@@ -65,6 +65,13 @@ export const clampCap = (v, fallback, max = 9999) => {
   return Number.isFinite(n) && n >= 0 ? Math.min(max, n) : fallback
 }
 
+// A saved review session is valid only on the day it was saved, so no stale queue is offered later.
+export function liveSession(fc, deckId, now = new Date()) {
+  const s = fc?.session
+  if (!s || !s.ids?.length || (s.deckId ?? null) !== (deckId ?? null)) return null
+  return new Date(s.at).toDateString() === now.toDateString() ? s : null
+}
+
 export function normalizeFc(fc) {
   const src = fc && typeof fc === 'object' ? fc : {}
   const cfg = { ...DEFAULT_FC_CFG, ...(src.cfg || {}) }
@@ -74,9 +81,20 @@ export function normalizeFc(fc) {
   cfg.ttsRate = Number.isFinite(rate) && rate > 0 ? Math.min(2, Math.max(0.25, rate)) : DEFAULT_FC_CFG.ttsRate
   cfg.ttsAuto = cfg.ttsAuto !== false
   cfg.ttsVoice = typeof cfg.ttsVoice === 'string' ? cfg.ttsVoice : ''
+  const deckGroups = []
+  for (const g of Array.isArray(src.deckGroups) ? src.deckGroups : []) {
+    if (!g || typeof g !== 'object' || g.id == null) continue
+    if (deckGroups.some(x => String(x.id) === String(g.id))) continue
+    deckGroups.push({ id: g.id, name: String(g.name ?? '').trim() || 'Group', collapsed: !!g.collapsed })
+  }
+  const groupRef = id => (id == null ? null : deckGroups.find(g => String(g.id) === String(id)) || null)
   const decks = Array.isArray(src.decks) && src.decks.length
-    ? src.decks.map(d => ({ id: d.id, name: String(d.name || 'Default'), cfg: { newPerDay: d.cfg?.newPerDay ?? null, revPerDay: d.cfg?.revPerDay ?? null }, ankiExtra: d.ankiExtra || null }))
-    : [{ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null }]
+    ? src.decks.map(d => ({
+      id: d.id, name: String(d.name || 'Default'),
+      cfg: { newPerDay: d.cfg?.newPerDay ?? null, revPerDay: d.cfg?.revPerDay ?? null },
+      ankiExtra: d.ankiExtra || null, groupId: groupRef(d.groupId)?.id ?? null,
+    }))
+    : [{ id: 1, name: 'Default', cfg: { newPerDay: null, revPerDay: null }, ankiExtra: null, groupId: null }]
   const noteTypes = Array.isArray(src.noteTypes) && src.noteTypes.length ? src.noteTypes.slice() : []
   // Anki always ships its stock note types; add any that are missing by name.
   for (const stock of BUILTIN_NOTE_TYPES()) {
@@ -92,8 +110,15 @@ export function normalizeFc(fc) {
     const isNew = !c.fsrsState?.state && !c.lastReviewedAt && !(+c.reps > 0)
     if (isNew && !Number.isFinite(+c.position)) { maxPos += 1; c.position = maxPos }
   }
+  // An unfinished review session waits for the user, so it survives a page change or a restart.
+  const rs = src.session
+  const session = rs && Array.isArray(rs.ids) && rs.ids.length && Number.isFinite(+rs.at)
+    ? { deckId: rs.deckId ?? null, ids: rs.ids.slice(), done: +rs.done || 0, at: +rs.at }
+    : null
   return {
+    ...(session ? { session } : {}),
     decks,
+    deckGroups,
     noteTypes,
     notes: Array.isArray(src.notes) ? src.notes : [],
     cards,

@@ -89,6 +89,10 @@ export function AppProvider({ children }) {
   const readyRef = useRef(!dbMode), [ready, setReady] = useState(!dbMode)
   const toast = useOptionalToast()
   const dup = useRef(false)
+  // In-app confirmation: the app asks with its own dialog, not the browser prompt.
+  const [confirmAsk, setConfirmAsk] = useState(null)
+  const ask = o => new Promise(resolve => setConfirmAsk({ ...o, resolve }))
+  const answerConfirm = ok => { const c = confirmAsk; setConfirmAsk(null); c?.resolve?.(!!ok) }
   const warn = (title, sub) => toast?.toast({ title, description: sub, variant: 'error', duration: 9000 })
   const save = (k, t) => { try { localStorage.setItem(k, t); return true } catch { return false } }
   // Desktop shell: the payload comes from the SQLite file, read once before the screens render.
@@ -140,7 +144,7 @@ export function AppProvider({ children }) {
     const text = raw || (dbMode && window.api?.db?.backup ? await window.api.db.backup() : '')
     if (!text) { warn(tr('bakFail'), ''); return false }
     const s = parse(text); if (!s) { warn(tr('bakFail'), ''); return false }
-    if (!window.confirm(tr('bakWillReplace'))) return false
+    if (!await ask({ title: tr('restoreBackup'), body: tr('bakWillReplace'), ok: tr('restoreBackup') })) return false
     commit(shape(s), true); syncNow(); notify(tr('bakDone'), ''); return true }
   // Quick capture from the global shortcut: an unclassified task, no questions asked.
   const quickAdd = title => { const text = String(title || '').trim(); if (!text) return false
@@ -166,7 +170,7 @@ export function AppProvider({ children }) {
     if (!raw) return false
     const s = parse(raw)
     if (!s || !['tasks', 'items', 'plan', 'log', 'goals', 'routines', 'boxes', 'notes'].some(k => k in s)) { warn(tr('importFail'), tr('importFailSub')); return false }
-    if (!window.confirm(tr('importConfirm'))) return false
+    if (!await ask({ title: tr('importJson'), body: tr('importConfirm'), ok: tr('importJson') })) return false
     try { if (good.current) save(DAILYBK, good.current) } catch {}
     const n = shape(s); n.cfg.backupAt = today(); commit(n, true); syncNow(); notify(tr('importDone'), tr('importDoneSub')); return true }
   const up = (fn, now = false) => { const n = structuredClone(sref.current); fn(n); commit(n, now) }
@@ -330,5 +334,5 @@ export function AppProvider({ children }) {
   // The countdown shows on the taskbar too: a line that fills on the button. A paused or
   // finished timer sends "stop", so the line goes away.
   useEffect(() => { window.api?.focusBar?.({ secs: P.left, total: dur(P.m), run: P.run }) }, [P.run, P.left, P.m])
-  return <Ctx.Provider value={{ S, up, P, tr, nf, fd, fmt, ttl, num: parseNum, fa: S.cfg.lang == 'fa', ready, syncNow, notify, setMode, toggle, next, setDur, setTask, dur, setStatus, setTag, setQuad, toggleStage, gradeReview, returnInfo, setReturnSpread, dismissReturn, exportData, importData, setPageName, restoreBackup, quickAdd, dailyBackup, setFc, upFc }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ S, up, P, tr, nf, fd, fmt, ttl, num: parseNum, fa: S.cfg.lang == 'fa', ready, syncNow, notify, setMode, toggle, next, setDur, setTask, dur, setStatus, setTag, setQuad, toggleStage, gradeReview, returnInfo, setReturnSpread, dismissReturn, exportData, importData, setPageName, restoreBackup, quickAdd, dailyBackup, setFc, upFc, confirmAsk, answerConfirm }}>{children}</Ctx.Provider>
 }

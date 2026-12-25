@@ -54,14 +54,14 @@ export default function Habits() {
                 <Circle on={on(k).includes(r.id)} label={r.text} onClick={() => tick(k, r.id)} color="var(--success)" />
                 <span className={cn('min-w-0 flex-1 truncate text-[0.8125rem]', on(k).includes(r.id) && 'text-muted-foreground line-through')}>{r.text}</span>
                 {r.days && r.days.length > 0 && <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(r.days.length)}/{nf(DOW.length)}</span>}
-                <Button variant="ghost" size="icon-xs" onClick={() => delRoutine(k, r.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
+                <Button variant="ghost" size="icon-xs" onClick={() => delRoutine(k, r.id)} aria-label={tr('delNamed').replace('{name}', r.text || '')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
               </div>))}
               {!todays(k).length && <p className="px-1 text-[0.75rem] text-muted-foreground">{tr('noneToday')}</p>}
               {edit[k] && all.map(r => (<div key={r.id} className="group/row flex flex-wrap items-center gap-2 rounded-[8px] px-1 py-1.5 hover:bg-accent/50">
                 <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{r.text}</span>
                 <div className="flex gap-1">{DOW.map((dd, i) => <Button key={dd} type="button" variant="ghost" size="icon-xs" onClick={() => cycleRoutine(k, r.id)} aria-label={r.text + ' ' + WDF[i]} title={WDF[i]} aria-pressed={runsOn(r, i)}
                   className={cn('size-6 rounded-full text-[0.6875rem]', runsOn(r, i) ? 'bg-[color-mix(in_srgb,var(--primary)_14%,transparent)] text-primary' : 'bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] text-muted-foreground hover:text-foreground')}>{WD[i]}</Button>)}</div>
-                <Button variant="ghost" size="icon-xs" onClick={() => delRoutine(k, r.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
+                <Button variant="ghost" size="icon-xs" onClick={() => delRoutine(k, r.id)} aria-label={tr('delNamed').replace('{name}', r.text || '')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
               </div>))}
               {edit[k] && <div className="mt-2 rounded-[10px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] px-2.5 py-2">
                 <span className="text-[0.75rem] text-muted-foreground">{tr('routineNew')}</span>
@@ -77,7 +77,7 @@ export default function Habits() {
             {list('acts').map(i => (<div key={i.id} className="group/row flex items-center gap-2.5 rounded-[8px] px-1 py-1.5 transition-colors hover:bg-accent/50">
               <Circle on={i.done} label={i.text} onClick={() => toggleItem('acts', i.id)} color="var(--success)" />
               <span className={cn('min-w-0 flex-1 text-[0.8125rem]', i.done && 'text-muted-foreground line-through')}>{i.text}</span>
-              <Button variant="ghost" size="icon-xs" onClick={() => delItem('acts', i.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
+              <Button variant="ghost" size="icon-xs" onClick={() => delItem('acts', i.id)} aria-label={tr('delNamed').replace('{name}', i.text || '')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
             </div>))}
             {!list('acts').length && <p className="px-1 py-0.5 text-[0.75rem] text-muted-foreground">{tr('none')}</p>}
             <div className="mt-2 flex gap-2"><Input value={draft('acts')} onChange={e => setDraft('acts', e.target.value)} onKeyDown={e => e.key == 'Enter' && addItem('acts')} placeholder={tr('actsPh')} aria-label={tr('actsPh')} className="h-9 text-[0.8125rem]" />

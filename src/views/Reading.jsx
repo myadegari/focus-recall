@@ -10,8 +10,9 @@ import { SearchIcon } from '../components/icons/search'
 import { BookOpenIcon } from '../components/icons/book-open'
 import { useApp, R, today, addDays, diff, uid, toDate, toISO } from '../store'
 import { bookStats } from '../lib/report'
-import { normCfg, normLadder, stepOf, catchupQueue, todayQueue, planCatchup, newItemFields, retrievabilityOf, reviewStats } from '../lib/scheduler'
+import { DEFAULT_CATCH_CAP, normCfg, normLadder, stepOf, catchupQueue, todayQueue, planCatchup, newItemFields, retrievabilityOf, reviewStats } from '../lib/scheduler'
 import GradeButtons from '../components/GradeButtons'
+import Modal from '../components/Modal'
 import { BOOK_LABELS, labelKey, leaves, leafOf, leafName, genUnits } from '../lib/books'
 import { Button, Card, Badge, Input, PageHeader, Section, Stat, Bar, Divider, Tabs, TabsList, TabsTrigger, cn } from '../ui'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select'
@@ -92,6 +93,14 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
   const PAGE = 20
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE)
+  const [badMin, setBadMin] = useState(null)
+  // Minutes must be a number of zero or more. A bad value is not saved and the field shows the old one.
+  const saveMin = (it, e) => {
+    const raw = e.target.value.trim(), n = Number(raw)
+    if (raw === '' || !Number.isFinite(n) || n < 0) { e.target.value = String(it.min || 0); setBadMin(it.id); return }
+    if (badMin == it.id) setBadMin(null)
+    onSetItem(it.id, { min: n })
+  }
   const norm = s => String(s ?? '').toLowerCase()
     .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\s+/g, ' ').trim()
   const needle = norm(query)
@@ -156,7 +165,10 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
         {fsrs ? <FsrsInfo it={i} /> : <><Curve it={i} /><Marks it={i} onToggle={j => toggleStage(i.id, j)} /></>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-[0.75rem] text-muted-foreground">{tr('timeSpent')}</span>
-          <Input type="number" min="0" defaultValue={i.min || 0} onBlur={e => onSetItem(i.id, { min: Math.max(0, +e.target.value || 0) })} key={i.id + ':' + (i.min || 0)} aria-label={tr('timeSpent')} className="h-8 w-20 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
+          <div className="flex flex-col gap-1">
+            <Input type="number" min="0" defaultValue={i.min || 0} onBlur={e => saveMin(i, e)} key={i.id + ':' + (i.min || 0)} aria-label={tr('timeSpent')} className="h-8 w-20 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
+            {badMin == i.id && <span role="status" className="text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
+          </div>
           <span className="text-[0.75rem] text-muted-foreground">{tr('minutes')}</span>
           <Button variant="outline" size="xs" onClick={() => onSetItem(i.id, { min: (i.min || 0) + 15 })} className="rounded-full px-2 font-semibold tabular-nums text-muted-foreground">{tr('add15')}</Button>
           <Button variant="ghost" size="icon-xs" onClick={() => onDel(i.id)} aria-label={tr('delete')} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></Button>
@@ -335,8 +347,23 @@ export default function Reading({ goto, tab: given, onTab }) {
   const add = () => { if (!title.trim()) return; const id = uid(); up(s => { const when = date || today(); s.items.push({ id, title: title.trim(), date: when, ...newItemFields(when, s.cfg) }) }); syncNow(); setSel(id); setBookSel(null); setTitle('') }
   const addBook = () => { if (!bt.trim()) return; const id = uid(); up(s => { s.books = [...(s.books || []), { id, title: bt.trim(), author: au.trim(), created: today() }] }); syncNow(); setBookSel(id); setSel(null); setBt(''); setAu('') }
   const addSec = () => { if (!sec.trim() || !bookSel) return; const id = uid(); up(s => { const when = today(); s.items.push({ id, book: bookSel, title: sec.trim(), page: page ? +page || '' : '', date: when, min: 0, ...newItemFields(when, s.cfg) }) }); syncNow(); setSec(''); setPage(''); setOpenSec(id) }
-  const del = id => { up(s => { s.items = s.items.filter(i => i.id != id); s.tasks = s.tasks.filter(t => t.item != id) }); setSel(null) }
-  const delBook = id => { up(s => { s.books = (s.books || []).filter(b => b.id != id); s.items = s.items.filter(i => i.book != id) }); setBookSel(null) }
+  const [askDel, setAskDel] = useState(null)
+  const [badMin, setBadMin] = useState(null)
+  // Minutes must be a number of zero or more. A bad value is not saved and the field shows the old one.
+  const saveMin = (it, e) => {
+    const raw = e.target.value.trim(), n = Number(raw)
+    if (raw === '' || !Number.isFinite(n) || n < 0) { e.target.value = String(it.min || 0); setBadMin(it.id); return }
+    if (badMin == it.id) setBadMin(null)
+    setItem(it.id, { min: n })
+  }
+  const del = id => { up(s => { s.items = s.items.filter(i => i.id != id); s.tasks = s.tasks.filter(t => t.item != id) }); setSel(null); setOpenSec(null) }
+  const delBook = id => { up(s => {
+    const gone = new Set((s.items || []).filter(i => i.book == id).map(i => i.id))
+    s.books = (s.books || []).filter(b => b.id != id)
+    s.items = (s.items || []).filter(i => i.book != id)
+    s.tasks = (s.tasks || []).filter(t => !gone.has(t.item))
+  }); setBookSel(null); setSel(null) }
+  const confirmDel = () => { if (!askDel) return; if (askDel.kind == 'book') delBook(askDel.id); else del(askDel.id); setAskDel(null) }
   const setItem = (id, patch) => up(s => { const x = s.items.find(i => i.id == id); if (x) Object.assign(x, patch) })
   const ls = book ? leaves(book) : [], loggedOf = k => sections.find(i => i.unit == k)
   const upBook = (id, fn) => up(s => { const b = (s.books || []).find(x => x.id == id); if (b) fn(b) })
@@ -376,11 +403,11 @@ export default function Reading({ goto, tab: given, onTab }) {
       <div className="space-y-4">
         <Section title={tr('books')} action={<Badge>{nf(books.length)}</Badge>} bodyClassName="p-2.5">
           <div className="space-y-0.5">{books.map(b => { const st = bookStats(b, items, l => leafName(b, l, tr, nf))
-            return (<div key={b.id} role="button" tabIndex={0} onClick={() => { setBookSel(b.id); setSel(null) }}
-              className={cn('cursor-pointer rounded-[10px] px-2.5 py-2 transition-colors hover:bg-accent/70', b.id == bookSel && 'bg-accent')}>
-              <div className="flex items-center justify-between gap-2"><span className="min-w-0 flex-1 truncate text-[0.8125rem] font-medium">{b.title}</span><span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(Math.round(st.pct * 100))}%</span></div>
-              <div className="mt-1.5 flex items-center gap-2"><Bar value={st.pct * 100} className="flex-1" /><span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(st.read)}/{nf(st.total)}</span></div>
-            </div>) })}</div>
+            return (<button key={b.id} type="button" onClick={() => { setBookSel(b.id); setSel(null) }} aria-pressed={b.id == bookSel}
+              className={cn('block w-full cursor-pointer rounded-[10px] px-2.5 py-2 text-start outline-none transition-colors hover:bg-accent/70 focus-visible:ring-[2px] focus-visible:ring-ring/40', b.id == bookSel && 'bg-accent')}>
+              <span className="flex items-center justify-between gap-2"><span className="min-w-0 flex-1 truncate text-[0.8125rem] font-medium">{b.title}</span><span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(Math.round(st.pct * 100))}%</span></span>
+              <span className="mt-1.5 flex items-center gap-2"><Bar value={st.pct * 100} className="flex-1" /><span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(st.read)}/{nf(st.total)}</span></span>
+            </button>) })}</div>
           {!books.length && <p className="px-1.5 pb-2 pt-1 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('noBooks')}</p>}
           <Divider className="my-2.5" />
           <div className="space-y-2">
@@ -391,11 +418,11 @@ export default function Reading({ goto, tab: given, onTab }) {
         </Section>
         <Section title={tr('allReadings')} action={<Badge>{nf(loose.length)}</Badge>} bodyClassName="p-2.5">
           <div className="space-y-0.5">{loose.map(i => (<motion.div key={i.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-            <div role="button" tabIndex={0} onClick={() => { setSel(i.id); setBookSel(null) }}
-              className={cn('cursor-pointer rounded-[10px] px-2.5 py-2 transition-colors hover:bg-accent/70', i.id == sel && 'bg-accent')}>
+            <button type="button" onClick={() => { setSel(i.id); setBookSel(null) }} aria-pressed={i.id == sel}
+              className={cn('block w-full cursor-pointer rounded-[10px] px-2.5 py-2 text-start outline-none transition-colors hover:bg-accent/70 focus-visible:ring-[2px] focus-visible:ring-ring/40', i.id == sel && 'bg-accent')}>
               <b className="mb-2 block truncate text-[0.8125rem]">{i.title}</b>
               {!fsrs && <Stages it={i} className="flex gap-1.5" bar="h-1 flex-1" />}
-            </div></motion.div>))}
+            </button></motion.div>))}
             {!loose.length && <p className="px-1.5 py-1 text-[0.75rem] text-muted-foreground">{tr('noRead')}</p>}
           </div>
         </Section>
@@ -403,7 +430,7 @@ export default function Reading({ goto, tab: given, onTab }) {
       <AnimatePresence mode="wait">
         {book ? (<motion.div key={book.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .18 }}>
           <Section title={book.title} hint={book.author} bodyClassName="p-5 md:p-6"
-            action={<Button variant="ghost" size="sm" className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => delBook(book.id)}><TrashIcon className="size-4" />{tr('delete')}</Button>}>
+            action={<Button variant="ghost" size="sm" className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setAskDel({ kind: 'book', id: book.id, title: book.title })}><TrashIcon className="size-4" />{tr('delete')}</Button>}>
           {(() => { const st = bookStats(book, items, l => leafName(book, l, tr, nf))
             return (<>
               <div className="grid grid-cols-3 gap-2">
@@ -438,32 +465,33 @@ export default function Reading({ goto, tab: given, onTab }) {
                     {!!idx && <Divider />}
                     <div className={cn('rounded-[10px] transition-colors', on && 'bg-[color-mix(in_srgb,var(--foreground)_3%,transparent)]')}>
                     <div className="flex flex-wrap items-center gap-2 px-2 py-2.5">
-                      <div role="button" tabIndex={0} onClick={() => setOpenSec(on ? null : i.id)} className="flex min-w-0 flex-1 basis-56 cursor-pointer items-center gap-2">
+                      <button type="button" onClick={() => setOpenSec(on ? null : i.id)} aria-expanded={on} className="flex min-w-0 flex-1 basis-56 cursor-pointer items-center gap-2 rounded-[6px] text-start outline-none focus-visible:ring-[2px] focus-visible:ring-ring/40">
                         <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{i.title}</span>
                         {!!i.page && <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{tr('page')} {nf(i.page)}</span>}
                         <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(i.min || 0)} {tr('minutes')}</span>
-                      </div>
+                      </button>
                       {!fsrs && <Stages it={i} className="flex shrink-0 gap-1" bar="h-1.5 w-4" />}
                       <Button variant="outline" size="xs" onClick={() => setItem(i.id, { min: (i.min || 0) + 15 })} className="shrink-0 rounded-full px-2 font-semibold tabular-nums text-muted-foreground">{tr('add15')}</Button>
-                      <Button variant="ghost" size="icon-xs" onClick={() => del(i.id)} aria-label={tr('delete')} className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></Button>
+                      <Button variant="ghost" size="icon-xs" onClick={() => setAskDel({ kind: 'item', id: i.id, title: i.title })} aria-label={tr('delete')} className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></Button>
                     </div>
                     {on && <div className="border-t border-border/60 p-3">
                       {fsrs ? <FsrsInfo it={i} /> : <><Curve it={i} /><Marks it={i} onToggle={j => toggleStage(i.id, j)} /></>}
                       <div className="mt-3 flex items-center gap-2"><span className="text-[0.75rem] text-muted-foreground">{tr('timeSpent')}</span>
-                        <Input type="number" min="0" defaultValue={i.min || 0} onBlur={e => setItem(i.id, { min: Math.max(0, +e.target.value || 0) })} key={i.id + ':' + (i.min || 0)} aria-label={tr('timeSpent')} className="h-8 w-20 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
-                        <span className="text-[0.75rem] text-muted-foreground">{tr('minutes')}</span></div>
+                        <Input type="number" min="0" defaultValue={i.min || 0} onBlur={e => saveMin(i, e)} key={i.id + ':' + (i.min || 0)} aria-label={tr('timeSpent')} className="h-8 w-20 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
+                        <span className="text-[0.75rem] text-muted-foreground">{tr('minutes')}</span>
+                        {badMin == i.id && <span role="status" className="text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}</div>
                     </div>}
                     </div>
                   </div>) })}
                   {!sections.length && <p className="px-2 py-1 text-[0.75rem] text-muted-foreground">{tr('noSections')}</p>}
                 </div>
                 </>)}
-                {!!ls.length && <BookTable book={book} itemOf={l => loggedOf(l.key)} orphans={sections.filter(i => !ls.some(l => l.key == i.unit))} openSec={openSec} setOpenSec={setOpenSec} onLogLeaf={logUnit} onSetItem={setItem} onDel={del} />}
+                {!!ls.length && <BookTable book={book} itemOf={l => loggedOf(l.key)} orphans={sections.filter(i => !ls.some(l => l.key == i.unit))} openSec={openSec} setOpenSec={setOpenSec} onLogLeaf={logUnit} onSetItem={setItem} onDel={id => setAskDel({ kind: 'item', id, title: (items.find(x => x.id == id) || {}).title || '' })} />}
               </div></>) })()}
           </Section></motion.div>)
         : it ? (<motion.div key={it.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .18 }}>
           <Section title={it.title} bodyClassName="p-5 md:p-6"
-            action={<Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => del(it.id)}><TrashIcon className="size-4" />{tr('delete')}</Button>}>
+            action={<Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setAskDel({ kind: 'item', id: it.id, title: it.title })}><TrashIcon className="size-4" />{tr('delete')}</Button>}>
           <div className="grid grid-cols-3 gap-2">
             {fsrs ? (<>
               <Stat value={nf(Math.round((retrievabilityOf(it, S.cfg) ?? 0) * 100)) + tr('pct')} label={tr('ret')} />
@@ -508,7 +536,7 @@ export default function Reading({ goto, tab: given, onTab }) {
             <Badge className="tabular-nums">{nf(bookStats(book, items).read)} / {nf(ls.length)}</Badge>
             <span className="text-[0.75rem] text-muted-foreground">{tr(labelKey(book))}</span>
             <Button variant="outline" size="sm" className="h-8 text-[0.75rem]" onClick={() => upBook(book.id, b => { b.units = [...(b.units || []), ...genUnits(1, +pages || 0, 0, (b.units || []).length + 1)] })}><PlusIcon className="size-3.5" />{tr('addUnit')}</Button>
-            <Button variant="ghost" size="sm" className="ms-auto h-8 text-[0.75rem] text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => delBook(book.id)}><TrashIcon className="size-3.5" />{tr('delete')}</Button>
+            <Button variant="ghost" size="sm" className="ms-auto h-8 text-[0.75rem] text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setAskDel({ kind: 'book', id: book.id, title: book.title })}><TrashIcon className="size-3.5" />{tr('delete')}</Button>
           </div>
           <div className="mt-3 max-h-[30rem] overflow-auto">{ls.map((l, idx) => { const i = loggedOf(l.key)
             return (<div key={l.key}>
@@ -527,5 +555,13 @@ export default function Reading({ goto, tab: given, onTab }) {
       </Section>
     </div>)}
     </Swap>
+    <Modal open={!!askDel} onOpenChange={o => !o && setAskDel(null)}
+      title={tr(askDel?.kind == 'book' ? 'delBookTitle' : 'delItemTitle')}
+      description={tr(askDel?.kind == 'book' ? 'delBookSub' : 'delItemSub').replace('{name}', askDel?.title || '')}>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="secondary" size="sm" onClick={() => setAskDel(null)} className="px-4">{tr('cancel')}</Button>
+        <Button variant="destructive" size="sm" onClick={confirmDel} className="px-4">{tr('deleteBtn')}</Button>
+      </div>
+    </Modal>
   </div>)
 }

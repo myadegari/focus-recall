@@ -3,6 +3,7 @@
 // of the card plays in order and always stops when the next card comes.
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../store'
+import Modal from '../../components/Modal'
 import { Button, Card, Bar, Badge, cn } from '../../ui'
 import { ChevronLeftIcon } from '../../components/icons/chevron-left'
 import { CircleCheckIcon } from '../../components/icons/circle-check'
@@ -12,7 +13,7 @@ import { RefreshCcwIcon } from '../../components/icons/refresh-ccw'
 import { t, deckLabel, templateLabel } from './strings'
 import CardView from './CardView'
 import { queueFor, gradeCard, renderForCard, previewCard, setCardFlags, cardPhase, dayStamp, dueMsOf } from '../store/queue.js'
-import { deckName } from '../store/model.js'
+import { deckName, liveSession } from '../store/model.js'
 import { TtsPlayer } from '../tts/session.js'
 import { defaultEngine, hasLanguageVoice } from '../tts/engine.js'
 
@@ -24,7 +25,7 @@ const GRADES = [
 ]
 
 export default function Review({ deckId, onExit }) {
-  const { S, setFc, tr, nf, notify } = useApp()
+  const { S, setFc, upFc, tr, nf, notify } = useApp()
   const fc = S.fc
   const lang = S.cfg.lang == 'fa' ? 'fa' : 'en'
   const T = k => t(lang, k)
@@ -33,8 +34,18 @@ export default function Review({ deckId, onExit }) {
   const player = useRef(null)
   if (!player.current) player.current = new TtsPlayer(defaultEngine())
   const startedAt = useRef(Date.now())
-  const [ids, setIds] = useState(() => queueFor(fc, deckId, cfg, new Date()).ids)
-  const [done, setDone] = useState(0)
+  // An unfinished session is saved in the store. On return the user chooses to
+  // continue it or to start again from the current queue.
+  const savedSession = liveSession(fc, deckId)
+  const savedIds = savedSession ? savedSession.ids.filter(id => fc.cards.some(c => c.id == id)) : []
+  const canResume = savedIds.length > 0
+  const freshQueue = () => queueFor(fc, deckId, cfg, new Date()).ids
+  const sessionOf = (list, d) => list.length ? { deckId: deckId ?? null, ids: list, done: d, at: Date.now() } : null
+  // Store the next queue in the same write as the card data.
+  const saveFc = (nextFc, list, d) => setFc({ ...nextFc, session: sessionOf(list, d) })
+  const [ids, setIds] = useState(() => canResume ? savedIds : freshQueue())
+  const [done, setDone] = useState(canResume ? savedSession.done || 0 : 0)
+  const [resumeAsk, setResumeAsk] = useState(canResume)
   const [undoStack, setUndoStack] = useState([])
   const [show, setShow] = useState(false)
   const [playing, setPlaying] = useState(-1)
@@ -69,8 +80,17 @@ export default function Review({ deckId, onExit }) {
     return () => clearInterval(iv)
   }, [waiting, card?.id])
   useEffect(() => { startedAt.current = Date.now() }, [card?.id, waiting])
+  // A fresh session is saved at once, so closing the app before the first grade keeps it.
+  useEffect(() => { if (!canResume) upFc(f => { f.session = sessionOf(ids, done) }) }, [])
 
   const exit = () => { player.current?.stop(); onExit() }
+  const startOver = () => {
+    player.current?.stop()
+    const fresh = freshQueue()
+    setIds(fresh); setDone(0); setUndoStack([]); setShow(false)
+    setResumeAsk(false); startedAt.current = Date.now()
+    saveFc(fc, fresh, 0)
+  }
   const playList = (list, offset = 0) => {
     const p = player.current
     const items = (list || []).filter(it => it && it.text).map(it => ({ ...it, rate: it.rate || cfg.ttsRate }))
@@ -88,10 +108,10 @@ export default function Review({ deckId, onExit }) {
   useEffect(() => {
     player.current?.stop()
     setPlaying(-1)
-    if (!card || waiting || !cfg.ttsAuto || !hasVoice) return
+    if (!card || waiting || resumeAsk || !cfg.ttsAuto || !hasVoice) return
     if (show) playList(aview?.autoTts || [], introCount)
     else playList(qview?.tts || [], 0)
-  }, [card?.id, show, hasVoice, waiting])
+  }, [card?.id, show, hasVoice, waiting, resumeAsk])
 
   const reveal = () => { if (card && !show && !waiting) setShow(true) }
   const replay = () => {
@@ -141,10 +161,11 @@ export default function Review({ deckId, onExit }) {
     const res = gradeCard(fc, card.id, g, cfg, now, { durationMs: Date.now() - startedAt.current })
     if (!res) return
     player.current?.stop()
+    const next = nextIds(res.fc, ids.slice(1), res.card.id, now)
     setUndoStack(st => [...st.slice(-19), { fc, ids, done }])
-    setFc(res.fc)
+    saveFc(res.fc, next, done + 1)
     setDone(d => d + 1)
-    setIds(cur => nextIds(res.fc, cur.slice(1), res.card.id, now))
+    setIds(next)
     setClock(now.getTime())
     setShow(false)
     startedAt.current = Date.now()
@@ -154,7 +175,7 @@ export default function Review({ deckId, onExit }) {
     if (!last) return
     player.current?.stop()
     setUndoStack(st => st.slice(0, -1))
-    setFc(last.fc)
+    saveFc(last.fc, last.ids, last.done)
     setIds(last.ids)
     setDone(last.done)
     setShow(false)
@@ -167,9 +188,10 @@ export default function Review({ deckId, onExit }) {
     const now = new Date()
     const next = setCardFlags(fc, card.id, { [key]: true }, now)
     player.current?.stop()
+    const rest = ids.slice(1)
     setUndoStack(st => [...st.slice(-19), { fc, ids, done }])
-    setFc(next)
-    setIds(cur => cur.slice(1))
+    saveFc(next, rest, done)
+    setIds(rest)
     setShow(false)
     setClock(now.getTime())
     startedAt.current = Date.now()
@@ -181,7 +203,7 @@ export default function Review({ deckId, onExit }) {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const tag = e.target?.tagName
       if (tag == 'INPUT' || tag == 'TEXTAREA' || tag == 'SELECT' || e.target?.isContentEditable) return
-      if (!card || waiting) return
+      if (!card || waiting || resumeAsk) return
       if (e.code == 'Space') { e.preventDefault(); if (!show) reveal(); else replay(); return }
       if (e.code == 'KeyR') { e.preventDefault(); replay(); return }
       if (e.code == 'Enter') { e.preventDefault(); if (!show) reveal(); else grade(3); return }
@@ -213,7 +235,7 @@ export default function Review({ deckId, onExit }) {
   ) : null
 
   return (
-    <div className="mx-auto w-full max-w-[780px]">
+    <div className="mx-auto w-full max-w-[780px]" data-fc-review>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={exit} className="px-3">
           <ChevronLeftIcon className="size-4 rtl:rotate-180" />{T('backToDecks')}
@@ -299,6 +321,13 @@ export default function Review({ deckId, onExit }) {
           {utility}
         </div>
       )}
+      <Modal open={resumeAsk} onOpenChange={o => { if (!o) setResumeAsk(false) }}
+        title={T('resumeTitle')} description={T('resumeBody').replace('{n}', nf(ids.length))}>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={startOver} className="px-4">{T('resumeRestart')}</Button>
+          <Button size="sm" onClick={() => setResumeAsk(false)} className="px-4">{T('resumeYes')}</Button>
+        </div>
+      </Modal>
     </div>
   )
 }

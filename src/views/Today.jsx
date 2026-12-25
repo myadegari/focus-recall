@@ -2,7 +2,6 @@
 // ends (due reviews, today's work, focus sessions) in one timeline. Habits and
 // the day's mood/reflect live on their own pages so this stays short.
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { CheckIcon } from '../components/icons/check'
 import { BookOpenIcon } from '../components/icons/book-open'
 import { XIcon } from '../components/icons/x'
@@ -152,7 +151,7 @@ export default function Today({ goto }) {
           {skipList.map(i => (<div key={i.id} className="group/row flex items-center gap-2.5 rounded-[8px] px-1 py-1.5 transition-colors hover:bg-accent/50">
             <span aria-hidden className="grid size-[18px] shrink-0 place-items-center rounded-full border-2 border-dashed border-border text-muted-foreground"><XIcon className="size-2.5" strokeWidth={3} /></span>
             <span className="min-w-0 flex-1 text-[0.8125rem] text-muted-foreground">{i.text}</span>
-            <Button variant="ghost" size="icon-xs" onClick={() => delSkip(i.id)} aria-label={tr('delete')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
+            <Button variant="ghost" size="icon-xs" onClick={() => delSkip(i.id)} aria-label={tr('delNamed').replace('{name}', i.text || '')} className="text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover/row:opacity-100"><XIcon className="size-3.5" /></Button>
           </div>))}
           {!skipList.length && <p className="px-1 py-0.5 text-[0.75rem] text-muted-foreground">{tr('none')}</p>}
           <div className="mt-2 flex gap-2"><Input value={skipDraft} onChange={e => setSkipDraft(e.target.value)} onKeyDown={e => e.key == 'Enter' && addSkip()} placeholder={tr('skipPh')} aria-label={tr('skipPh')} className="h-9 text-[0.8125rem]" />

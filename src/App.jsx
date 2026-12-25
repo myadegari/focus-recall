@@ -58,7 +58,7 @@ const useNarrow = () => {
 }
 
 export default function App() {
-  const { S, up, tr, nf, P, fmt, toggle, setPageName, ttl, quickAdd, ready } = useApp()
+  const { S, up, tr, nf, P, fmt, toggle, setPageName, ttl, quickAdd, ready, confirmAsk, answerConfirm } = useApp()
   const [view, setView] = useState(() => (S.ui?.page && VIEWS[S.ui.page]) ? S.ui.page : 'tasks')
   const [help, setHelp] = useState(false)
   const [update, setUpdate] = useState(null), [updateOpen, setUpdateOpen] = useState(false)
@@ -104,13 +104,14 @@ export default function App() {
   useEffect(() => { setPageName?.(label[view]?.text || '') }, [view, S.cfg.lang])
   const cfg = (k, v) => up(s => { s.cfg[k] = v })
   const captureOpen = () => { setCapture(true); setTimeout(() => document.querySelector('[data-capture-input]')?.focus(), 60) }
-  const KEYS = [[['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(nf), tr('kNav')], [['N'], tr('kNew')], [['T'], tr('kTheme')], [['L'], tr('kLang')], [['P'], tr('kTimer')], [['?'], tr('kHelp')]]
+  const KEYS = [[['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(nf), tr('kNav')], [['N'], tr('kNew')], [['T'], tr('kTheme')], [['L'], tr('kLang')], [['P'], tr('kTimer')], [['?'], tr('kHelp')], [['Space'], tr('kFcSpace')], [['R'], tr('kFcR')], [['Enter'], tr('kFcEnter')], [['U'], tr('kFcU')], [['1', '2', '3', '4'], tr('kFcGrade')]]
   const navKeys = Object.keys(VIEWS).filter(k => k != 'settings')
   useEffect(() => {
     const onKey = e => {
       if ((e.ctrlKey || e.metaKey) && e.code == 'KeyK') { e.preventDefault(); return setPalette(true) }
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (document.querySelector('[data-slot="dialog-content"]')) return
+      if (document.querySelector('[data-fc-review]')) return
       const typing = e.target?.closest?.('input,textarea,select,[contenteditable="true"]')
       if ((e.key == '?' || e.key == '؟') && !typing) { e.preventDefault(); return setHelp(true) }
       if (typing) return
@@ -172,7 +173,13 @@ export default function App() {
         <UpdateDialog update={update} open={updateOpen} onOpenChange={setUpdateOpen}
           onLater={u => up(s => { s.cfg.skipUpd = u.version })} />
         <ReturnDialog />
-        <Modal open={help} onOpenChange={setHelp} title={tr('shortcuts')} description={tr('shortcutsSub')}>
+        <Modal open={!!confirmAsk} onOpenChange={o => !o && answerConfirm(false)} title={confirmAsk?.title || ''} description={confirmAsk?.body || ''}>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => answerConfirm(false)} className="px-4">{tr('cancel')}</Button>
+            <Button size="sm" onClick={() => answerConfirm(true)} className="px-4">{confirmAsk?.ok || tr('done')}</Button>
+          </div>
+        </Modal>
+        <Modal open={help} onOpenChange={setHelp} title={tr('shortcuts')} description={tr('shortcutsSub')} innerClassName="max-h-[85vh] overflow-y-auto">
           <div className="mt-5 space-y-2.5">
             {KEYS.map(([keys, text]) => (<div key={text} className="flex items-center justify-between gap-3 text-sm">
               <span className="text-muted-foreground">{text}</span>
