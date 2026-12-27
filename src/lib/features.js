@@ -72,14 +72,14 @@ export function searchAll(S, q, taskTitle) {
         tab: k === periodOf(goalTab(k), today()) ? goalTab(k) : 'goals', period: k })
   const fc = S.fc, lang = S.cfg?.lang == 'fa' ? 'fa' : 'en'
   for (const d of fc?.decks || []) if (hit(d.name))
-    out.push({ kind: 'deck', id: d.id, label: d.name === 'Default' ? fcT(lang, 'defaultDeck') : d.name, sub: fcT(lang, 'decks'), view: 'fc' })
+    out.push({ kind: 'deck', id: d.id, label: d.name === 'Default' ? fcT(lang, 'defaultDeck') : d.name, sub: fcT(lang, 'decks'), view: 'review' })
   for (const n of fc?.notes || []) {
     const nt = noteTypeOf(fc, n)
     const names = nt ? fieldsOf(nt) : []
     const fields = names.map((_, i) => stripHtml(n.fields?.[i] || ''))
     const label = fields.find(Boolean) || stripHtml(n.fields?.[0] || '') || n.guid || ''
     if (hit([label, ...fields, ...(n.tags || [])].join(' ')))
-      out.push({ kind: 'fcn', id: n.id, label, sub: noteTypeLabel(nt?.name, lang), view: 'fc' })
+      out.push({ kind: 'fcn', id: n.id, label, sub: noteTypeLabel(nt?.name, lang), view: 'review' })
   }
   return out
 }

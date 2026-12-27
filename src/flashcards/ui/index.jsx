@@ -64,7 +64,7 @@ function SuccessBox({ title, sub, children, warnings, warnText }) {
   )
 }
 
-export default function Flashcards({ focus, clearFocus }) {
+export default function Flashcards({ focus, clearFocus, heading, sub }) {
   const { S, setFc, dailyBackup, nf } = useApp()
   const fc = S.fc
   const lang = S.cfg.lang == 'fa' ? 'fa' : 'en'
@@ -183,7 +183,7 @@ export default function Flashcards({ focus, clearFocus }) {
 
   return (
     <div className="pb-2">
-      <PageHeader title={T('flashcards')} sub={T('fcSub')}
+      <PageHeader title={heading || T('flashcards')} sub={sub || T('fcSub')}
         action={<Button onClick={() => setEdit({ noteId: null, deckId: fc.decks[0].id })} className="h-11 px-5">{T('addNote')}</Button>} />
 
       <Tabs value={tab} onValueChange={setTab}>

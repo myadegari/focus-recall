@@ -9,7 +9,7 @@ import { migrateGoalKeys } from './lib/periods'
 import {
   DEFAULT_LADDER, DEFAULT_CATCH_CAP, DEFAULT_FSRS, RETURN_GAP,
   normCfg, newItemFields, stepOf,
-  migrateItems, catchupQueue, planCatchup, reviewItem,
+  migrateItems, catchupQueue, reviewItem,
 } from './lib/scheduler'
 // The default ladder stays exported as INT so the older review marks keep one source.
 export const INT = DEFAULT_LADDER
@@ -83,7 +83,7 @@ const systemTheme = () => { try { return matchMedia('(prefers-color-scheme: dark
 const shape = s => {
   s = isObj(s) ? s : {}
   const sourceCfg = isObj(s.cfg) ? s.cfg : {}
-  const cfg = { theme: systemTheme(), lang: 'fa', sound: true, autostart: false, quick: true, backupAt: '',
+  const cfg = { theme: systemTheme(), lang: 'en', sound: true, autostart: false, quick: true, backupAt: '',
     catchCap: DEFAULT_CATCH_CAP, ladder: DEFAULT_LADDER.slice(), reviewMethod: 'fsrs',
     fsrs: { ...DEFAULT_FSRS, weights: null }, firstReviewDelayDays: 1,
     lastSeen: '', returnAt: '', returnDays: 0, ...sourceCfg }
@@ -365,37 +365,11 @@ export function AppProvider({ children }) {
     ;[880, 1100, 1320].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), a = n + i * .25; o.frequency.value = f; o.connect(g); g.connect(c.destination)
       g.gain.setValueAtTime(.001, a); g.gain.exponentialRampToValueAtTime(.3, a + .02); g.gain.exponentialRampToValueAtTime(.001, a + .3); o.start(a); o.stop(a + .32) }) } catch {} }
   const notify = (title, body) => { beep(); toast?.toast({ title, description: body }) }
-  // Auto-import: each study item has one due review task, created when its dueDate arrives.
-  // Overdue reviews are capped per day and the rest is spread over the next days (nothing is dropped).
+  // Phase 1 retires automatic review tasks. Memory reviews will move to a
+  // dedicated queue; legacy task rows are left untouched for export/history.
   const syncNow = () => {
     const n = structuredClone(sref.current), d = today()
-    const cfg = normCfg(n.cfg), cap = cfg.catchCap
-    const cu = n.catchup || { day: '', n: 0 }, doneToday = cu.day == d ? (+cu.n || 0) : 0
-    const returnEnd = n.cfg.returnAt && +n.cfg.returnDays > 0 ? addDays(n.cfg.returnAt, +n.cfg.returnDays) : ''
-    const spreadDays = returnEnd && n.cfg.returnAt <= d && d < returnEnd ? Math.max(1, diff(returnEnd, d)) : 0
-    const queue = catchupQueue(n, d, cfg)
-    const planned = planCatchup(queue, d, { cap, doneToday, spreadDays })
-    const dayOf = new Map(planned.map(r => [r.item.id, r.day]))
-    const want = new Map()
-    for (const it of n.items || []) {
-      if (!it || !it.due || it.due > d) continue
-      const id = `rev-${it.id}`
-      want.set(id, { id, title: '', q: 'do', due: dayOf.get(it.id) || d, src: 'review', item: it.id, done: false })
-    }
-    let changed = 0, dueNow = 0
-    const beforeLen = n.tasks.length
-    // Open review tasks exist only for the current cycle. A finished review task is kept
-    // as history while the item is not due, but once the next cycle starts it is replaced
-    // by a fresh open task. Its existence must never block the next review forever.
-    n.tasks = n.tasks.filter(t => t.src != 'review' || (t.done ? !want.has(t.id) : want.has(t.id)))
-    if (n.tasks.length != beforeLen) changed++
-    for (const [id, task] of want) {
-      const ex = n.tasks.find(t => t.id == id && !t.done)
-      if (ex) { if (ex.due != task.due) { ex.due = task.due; changed++ } }
-      else {
-        n.tasks.push(task); changed++; if (task.due <= d) dueNow++
-      }
-    }
+    let changed = 0
     // Freeze the task names/statuses of each finished day. History must not
     // change just because a task is renamed, reopened or deleted later.
     for (const [k, p] of Object.entries(n.plan || {})) {
@@ -409,7 +383,7 @@ export function AppProvider({ children }) {
       changed++
     }
     if (changed) commit(n, true)
-    return dueNow }
+    return 0 }
   // ---- Pomodoro ----
   const dur = m => sref.current.pomo[m] * 60
   const [P, setP] = useState({ m: 'f', run: false, left: S.pomo.f * 60, task: '', n: 0 }), pref = useRef(P); pref.current = P

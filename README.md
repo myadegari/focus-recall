@@ -4,34 +4,30 @@
 
 **فارسی** | [English](#english)
 
-اپلیکیشن دسکتاپ برای مدیریت کارها، عادت‌ها، اهداف، مطالعه با مرور فاصله‌دار و تمرکز (پومودورو).
+اپلیکیشن دسکتاپ برای خودآموزی و آمادگی IELTS؛ در حال حرکت از ابزار بهره‌وری به سیستم یادگیری و مرور فاصله‌دار. این نسخه هستهٔ ناوبری و مرور را بازچینی می‌کند و موتورهای تمرین IELTS در فازهای بعدی اضافه می‌شوند.
 
 ![Focus Recall](logo.png)
 
 ## امکانات
 
-- **امروز:** جریان روز در یک نگاه؛ تسک‌های امروز، مرورهای عقب‌افتاده و مرورهای امروز جدا از هم دیده می‌شوند.
-- **عادت‌ها:** کارهای روزانه و برنامهٔ صبح و عصر.
-- **تسک‌ها:** فهرست و برد (انجام‌نشده، در حال انجام، انجام‌شده)، اولویت، تاریخ، تکرار، زیرکارها، برچسب و جست‌وجو.
-- **اهداف:** هدف‌های هفتگی و مرور دوره‌ای آن‌ها.
-- **مطالعه و مرور:** کتابخانه و کتاب‌ها؛ هر مطالعه با FSRS (پیش‌فرض) یا نردبان قابل تنظیم (پیش‌فرض ۱، ۳، ۷، ۱۴، ۳۰، ۶۰، ۱۲۰ و ۲۴۰ روز) مرور می‌شود. مرورهای عقب‌افتاده سقف روزانه دارند و مرورهای امروز سقف ندارند.
-- **فلش‌کارت‌ها:** دسته‌ها و گروه‌ها، مرور روزانه با FSRS، ورود و خروجی Anki (`.apkg` و متن)، نوع‌های Cloze و Type-in-the-answer، جست‌وجو و ویرایش یادداشت‌ها.
-- **تمرکز:** تایمر پومودورو با زمان‌های قابل تنظیم و ثبت جلسه‌ها.
-- **تاریخچه:** گزارش کارها، برنامه، تمرکز، مطالعه و اهداف در دوره‌های مختلف.
-- **تنظیمات:** تم روشن و تیره، زبان فارسی و انگلیسی، شروع خودکار با ویندوز، میان‌بر ثبت سریع و پشتیبان‌گیری.
+- **امروز:** مرورهای سررسید و وضعیت فعلی مطالعه.
+- **تمرین:** محل تمرین‌های Reading، Listening، Writing و Speaking در فازهای بعدی.
+- **مرور:** کارت‌های حافظه و مرور روزانهٔ FSRS.
+- **برنامه:** برنامهٔ مطالعه و آزمون‌های آزمایشی.
+- **پیشرفت:** نتیجه‌ها، نقاط قوت و آمادگی IELTS.
+- **کتابخانه:** محل آزمون‌ها، متن‌ها، PDF/EPUB، صوت و منابع مطالعه.
+- **تنظیمات:** تم روشن و تیره، زبان انگلیسی (پیش‌فرض) و فارسی، شروع خودکار با ویندوز و پشتیبان‌گیری.
+- **داده‌های قدیمی:** تسک‌ها، عادت‌ها، اهداف، کتاب‌ها و یادداشت‌های نسخه‌های قبلی حذف نمی‌شوند؛ از ناوبری جدید پنهان‌اند و در خروجی JSON باقی می‌مانند.
 
 ## میان‌برها
 
 | کلید | کار |
 | --- | --- |
-| `1` تا `8` | رفتن به صفحه‌ها |
-| `N` | کار تازه |
+| `1` تا `6` | رفتن به صفحه‌ها |
 | `T` | عوض کردن تم |
 | `L` | عوض کردن زبان |
-| `P` | شروع و توقف تایمر در صفحهٔ تمرکز |
 | `?` | راهنمای میان‌برها |
 | `Ctrl + K` | جست‌وجوی همه‌چیز |
-| `Ctrl + Shift + Space` | ثبت سریع کار (وقتی روشن باشد) |
 
 ## نصب و اجرا
 
@@ -55,7 +51,7 @@ npm run build   # ساخت نسخهٔ وب
 
 `%APPDATA%\com.focusrecall.app\focus-recall.db`
 
-در اولین اجرا، اگر فایل نسخهٔ قدیمی در `%APPDATA%\Focus Recall` باشد، به جای تازه کپی می‌شود. هر روز یک پشتیبان خودکار هم گرفته می‌شود. از تنظیمات می‌توانید فایل پشتیبان JSON بگیرید یا برگردانید. زبان پیش‌فرض فارسی (راست‌به‌چپ) است.
+در اولین اجرا، اگر فایل نسخهٔ قدیمی در `%APPDATA%\Focus Recall` باشد، به جای تازه کپی می‌شود. هر روز یک پشتیبان خودکار هم گرفته می‌شود. از تنظیمات می‌توانید فایل پشتیبان JSON بگیرید یا برگردانید. زبان پیش‌فرض انگلیسی (چپ‌به‌راست) است؛ فارسی از تنظیمات در دسترس است.
 
 ## ساخت با GitHub Actions
 
@@ -76,32 +72,28 @@ React 18، Tailwind CSS v4، کامپوننت‌های shadcn/ui، Framer Motion
 
 ## English
 
-Desktop app for tasks, habits, goals, spaced-repetition reading, and focus (Pomodoro).
+Desktop app for self-study and IELTS preparation, moving from a productivity tool to a learning and spaced-repetition system. This version reshapes the navigation and review foundation; the IELTS practice engines arrive in later phases.
 
 ### Features
 
-- **Today:** the day stream at a glance. Today's tasks, late reviews, and today's reviews are shown separately.
-- **Habits:** daily routines and morning/evening plans.
-- **Tasks:** list and board views (to do, doing, done), priority, due date, repeat, subtasks, labels, and search.
-- **Goals:** weekly goals and periodic reviews.
-- **Reading & recall:** a library of books. Each reading item is reviewed with FSRS (default) or an editable ladder (default 1, 3, 7, 14, 30, 60, 120, and 240 days). Late reviews have a daily cap; today's reviews have no cap.
-- **Flashcards:** decks and groups, daily FSRS review, Anki import/export (`.apkg` and text), Cloze and type-in-the-answer note types, browse and edit notes.
-- **Focus:** a Pomodoro timer with adjustable durations and a session log.
-- **History:** reports for tasks, plans, focus, reading, and goals over different periods.
-- **Settings:** light and dark theme, Persian and English, start with Windows, quick-capture shortcut, and backups.
+- **Today:** due memory reviews and the current study state.
+- **Practice:** the home for Reading, Listening, Writing, and Speaking practice in later phases.
+- **Review:** memory cards and daily FSRS review.
+- **Plan:** the study plan and mock-test schedule.
+- **Progress:** results, strengths, and IELTS readiness.
+- **Library:** tests, passages, PDFs/EPUBs, audio, and study resources.
+- **Settings:** light/dark theme, English (default) and Persian, start with Windows, and backups.
+- **Legacy data:** tasks, habits, goals, books, and notes from earlier versions are preserved, hidden from the new navigation, and included in JSON export.
 
 ### Shortcuts
 
 | Key | Action |
 | --- | --- |
-| `1` to `8` | Go to a page |
-| `N` | New task |
+| `1` to `6` | Go to a page |
 | `T` | Toggle theme |
 | `L` | Toggle language |
-| `P` | Start or pause the timer on the Focus page |
 | `?` | Shortcut help |
 | `Ctrl + K` | Search everything |
-| `Ctrl + Shift + Space` | Quick capture (when enabled) |
 
 ### Run and build
 
@@ -125,7 +117,7 @@ All data stays on your computer in one SQLite file:
 
 `%APPDATA%\com.focusrecall.app\focus-recall.db`
 
-On first launch, the app copies the file from the old location (`%APPDATA%\Focus Recall`) if it exists. A daily backup is kept. Settings can export or import a JSON backup. The default language is Persian (right-to-left).
+On first launch, the app copies the file from the old location (`%APPDATA%\Focus Recall`) if it exists. A daily backup is kept. Settings can export or import a JSON backup. The default language is English (left-to-right); Persian is available in Settings.
 
 ### Build with GitHub Actions
 

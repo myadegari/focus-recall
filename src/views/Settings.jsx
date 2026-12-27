@@ -1,10 +1,9 @@
 // Everything the app can be told: its look, its files, its keys.
 // One row per choice, grouped by what the choice is about.
 import { useEffect, useState } from 'react'
-import { useApp, today } from '../store'
-import { normCfg, reconcileWithLadder, switchMethodItems, FSRS_PRESETS, reviewLogCount, canOptimize, OPTIMIZE_AT, RETENTION_MIN, RETENTION_MAX } from '../lib/scheduler'
+import { useApp } from '../store'
+import { normCfg, FSRS_PRESETS, reviewLogCount, canOptimize, OPTIMIZE_AT, RETENTION_MIN, RETENTION_MAX } from '../lib/scheduler'
 import { optimizerSequences, optimizeFsrs } from '../lib/scheduler/optimizer'
-import Modal from '../components/Modal'
 import { Button, Card, PageHeader, Chip, cn, Switch, Input, Bar } from '../ui'
 import { KeyboardIcon } from '../components/icons/keyboard'
 import { DownloadIcon } from '../components/icons/download'
@@ -20,13 +19,12 @@ const Title = ({ children, sub }) => (
 
 export default function Settings({ onShortcuts, onCheckUpdate }) {
   const { S, up, tr, nf, fd, exportData, importData, restoreBackup, syncNow } = useApp()
-  const [msg, setMsg] = useState(''), [quickOn, setQuickOn] = useState(null), [autoOn, setAutoOn] = useState(null), [backupAt, setBackupAt] = useState(null)
+  const [msg, setMsg] = useState(''), [autoOn, setAutoOn] = useState(null), [backupAt, setBackupAt] = useState(null)
   const [checking, setChecking] = useState(false), [upMsg, setUpMsg] = useState('')
-  const [pendingMethod, setPendingMethod] = useState(null), [methodMsg, setMethodMsg] = useState('')
   const [optBusy, setOptBusy] = useState(false), [optMsg, setOptMsg] = useState('')
   const [bad, setBad] = useState('')
   // Clear old success and error lines when a new action starts.
-  const clearMsgs = () => { setMsg(''); setMethodMsg(''); setOptMsg('') }
+  const clearMsgs = () => { setMsg(''); setOptMsg('') }
   const checkUpdates = async () => {
     clearMsgs(); setChecking(true); setUpMsg('')
     const r = await onCheckUpdate?.({ manual: true })
@@ -35,17 +33,9 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
     else if (r == 'error') setUpMsg(tr('updOffline'))
     else if (r == 'off') setUpMsg(tr('updDesktop'))
   }
-  const refreshQuick = () => window.api?.quickCaptureInfo?.().then(r => setQuickOn(!!r?.on)).catch(() => {})
   const refreshAuto = () => window.api?.autostartInfo?.().then(r => setAutoOn(r?.ok ? !!r.on : null)).catch(() => {})
   const refreshBackup = () => window.api?.db?.backupInfo?.().then(r => setBackupAt(r?.ok ? r.at : null)).catch(() => {})
-  useEffect(() => { refreshQuick(); refreshAuto(); refreshBackup(); const id = setInterval(() => { refreshQuick(); refreshAuto(); refreshBackup() }, 30000); return () => clearInterval(id) }, [])
-  const toggleQuick = async next => {
-    clearMsgs()
-    if (!window.api?.setQuickCapture) { cfg('quick', next); setQuickOn(next); return }
-    cfg('quick', next)
-    const r = await window.api?.setQuickCapture?.(next)
-    setQuickOn(r?.ok ? next : !!S.cfg.quick)
-    if (!r?.ok) setMsg(tr('qcFail')) }
+  useEffect(() => { refreshAuto(); refreshBackup(); const id = setInterval(() => { refreshAuto(); refreshBackup() }, 30000); return () => clearInterval(id) }, [])
   const toggleAuto = async next => {
     clearMsgs()
     if (!window.api?.setAutostart) { cfg('autostart', next); setAutoOn(next); return }
@@ -72,32 +62,10 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
     } catch { setOptMsg(tr('optFail')) }
     setOptBusy(false)
   }
-  const chooseMethod = m => { if (m == rc.reviewMethod) return; clearMsgs(); setPendingMethod(m) }
-  const applyMethod = () => { const m = pendingMethod; if (!m) return
-    clearMsgs()
-    up(s => {
-      const c = normCfg(s.cfg)
-      s.items = switchMethodItems(s.items || [], s.reviewLog || [], m, { ...s.cfg, reviewMethod: m })
-      s.cfg.reviewMethod = m; s.cfg.fsrs = c.fsrs; s.cfg.ladder = c.ladder
-      s.cfg.firstReviewDelayDays = c.firstReviewDelayDays; s.cfg.catchCap = c.catchCap
-    })
-    syncNow(); setPendingMethod(null); setMethodMsg(tr('methodSwitched')) }
   const dark = S.cfg.theme == 'dark', sound = !!S.cfg.sound
   const doRestore = async () => { clearMsgs(); if (await restoreBackup()) setMsg(tr('bakDone')) }
   // Review settings are checked before they are saved: a bad value is ignored and the field shows the old one.
   const toEnDigits = s => String(s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.').replace(/٬/g, '')
-  const saveLadder = (e) => { const nums = e.target.value.split(/[،,\s]+/).map(x => parseInt(toEnDigits(x), 10)).filter(n => Number.isFinite(n) && n > 0)
-    const clean = [...new Set(nums)].sort((a, b) => a - b)
-    if (clean.length && clean.length <= 12 && clean.every(n => n >= 1 && n <= 3650)) {
-      if (clean.join(',') != rc.ladder.join(',')) {
-        const items = reconcileWithLadder(S.items, rc.ladder, clean, today())
-        // One save for both: the new ladder and the items that depend on it.
-        up(s => { s.cfg.ladder = clean; s.items = items })
-        syncNow()
-      }
-      e.target.value = clean.join(', ')
-      if (bad == 'ladder') setBad('')
-    } else { e.target.value = rc.ladder.join(', '); setBad('ladder') } }
   const saveRetention = (e) => { const n = parseFloat(toEnDigits(e.target.value).replace(',', '.'))
     if (Number.isFinite(n) && n >= RETENTION_MIN && n <= RETENTION_MAX) {
       const v = Math.round(n * 100) / 100
@@ -145,64 +113,40 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
           <p className={group}>{tr('grpStartup')}</p>
           <Card className="divide-y divide-border/60">
             <Row><Title>{tr('startAtLogin')}</Title><Switch checked={autoOn == null ? !!S.cfg.autostart : autoOn} onCheckedChange={toggleAuto} aria-label={tr('startAtLogin')} /></Row>
-            <Row>
-              <Title sub={`${tr('qcKey')} · ${tr('cronCapture')}`}>{tr('quickCapture')}</Title>
-              <Switch checked={quickOn == null ? !!S.cfg.quick : quickOn} onCheckedChange={toggleQuick} aria-label={tr('quickCapture')} />
-            </Row>
           </Card>
         </section>
         <section>
           <p className={group}>{tr('grpReview')}</p>
           <Card className="divide-y divide-border/60">
             <Row>
-              <Title sub={tr('reviewMethodHint')}>{tr('reviewMethod')}</Title>
-              <span className="flex shrink-0 gap-1.5" role="group" aria-label={tr('reviewMethod')}>
-                <Chip active={rc.reviewMethod == 'fsrs'} onClick={() => chooseMethod('fsrs')} title={tr('methodFsrsSub')}>{tr('methodFsrs')}</Chip>
-                <Chip active={rc.reviewMethod == 'ladder'} onClick={() => chooseMethod('ladder')} title={tr('methodLadderSub')}>{tr('methodLadder')}</Chip>
-              </span>
+              <Title sub={tr('intensityHint')}>{tr('intensity')}</Title>
             </Row>
-            <p className="px-4 pb-3 text-[0.75rem] leading-relaxed text-muted-foreground">{tr(rc.reviewMethod == 'fsrs' ? 'methodFsrsSub' : 'methodLadderSub')}</p>
-            {rc.reviewMethod == 'fsrs' ? (<>
-              <Row>
-                <Title sub={tr('intensityHint')}>{tr('intensity')}</Title>
-              </Row>
-              <div className="grid grid-cols-1 gap-2 px-4 pb-4 sm:grid-cols-3" role="group" aria-label={tr('intensity')}>
-                {FSRS_PRESETS.map(p => <button key={p.key} type="button" onClick={() => setFsrs({ requestRetention: p.retention })}
-                  aria-pressed={rc.fsrs.requestRetention == p.retention} title={tr(p.sub)}
-                  className={cn('rounded-[12px] border px-3 py-2.5 text-start transition-colors', rc.fsrs.requestRetention == p.retention ? 'border-primary bg-primary/10' : 'border-border/70 hover:bg-accent/50')}>
-                  <span className="block text-[0.8125rem] font-medium">{tr(p.label)}</span>
-                  <span className="mt-0.5 block text-[0.6875rem] leading-relaxed text-muted-foreground">{tr(p.sub)}</span>
-                </button>)}
+            <div className="grid grid-cols-1 gap-2 px-4 pb-4 sm:grid-cols-3" role="group" aria-label={tr('intensity')}>
+              {FSRS_PRESETS.map(p => <button key={p.key} type="button" onClick={() => setFsrs({ requestRetention: p.retention })}
+                aria-pressed={rc.fsrs.requestRetention == p.retention} title={tr(p.sub)}
+                className={cn('rounded-[12px] border px-3 py-2.5 text-start transition-colors', rc.fsrs.requestRetention == p.retention ? 'border-primary bg-primary/10' : 'border-border/70 hover:bg-accent/50')}>
+                <span className="block text-[0.8125rem] font-medium">{tr(p.label)}</span>
+                <span className="mt-0.5 block text-[0.6875rem] leading-relaxed text-muted-foreground">{tr(p.sub)}</span>
+              </button>)}
+            </div>
+            <Row>
+              <Title sub={tr('retentionHint')}>{tr('retention')}</Title>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Input key={'ret:' + rc.fsrs.requestRetention} inputMode="decimal" defaultValue={nf(rc.fsrs.requestRetention)} aria-label={tr('retention')}
+                  onBlur={saveRetention}
+                  className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
+                {bad == 'retention' && <span role="status" className="max-w-40 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
               </div>
-              <Row>
-                <Title sub={tr('retentionHint')}>{tr('retention')}</Title>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <Input key={'ret:' + rc.fsrs.requestRetention} inputMode="decimal" defaultValue={nf(rc.fsrs.requestRetention)} aria-label={tr('retention')}
-                    onBlur={saveRetention}
-                    className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
-                  {bad == 'retention' && <span role="status" className="max-w-40 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
-                </div>
-              </Row>
-              <Row>
-                <Title sub={tr('maxIntervalHint')}>{tr('maxInterval')}</Title>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <Input key={'mx:' + rc.fsrs.maximumInterval} inputMode="numeric" defaultValue={nf(rc.fsrs.maximumInterval)} aria-label={tr('maxInterval')}
-                    onBlur={saveMaxInterval}
-                    className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
-                  {bad == 'maxInterval' && <span role="status" className="max-w-40 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
-                </div>
-              </Row>
-            </>) : (
-              <Row>
-                <Title sub={tr('ladderHint')}>{tr('ladderLabel')}</Title>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <Input key={'ladder:' + rc.ladder.join(',')} defaultValue={rc.ladder.join(', ')} aria-label={tr('ladderLabel')}
-                    onBlur={saveLadder}
-                    className="h-9 w-44 text-[0.8125rem] tabular-nums" />
-                  {bad == 'ladder' && <span role="status" className="max-w-44 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
-                </div>
-              </Row>
-            )}
+            </Row>
+            <Row>
+              <Title sub={tr('maxIntervalHint')}>{tr('maxInterval')}</Title>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Input key={'mx:' + rc.fsrs.maximumInterval} inputMode="numeric" defaultValue={nf(rc.fsrs.maximumInterval)} aria-label={tr('maxInterval')}
+                  onBlur={saveMaxInterval}
+                  className="h-9 w-20 text-center text-[0.8125rem] tabular-nums" />
+                {bad == 'maxInterval' && <span role="status" className="max-w-40 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
+              </div>
+            </Row>
             <Row>
               <Title sub={tr('firstDelayHint')}>{tr('firstDelay')}</Title>
               <div className="flex shrink-0 flex-col items-end gap-1">
@@ -221,27 +165,24 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
                 {bad == 'catchCap' && <span role="status" className="max-w-40 text-end text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
               </div>
             </Row>
-            {rc.reviewMethod == 'fsrs' && (<>
-              <Row>
-                <Title sub={tr('optimizerHint')}>{tr('optimizer')}</Title>
-                <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(Math.min(logCount, OPTIMIZE_AT))}/{nf(OPTIMIZE_AT)}</span>
-              </Row>
-              <div className="px-4 pb-4">
-                <Bar value={Math.min(100, logCount / OPTIMIZE_AT * 100)} className="h-1.5" />
-                <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">{canOpt ? tr('optReadySub') : tr('optimizerNeed').replace('{n}', nf(OPTIMIZE_AT - logCount)).replace('{c}', nf(logCount))}</p>
-                {rc.fsrs.weights && (
-                  <p className="mt-2 text-[0.75rem] leading-relaxed text-success">{tr('optSaved')}
-                    {rc.fsrs.optimizedAt ? ' · ' + tr('optSavedAt').replace('{d}', fd(rc.fsrs.optimizedAt.slice(0, 10))) : ''}</p>)}
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                  <Button size="sm" variant="outline" disabled={!canOpt || optBusy} onClick={optimizeNow}>{optBusy ? tr('optBtnBusy') : tr('optimizerBtn')}</Button>
-                  {!!rc.fsrs.weights && !optBusy && (
-                    <Button size="sm" variant="ghost" onClick={() => { clearMsgs(); setFsrs({ weights: null, optimizedAt: '' }); setOptMsg(tr('optResetDone')) }}>{tr('optReset')}</Button>)}
-                </div>
-                {!!optMsg && <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground" aria-live="polite">{optMsg}</p>}
+            <Row>
+              <Title sub={tr('optimizerHint')}>{tr('optimizer')}</Title>
+              <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(Math.min(logCount, OPTIMIZE_AT))}/{nf(OPTIMIZE_AT)}</span>
+            </Row>
+            <div className="px-4 pb-4">
+              <Bar value={Math.min(100, logCount / OPTIMIZE_AT * 100)} className="h-1.5" />
+              <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">{canOpt ? tr('optReadySub') : tr('optimizerNeed').replace('{n}', nf(OPTIMIZE_AT - logCount)).replace('{c}', nf(logCount))}</p>
+              {rc.fsrs.weights && (
+                <p className="mt-2 text-[0.75rem] leading-relaxed text-success">{tr('optSaved')}
+                  {rc.fsrs.optimizedAt ? ' · ' + tr('optSavedAt').replace('{d}', fd(rc.fsrs.optimizedAt.slice(0, 10))) : ''}</p>)}
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="outline" disabled={!canOpt || optBusy} onClick={optimizeNow}>{optBusy ? tr('optBtnBusy') : tr('optimizerBtn')}</Button>
+                {!!rc.fsrs.weights && !optBusy && (
+                  <Button size="sm" variant="ghost" onClick={() => { clearMsgs(); setFsrs({ weights: null, optimizedAt: '' }); setOptMsg(tr('optResetDone')) }}>{tr('optReset')}</Button>)}
               </div>
-            </>)}
+              {!!optMsg && <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground" aria-live="polite">{optMsg}</p>}
+            </div>
           </Card>
-          {!!methodMsg && <p className="mt-2 px-1 text-[0.75rem] text-success">{methodMsg}</p>}
         </section>
         <section>
           <p className={group}>{tr('grpData')}</p>
@@ -258,6 +199,7 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
               <Title sub={`${tr('lastBackup')}: ${(backupAt || S.cfg.backupAt) ? fd(backupAt || S.cfg.backupAt) : tr('never')}`}>{tr('grpBackup')}</Title>
               <Button size="sm" variant="outline" className="shrink-0" onClick={doRestore}>{tr('restoreBackup')}</Button>
             </Row>
+            <p className="px-4 py-3 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('legacyDataNote')}</p>
             {!!msg && <p className="px-4 py-3 text-[0.8125rem] text-success">{msg}</p>}
           </Card>
         </section>
@@ -278,13 +220,6 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
           </Card>
         </section>
       </div>
-      <Modal open={!!pendingMethod} onOpenChange={o => { if (!o) setPendingMethod(null) }}
-        title={tr('methodConfirmTitle')} description={tr('methodConfirmBody')}>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setPendingMethod(null)}>{tr('cancel')}</Button>
-          <Button size="sm" onClick={applyMethod}>{tr('switchOk')}</Button>
-        </div>
-      </Modal>
     </div>
   )
 }

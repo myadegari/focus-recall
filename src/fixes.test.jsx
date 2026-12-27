@@ -36,11 +36,11 @@ describe('review task lifecycle', () => {
     act(() => api.setStatus('rev-i1', 'done'))
     expect(api.S.tasks.find(t => t.id == 'rev-i1')).toMatchObject({ done: false })
   })
-  it('replaces a finished review task when the item is due again', () => {
+  it('does not recreate review tasks after a legacy task is finished', () => {
     seed({ doneTask: true })
     mount()
     const open = api.S.tasks.filter(t => t.src == 'review' && t.item == 'i1' && !t.done)
-    expect(open).toHaveLength(1)
+    expect(open).toHaveLength(0)
   })
 })
 
