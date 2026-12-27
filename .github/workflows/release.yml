@@ -62,6 +62,7 @@ jobs:
       # Builds the NSIS installer, signs it with the updater key, creates the release,
       # and writes latest.json so installed apps can find the next version.
       - name: Build, sign, and publish
+        id: tauri
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -80,9 +81,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
+          RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
         run: |
+          test -n "$RELEASE_ID"
           gh release download "$TAG" --pattern latest.json --output latest.json --clobber
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          # Draft releases are not returned by releases/tags/{tag}; use the
+          # release id that tauri-action created.
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
           PREV=$(gh release list --limit 20 --json tagName --jq "[.[] | select(.tagName != \"$TAG\")][0].tagName")
           if [ -n "$PREV" ]; then
             gh api "repos/$GITHUB_REPOSITORY/compare/$PREV...$TAG" > compare.json
