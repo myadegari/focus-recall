@@ -159,7 +159,6 @@ describe('Anki minute learning steps', () => {
   it('counts a learning card today, keeps it after midnight, and waits until tomorrow if its step crosses midnight', () => {
     const fc = fcWith(mkCard(1))
     const good = gradeCard(fc, 1, 3, {}, NOW)
-    const c = good.fc.cards[0]
     // Still waiting a few minutes later: counted as learning and kept in the session last.
     const q = queueFor(good.fc, null, {}, plus(NOW, 60000))
     expect(q.counts).toMatchObject({ learning: 1, new: 0, review: 0 })

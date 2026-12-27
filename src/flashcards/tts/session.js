@@ -28,7 +28,7 @@ export class TtsPlayer {
       if (my !== this.run) return played
       const it = list[i]
       if (onItem) { try { onItem(i) } catch {} }
-      let ok = false
+      let ok
       try {
         ok = await this.engine.speak(it.text, { lang: it.lang || 'en-US', rate: it.rate || 0.8, voice })
       } catch (e) {

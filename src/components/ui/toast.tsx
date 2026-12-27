@@ -31,6 +31,7 @@ export interface ToastProviderProps {
 export function ToastProvider({ children, max = 3, position = "bottom-start" }: ToastProviderProps) {
   const [items, setItems] = React.useState<Toast[]>([]);
   const timers = React.useRef(new Map<number, number>());
+  const en = typeof document !== "undefined" && document.documentElement.lang === "en";
 
   const dismiss = React.useCallback((id: number) => {
     setItems((l) => l.filter((t) => t.id !== id));
@@ -68,7 +69,7 @@ export function ToastProvider({ children, max = 3, position = "bottom-start" }: 
         </AnimatePresence>
         {items.length > 1 && (
           <button type="button" onClick={dismissAll} className="pointer-events-auto self-end rounded-md px-2 py-1 text-[0.75rem] text-muted-foreground hover:text-foreground">
-            بستن همه ({fa(items.length)})
+            {en ? `Dismiss all (${items.length})` : `بستن همه (${fa(items.length)})`}
           </button>
         )}
       </div>
@@ -92,6 +93,7 @@ const icons = { default: InfoIcon, success: CheckIcon, error: AlertIcon };
 /** اعلان. The card itself; rendered by the provider, exported for previews. */
 export function ToastCard({ toast, onClose, className }: { toast: Omit<Toast, "id">; onClose?: () => void; className?: string }) {
   const Icon = icons[toast.variant ?? "default"];
+  const en = typeof document !== "undefined" && document.documentElement.lang === "en";
   return (
     <div
       role="status"
@@ -114,7 +116,7 @@ export function ToastCard({ toast, onClose, className }: { toast: Omit<Toast, "i
         </button>
       )}
       {onClose && (
-        <button type="button" aria-label="بستن" onClick={onClose} className="-me-1 cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground">
+        <button type="button" aria-label={en ? "Dismiss" : "بستن"} onClick={onClose} className="-me-1 cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground">
           <XIcon className="size-3.5" />
         </button>
       )}

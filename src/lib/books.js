@@ -41,4 +41,4 @@ export const pickedTitle = (b, unit, tr, nf) => { const l = b && leafOf(b, unit)
 export const genUnits = (count, pages = 0, parts = 0, start = 1) =>
   Array.from({ length: Math.max(0, Math.min(1000, count | 0)) }, (_, i) => ({
     id: uid(), no: start + i, title: '', pages: Math.max(0, pages | 0),
-    parts: Math.max(0, parts | 0) ? Array.from({ length: parts | 0 }, (_, j) => ({ id: uid(), no: j + 1, title: '', pages: 0 })) : [] }))
+    parts: Math.max(0, parts | 0) ? Array.from({ length: Math.max(0, Math.min(100, parts | 0)) }, (_, j) => ({ id: uid(), no: j + 1, title: '', pages: 0 })) : [] }))

@@ -2,9 +2,7 @@
 //   speak(text, { lang, rate, voice }) -> Promise<boolean>
 //   stop()
 //   listVoices() -> [{ name, lang, voiceURI, localService, default }]
-// The first engine uses Web Speech (speechSynthesis). A future offline neural
-// engine (for example Piper) only has to implement the same three methods and
-// be returned by createEngine(kind) below.
+// The engine uses Web Speech (speechSynthesis).
 
 const norm = l => String(l || '').replace(/_/g, '-').toLowerCase()
 
@@ -80,18 +78,5 @@ export class WebSpeechEngine {
   }
 }
 
-// Placeholder for a future offline neural engine (Piper): same interface, not implemented yet.
-export class PiperEngine {
-  constructor() { this.kind = 'piper' }
-  available() { return false }
-  listVoices() { return [] }
-  stop() {}
-  speak() { return Promise.resolve(false) }
-}
-
-export function createEngine(kind = 'web-speech', opts = {}) {
-  return kind === 'piper' ? new PiperEngine(opts) : new WebSpeechEngine(opts)
-}
-
 let shared = null
-export const defaultEngine = () => (shared || (shared = createEngine('web-speech')))
+export const defaultEngine = () => (shared || (shared = new WebSpeechEngine()))

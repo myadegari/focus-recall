@@ -373,7 +373,7 @@ const dayOfLog = l => {
 
 // Small stats block on the Reading page: today's count, 30-day success rate
 // (Good/Easy), and a 7-day load forecast in FSRS mode only.
-export function reviewStats(S, today, now = new Date()) {
+export function reviewStats(S, today) {
   const c = normCfg(S?.cfg)
   const logs = Array.isArray(S?.reviewLog) ? S.reviewLog : []
   const start = addDaysISO(today, -29)

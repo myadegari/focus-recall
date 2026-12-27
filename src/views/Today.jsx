@@ -21,7 +21,7 @@ export default function Today({ goto }) {
   const { S, up, tr, nf, num, ttl, fd, setStatus, syncNow } = useApp(), [skipDraft, setSkipDraft] = useState(''), [changing, setChanging] = useState(false)
   const toast = useOptionalToast(), [add, setAdd] = useState(null)
   const [newTitle, setNewTitle] = useState(''), [qd, setQd] = useState('drop'), [tagP, setTagP] = useState(''), [bkP, setBkP] = useState(''), [unP, setUnP] = useState('')
-  const d = today(), p = S.plan[d] || {}, open = S.tasks.filter(t => !t.done)
+  const d = today(), p = S.plan[d] || {}, open = S.tasks.filter(t => !t.done && !t.src)
   const stream = dayStream(S, d)
   const streamLabel = e => e.kind == 'late' ? tr('lateRev') : e.kind == 'today' ? tr('dueToday') : e.kind == 'focus' ? tr('streamFocus') : e.kind == 'routine' ? e.routine.text : ttl(e.task)
   const streamSub = e => e.kind == 'late' || e.kind == 'today' ? '' : e.kind == 'focus' ? nf(e.min) + ' ' + tr('streamMin') + (e.task ? ' · ' + e.task.title : '') : e.task && e.task.due && e.cat == 'due' ? fd(e.task.due) : ''
@@ -31,24 +31,20 @@ export default function Today({ goto }) {
   const frog = find(p.frog), mits = (p.mits || []).map(find), picked = mits.filter(Boolean)
   const left = picked.filter(t => !t.done).length, est = picked.filter(t => !t.done).reduce((a, t) => a + (t.est || 0), 0), doneN = picked.filter(t => t.done).length
   const setPlan = patch => up(s => { s.plan[d] = { ...(s.plan[d] || {}), ...patch } })
-  const setSlot = (i, id) => { const next = [...(p.mits || ['', '', ''])]; next[i] = id == 'none' ? '' : id; setPlan({ mits: next }) }
+  const setFrog = id => setPlan({ frog: id, mits: [...(p.mits || ['', '', ''])].map(x => x == id ? '' : x) })
+  const setSlot = (i, id) => { const next = [...(p.mits || ['', '', ''])].map(x => x == id ? '' : x); next[i] = id == 'none' ? '' : id
+    setPlan({ mits: next, ...(id && id != 'none' && p.frog == id ? { frog: '' } : {}) }) }
   const setEst = (id, v) => up(s => { const t = s.tasks.find(x => x.id == id); if (t) t.est = num(v) })
   const addReading = t => { const id = uid()
     up(s => { const when = today(); s.items.push({ id, title: t.title, date: when, ...newItemFields(when, s.cfg) }) }); syncNow()
     toast?.toast({ title: tr('readAdded'), description: tr('readAddedSub') }) }
   const addTask = payload => { if (!payload?.title) return
     const id = uid(); up(s => { s.tasks.push({ id, title: payload.title, q: payload.q || 'drop', due: '', src: '', done: false, tag: payload.tag || '', book: payload.book || '', unit: payload.unit || '' }) })
-    if (add === 'frog') { setPlan({ frog: id }); setChanging(false) } else setSlot(add, id)
+    if (add === 'frog') { setFrog(id); setChanging(false) } else setSlot(add, id)
     setAdd(null); setQd('drop'); setTagP(''); setNewTitle(''); setBkP(''); setUnP('') }
   const skipList = p.skip || []
   const addSkip = () => { const text = skipDraft.trim(); if (!text) return; setPlan({ skip: [...skipList, { id: uid(), text, done: false }] }); setSkipDraft('') }
   const delSkip = id => setPlan({ skip: skipList.filter(i => i.id != id) })
-  const Circle = ({ on: filled, color, label, onClick }) => (
-    <Button type="button" variant="ghost" size="icon-xs" onClick={onClick} aria-label={label} aria-pressed={!!filled}
-      className="size-[18px] shrink-0 cursor-pointer rounded-full border-2 bg-transparent p-0 hover:bg-transparent"
-      style={{ borderColor: color || 'var(--border)', background: filled ? (color || 'var(--success)') : 'transparent' }}>
-      {filled && <CheckIcon className="size-2.5 text-white" strokeWidth={3.5} />}
-    </Button>)
   const CATS = [['due', 'streamCatDue'], ['today', 'streamCatToday'], ['done', 'streamCatDone']]
   return (<div>
     <PageHeader title={tr('todayTitle')} sub={tr('todaySub')} />
@@ -75,16 +71,18 @@ export default function Today({ goto }) {
                     <Button type="button" variant="link" size="sm" onClick={() => setChanging(true)} className="h-auto px-0 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">{tr('change')}</Button>
                     {frog.done && !frog.src && !S.items.some(i => i.title == frog.title) && (
                       <Button variant="outline" size="sm" onClick={() => addReading(frog)}><BookOpenIcon className="size-3.5" />{tr('addToReading')}</Button>)}
-                    {frog.done
+                    {frog.src
+                      ? <span className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-muted-foreground">{tr('recall')}</span>
+                      : frog.done
                       ? <span className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-success"><CheckIcon className="size-4" />{tr('done')}</span>
-                      : <Button size="sm" onClick={() => setStatus(frog.id, 'done')}><CheckIcon className="size-3.5" />{tr('markDone')}</Button>}
+                      : <Button size="sm" aria-label={`${tr('markDone')}: ${ttl(frog)}`} onClick={() => setStatus(frog.id, 'done')}><CheckIcon className="size-3.5" />{tr('markDone')}</Button>}
                   </div>
                 </div>
               ) : !options(frog).length ? (
                 <p className="max-w-md text-[0.8125rem] leading-relaxed text-muted-foreground">{tr('noTasksToday')}</p>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Select value={frog ? p.frog : 'none'} onValueChange={v => { if (v == '__new') return setAdd('frog'); setPlan({ frog: v == 'none' ? '' : v }); setChanging(false) }}>
+                  <Select value={frog ? p.frog : 'none'} onValueChange={v => { if (v == '__new') return setAdd('frog'); setFrog(v == 'none' ? '' : v); setChanging(false) }}>
                     <SelectTrigger className="h-11 w-full sm:max-w-sm" aria-label={tr('frog')}><SelectValue /></SelectTrigger>
                     <SelectContent><SelectItem value="none">{tr('chooseTask')}</SelectItem><SelectItem value="__new" className="font-medium text-primary"><PlusIcon className="size-4" />{tr('newTask')}</SelectItem>{options(frog).map(t => <SelectItem key={t.id} value={t.id}>{ttl(t)}</SelectItem>)}</SelectContent>
                   </Select>
@@ -107,7 +105,7 @@ export default function Today({ goto }) {
                 </Select>
                 {t && t.tag && <span className={cn('shrink-0 text-[0.75rem] font-medium', t.done ? 'text-muted-foreground' : 'text-primary')}>{tr(tagKey(t.tag))}</span>}
                 {t && <Input inputMode="numeric" className="h-8 w-14 rounded-[8px] px-2 text-center text-[0.75rem] tabular-nums" aria-label={tr('estimate')} defaultValue={t.est ? nf(t.est) : ''} key={t.id + ':' + (t.est || '')} onBlur={e => setEst(t.id, e.target.value)} />}
-                {t && !t.done && <Button variant="ghost" size="icon-sm" title={tr('markDone')} aria-label={tr('markDone')} onClick={() => setStatus(t.id, 'done')} className="text-muted-foreground hover:text-success"><CheckIcon className="size-4" /></Button>}
+                {t && !t.done && !t.src && <Button variant="ghost" size="icon-sm" title={tr('markDone')} aria-label={`${tr('markDone')}: ${ttl(t)}`} onClick={() => setStatus(t.id, 'done')} className="text-muted-foreground hover:text-success"><CheckIcon className="size-4" /></Button>}
                 {t && t.done && <CheckIcon className="size-4 shrink-0 text-success" />}
               </div>) })}
           </div>

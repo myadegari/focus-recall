@@ -1,6 +1,6 @@
 // The flashcards page: decks, review, browser, note types and settings in one
 // place, plus the import and export dialogs that speak Anki's .apkg format.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../../store'
 import { Button, PageHeader, Switch, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Tabs, TabsList, TabsTrigger } from '../../ui'
 import Modal from '../../components/Modal'
@@ -20,7 +20,7 @@ import { base64ToBytes } from '../anki-format/media.js'
 const TABS = ['decks', 'browse', 'noteTypes', 'settings']
 const TAB_KEY = { decks: 'decks', browse: 'browse', noteTypes: 'noteTypes', settings: 'settings' }
 const WARN_KEY = {
-  'new-format': 'warnAnki21b', 'no-collection': 'warnNoCollection', 'bad-zip': 'notApkg',
+  'no-collection': 'warnNoCollection', 'bad-zip': 'notApkg', 'bad-package': 'notApkg',
   noteTypeKept: 'warnNoteTypeKept', media: 'warnMedia',
   noRows: 'warnRow', missingNoteType: 'warnRow', fieldCount: 'warnRow', badOrdinal: 'warnRow',
 }
@@ -64,8 +64,8 @@ function SuccessBox({ title, sub, children, warnings, warnText }) {
   )
 }
 
-export default function Flashcards() {
-  const { S, setFc, dailyBackup, tr, nf } = useApp()
+export default function Flashcards({ focus, clearFocus }) {
+  const { S, setFc, dailyBackup, nf } = useApp()
   const fc = S.fc
   const lang = S.cfg.lang == 'fa' ? 'fa' : 'en'
   const T = k => t(lang, k)
@@ -78,6 +78,16 @@ export default function Flashcards() {
   const [prog, setProg] = useState(null)
   const [report, setReport] = useState(null)
   const [err, setErr] = useState('')
+  useEffect(() => {
+    if (!focus?.id) return
+    setReview(undefined)
+    if (focus.kind === 'deck') { setTab('decks'); clearFocus?.(); return }
+    if (focus.kind === 'fcn') {
+      const note = S.fc.notes.find(n => n.id == focus.id)
+      if (note) { setTab('browse'); setEdit({ noteId: note.id, deckId: note.deckId }) }
+    }
+    clearFocus?.()
+  }, [focus])
 
   const openImport = () => { setImp({ mode: 'ignore', preserve: true, deck: 1 }); setReport(null); setErr(''); setProg(null) }
   const openExport = () => { setExp({ deck: 'all', sched: true, media: true, format: 'apkg' }); setReport(null); setErr(''); setProg(null) }
@@ -110,8 +120,10 @@ export default function Flashcards() {
         setReport({ kind: 'apkg', ...res.report, deckName })
       } else {
         const text = decodeText(picked.bytes || base64ToBytes(picked.base64))
+        const separator = /\.csv$/i.test(picked.name) ? 'comma' : text.includes('\t') ? 'tab' : text.includes(',') ? 'comma' : 'tab'
         const res = importText(fc, text, {
-          separator: 'tab', hasHeader: true, deckId: imp.deck, noteTypeId: fc.noteTypes[0]?.id,
+          separator, hasHeader: true,
+          deckId: imp.deck, noteTypeId: fc.noteTypes[0]?.id, mode: imp.mode,
           now: new Date(), sourceName: picked.name,
         })
         await Promise.resolve(setFc(res.fc, true))
@@ -120,6 +132,7 @@ export default function Flashcards() {
         setTab('decks')
         setReport({
           kind: 'text', notesAdded: res.report.added, notesSkipped: res.report.skipped,
+          notesUpdated: res.report.updated,
           cardsAdded: Math.max(0, res.fc.cards.length - beforeCards),
           decksAdded: res.report.decksCreated || 0, warnings: res.report.warnings, deckName,
         })

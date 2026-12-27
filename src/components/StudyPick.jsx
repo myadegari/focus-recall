@@ -25,7 +25,7 @@ export function UnitSelect({ book, value, onChange, className }) {
 }
 /** Pick the book and the unit a study/practice task is about — or add a book right here. */
 export default function StudyPick({ book, unit, onChange, compact = false }) {
-  const { S, up, tr, nf } = useApp(), books = S.books || [], b = books.find(x => x.id == book)
+  const { S, up, tr } = useApp(), books = S.books || [], b = books.find(x => x.id == book)
   const [open, setOpen] = useState(false), [title, setTitle] = useState('')
   const addBook = () => { const t = title.trim(); if (!t) return; const id = uid()
     up(s => { s.books = [...(s.books || []), { id, title: t, author: '', created: today(), label: 'section', units: [] }] })

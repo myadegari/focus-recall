@@ -1,4 +1,9 @@
-# Focus Recall UI redesign — design plan (Plan v2, steps A/B)
+# Focus Recall UI redesign — historical design plan (Plan v2, steps A/B)
+
+> This document records the December 2026 redesign pass. The screen list and
+> test counts below are historical; the current app has Today, Habits, Tasks,
+> Goals, Reading, Flashcards and Focus pages, and the suite has grown well past
+> the 13 tests noted here.
 
 ## A. Audit summary
 - Screens/flows (A2): Dashboard, Today, Goals, Tasks, Board, Reading (log + library tabs),

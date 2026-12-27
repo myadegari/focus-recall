@@ -38,8 +38,9 @@ export function focusByDay(log, tasks, days, today) {
     seen.set(k, (seen.get(k) || 0) + (+l.min || 0)) }
   const keys = [...alive].filter(id => seen.size && days_.some(d => seen.get(d + '|' + id)))
     .map(id => { const t = tasks.find(x => x.id == id); return { id, label: t?.title || '', q: t?.q || '', color: QC[t?.q] || 'var(--muted-foreground)' } })
-  keys.push({ id: '', label: '', q: '', color: 'var(--muted-foreground)' })
+  const hasOther = days_.some(d => (seen.get(d + '|') || 0) > 0)
+  if (hasOther) keys.push({ id: '', label: '', q: '', color: 'var(--muted-foreground)' })
   const rows = days_.map(d => { const parts = keys.map(k => ({ ...k, min: seen.get(d + '|' + k.id) || 0 })).filter(p => p.min)
     return { d, total: parts.reduce((a, p) => a + p.min, 0), parts } })
-  return { rows, keys: keys.filter(k => k.id), max: Math.max(1, ...rows.map(r => r.total)) }
+  return { rows, keys, max: Math.max(1, ...rows.map(r => r.total)) }
 }

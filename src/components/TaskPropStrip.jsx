@@ -22,16 +22,17 @@ const chipTrigger = 'h-8 rounded-full border-border/70 px-2.5 text-[0.75rem]'
 const inlineInput = 'h-7 w-32 rounded-[6px] bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] px-1.5 text-[0.75rem] focus-visible:ring-2 focus-visible:ring-ring/50'
 const timeField = 'w-[6.5rem]'
 
-export const PropStrip = ({ value, onChange, S }) => { const { tr, up } = useApp()
+export const PropStrip = ({ value, onChange, S, onCreate }) => { const { tr, up } = useApp()
   const [newBox, setNewBox] = useState(''), [newNoteT, setNewNoteT] = useState(''), [newNoteB, setNewNoteB] = useState('')
   const [addingBox, setAddingBox] = useState(false), [addingNote, setAddingNote] = useState(false)
   const boxes = S.boxes || [], notes = S.notes || []
   const makeBox = () => { const title = newBox.trim(); if (!title) return
-    const id = uid(); up(s => { s.boxes = [...(s.boxes || []), { id, title, desc: '', kind: 'project', status: 'active', color: '', created: today() }] })
+    const id = uid(); up(s => { s.boxes = [...(s.boxes || []), { id, title, desc: '', kind: 'project', status: 'active', color: '', created: today() }] }); onCreate?.({ kind: 'box', id })
     onChange({ box: id }); setNewBox(''); setAddingBox(false) }
   const makeNote = () => { const title = newNoteT.trim(), body = newNoteB.trim(); if (!title && !body) return
     const n = { id: uid(), title, body, box: value.box || '', created: today() }
     up(s => { s.notes = [...(s.notes || []), n] })
+    onCreate?.({ kind: 'note', id: n.id })
     onChange({ notes: [...(value.notes || []), n] }); setNewNoteT(''); setNewNoteB(''); setAddingNote(false) }
   const selBox = value.box ? boxes.find(b => b.id == value.box) : null
   const todLabel = value.tod && value.tod != 'anytime' ? tr(TOD_KEY[value.tod]) : tr('todAnytime')
@@ -76,7 +77,7 @@ export const PropStrip = ({ value, onChange, S }) => { const { tr, up } = useApp
     </Select>
     <span className="flex items-center gap-1.5 rounded-full border border-border/70 ps-2.5 pe-1 py-0.5 text-[0.75rem] text-muted-foreground">
       <BellIcon className="size-3.5" />{tr('reminder')}
-      <TimePicker compact value={value.remind || ''} onChange={v => onChange({ remind: v || '' })} className={timeField} />
+      <TimePicker compact locale={S.cfg.lang === 'en' ? 'en' : 'fa'} value={value.remind || ''} onChange={v => onChange({ remind: v || '' })} className={timeField} />
     </span>
     <span className="flex items-center gap-1.5 rounded-full border border-border/70 ps-2.5 pe-1 py-0.5 text-[0.75rem] text-muted-foreground">
       <MapPinIcon className="size-3.5" />{tr('location')}
@@ -111,6 +112,6 @@ export const PropStrip = ({ value, onChange, S }) => { const { tr, up } = useApp
       </div>)}
     <span className="flex items-center gap-1.5 rounded-full border border-border/70 ps-2.5 pe-1 py-0.5 text-[0.75rem] text-muted-foreground">
       <CalendarIcon className="size-3.5" />{tr('dueTime')}
-      <TimePicker compact value={value.time || ''} onChange={v => onChange({ time: v || '' })} className={timeField} />
+      <TimePicker compact locale={S.cfg.lang === 'en' ? 'en' : 'fa'} value={value.time || ''} onChange={v => onChange({ time: v || '' })} className={timeField} />
     </span>
   </div>) }

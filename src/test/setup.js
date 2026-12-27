@@ -7,3 +7,10 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
     disconnect() {}
   }
 }
+
+// jsdom does not implement scrolling; Framer Motion uses it while measuring
+// keys on some transitions. A no-op keeps the test output clean.
+if (typeof window !== 'undefined') {
+  window.scrollTo = () => {}
+  window.scrollBy = () => {}
+}

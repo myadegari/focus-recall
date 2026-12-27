@@ -14,7 +14,8 @@
 - **عادت‌ها:** کارهای روزانه و برنامهٔ صبح و عصر.
 - **تسک‌ها:** فهرست و برد (انجام‌نشده، در حال انجام، انجام‌شده)، اولویت، تاریخ، تکرار، زیرکارها، برچسب و جست‌وجو.
 - **اهداف:** هدف‌های هفتگی و مرور دوره‌ای آن‌ها.
-- **مطالعه و مرور:** کتابخانه و کتاب‌ها؛ هر مطالعه در ۶ مرحلهٔ مرور فاصله‌دار (۱، ۳، ۷، ۱۴، ۳۰ و ۶۰ روز) مرور می‌شود. مرورهای عقب‌افتاده سقف روزانه دارند و مرورهای امروز سقف ندارند.
+- **مطالعه و مرور:** کتابخانه و کتاب‌ها؛ هر مطالعه با FSRS (پیش‌فرض) یا نردبان قابل تنظیم (پیش‌فرض ۱، ۳، ۷، ۱۴، ۳۰، ۶۰، ۱۲۰ و ۲۴۰ روز) مرور می‌شود. مرورهای عقب‌افتاده سقف روزانه دارند و مرورهای امروز سقف ندارند.
+- **فلش‌کارت‌ها:** دسته‌ها و گروه‌ها، مرور روزانه با FSRS، ورود و خروجی Anki (`.apkg` و متن)، نوع‌های Cloze و Type-in-the-answer، جست‌وجو و ویرایش یادداشت‌ها.
 - **تمرکز:** تایمر پومودورو با زمان‌های قابل تنظیم و ثبت جلسه‌ها.
 - **تاریخچه:** گزارش کارها، برنامه، تمرکز، مطالعه و اهداف در دوره‌های مختلف.
 - **تنظیمات:** تم روشن و تیره، زبان فارسی و انگلیسی، شروع خودکار با ویندوز، میان‌بر ثبت سریع و پشتیبان‌گیری.
@@ -41,6 +42,8 @@ npm install
 npm start       # اجرای اپلیکیشن با بارگذاری خودکار
 npm run dist    # ساخت نصب‌کنندهٔ ویندوز
 npm test        # اجرای تست‌ها
+npm run lint    # بررسی ESLint
+npm run typecheck # بررسی نوع‌ها
 npm run build   # ساخت نسخهٔ وب
 ```
 
@@ -59,8 +62,8 @@ npm run build   # ساخت نسخهٔ وب
 ورک‌فلو `.github/workflows/release.yml` با هر تگ `v*` یا اجرای دستی از تب Actions، نسخهٔ ویندوز را می‌سازد و فایل `.exe` را به بخش Releases همان تگ اضافه می‌کند:
 
 ```bash
-git tag v0.2.1
-git push origin v0.2.1
+git tag v0.3.3
+git push origin v0.3.3
 ```
 
 ## فناوری‌ها
@@ -81,7 +84,8 @@ Desktop app for tasks, habits, goals, spaced-repetition reading, and focus (Pomo
 - **Habits:** daily routines and morning/evening plans.
 - **Tasks:** list and board views (to do, doing, done), priority, due date, repeat, subtasks, labels, and search.
 - **Goals:** weekly goals and periodic reviews.
-- **Reading & recall:** a library of books. Each reading item is reviewed in 6 spaced stages (1, 3, 7, 14, 30, and 60 days). Late reviews have a daily cap; today's reviews have no cap.
+- **Reading & recall:** a library of books. Each reading item is reviewed with FSRS (default) or an editable ladder (default 1, 3, 7, 14, 30, 60, 120, and 240 days). Late reviews have a daily cap; today's reviews have no cap.
+- **Flashcards:** decks and groups, daily FSRS review, Anki import/export (`.apkg` and text), Cloze and type-in-the-answer note types, browse and edit notes.
 - **Focus:** a Pomodoro timer with adjustable durations and a session log.
 - **History:** reports for tasks, plans, focus, reading, and goals over different periods.
 - **Settings:** light and dark theme, Persian and English, start with Windows, quick-capture shortcut, and backups.
@@ -108,6 +112,8 @@ npm install
 npm start       # run the desktop app with hot reload
 npm run dist    # build the Windows installer
 npm test        # run the tests
+npm run lint    # run ESLint
+npm run typecheck # type-check TypeScript files
 npm run build   # build the web bundle
 ```
 
@@ -126,8 +132,8 @@ On first launch, the app copies the file from the old location (`%APPDATA%\Focus
 The workflow in `.github/workflows/release.yml` runs on any `v*` tag or from the Actions tab. It builds the Windows app and attaches the `.exe` to the release for that tag:
 
 ```bash
-git tag v0.2.1
-git push origin v0.2.1
+git tag v0.3.3
+git push origin v0.3.3
 ```
 
 ### Tech stack

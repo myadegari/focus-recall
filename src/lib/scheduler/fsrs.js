@@ -2,7 +2,7 @@
 // The library does all memory math; this file only converts between our
 // weekday items, JSON-safe state and ts-fsrs Card / ReviewLog objects.
 import { fsrs, createEmptyCard, Rating, State, Grades } from 'ts-fsrs'
-import { addDaysISO, diffISO, localDateOf, startOfLocalDay, toNow } from './dates.js'
+import { diffISO, localDateOf, startOfLocalDay, toNow } from './dates.js'
 
 export { Rating, State, Grades }
 export const RATING_VALUES = [1, 2, 3, 4]

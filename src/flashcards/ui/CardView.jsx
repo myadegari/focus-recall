@@ -33,10 +33,12 @@ const DARK_CSS = `
 :where(.card.nightMode) .fc-type-result.bad { color: #f87171; }
 `
 
-export default function CardView({ html = '', css = '', media = [], playing = -1, onTts, dark = false, className = '' }) {
+export default function CardView({ html = '', css = '', media = [], playing = -1, onTts, onTyped, autoPlayMedia = false, dark = false, className = '' }) {
   const host = useRef(null)
   const cb = useRef(onTts)
   cb.current = onTts
+  const typedCb = useRef(onTyped)
+  typedCb.current = onTyped
   useEffect(() => {
     const el = host.current
     if (!el) return
@@ -47,6 +49,28 @@ export default function CardView({ html = '', css = '', media = [], playing = -1
     box.className = dark ? 'card nightMode' : 'card'
     box.innerHTML = resolveMedia(html, media, { player: true })
     root.replaceChildren(style, box)
+    let stopped = false
+    const audios = autoPlayMedia
+      ? [...box.querySelectorAll('audio')].filter(a => !a.closest('[data-frontside]') && typeof a.play === 'function')
+      : []
+    if (audios.length) {
+      // Play the card's own sounds in order. FrontSide audio is excluded so
+      // revealing the answer does not replay the question's sound.
+      ;(async () => {
+        for (const audio of audios) {
+          if (stopped) return
+          await new Promise(resolve => {
+            const done = () => { audio.removeEventListener('ended', done); audio.removeEventListener('error', done); resolve() }
+            audio.addEventListener('ended', done)
+            audio.addEventListener('error', done)
+            try {
+              const started = audio.play()
+              if (started?.catch) started.catch(done)
+            } catch { done() }
+          })
+        }
+      })()
+    }
     const onClick = e => {
       const hint = e.target?.closest?.('a.hint')
       if (hint) {
@@ -57,6 +81,18 @@ export default function CardView({ html = '', css = '', media = [], playing = -1
         if (div) { hint.style.display = 'none'; div.style.display = 'block' }
         return
       }
+      const link = e.target?.closest?.('a')
+      if (link) {
+        const href = link.getAttribute('href') || ''
+        if (!href.startsWith('#')) {
+          e.preventDefault()
+          if (/^(https?:|mailto:)/i.test(href)) {
+            if (window.api?.openExternal) window.api.openExternal(href)
+            else window.open(href, '_blank', 'noopener,noreferrer')
+          }
+        }
+        return
+      }
       const b = e.target?.closest?.('.fc-tts')
       if (!b) return
       e.preventDefault()
@@ -64,8 +100,17 @@ export default function CardView({ html = '', css = '', media = [], playing = -1
       cb.current?.(+b.dataset.ttsIndex)
     }
     root.addEventListener('click', onClick)
-    return () => root.removeEventListener('click', onClick)
-  }, [html, css, media, dark])
+    const onInput = e => {
+      const input = e.target
+      if (input?.classList?.contains?.('fc-type')) typedCb.current?.(input.dataset.field || '', input.value)
+    }
+    root.addEventListener('input', onInput)
+    return () => {
+      stopped = true
+      for (const audio of audios) { try { audio.pause() } catch {} }
+      root.removeEventListener('click', onClick); root.removeEventListener('input', onInput)
+    }
+  }, [html, css, media, dark, autoPlayMedia])
   useEffect(() => {
     const root = host.current?.shadowRoot
     if (!root) return

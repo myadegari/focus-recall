@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../store'
 import Modal from './Modal'
 import { Button, Input } from '../ui'
-import { RETURN_GAP } from '../lib/scheduler'
 
 // «حالت بازگشت»: after a long break, tell the user how many reviews waited and
 // ask over how many days to spread them. Nothing is reset or dropped.

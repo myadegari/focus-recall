@@ -5,27 +5,44 @@ mod db;
 use serde_json::{json, Value};
 use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::image::Image;
-use tauri::{Emitter, Manager, State, Window, WindowEvent};
+use tauri::{Emitter, Manager, Window, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
 
 #[tauri::command]
-fn db_load(store: State<db::Store>) -> Value {
-    store.read_all()
+async fn db_load(app: tauri::AppHandle) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().read_all())
+        .await
+        .unwrap_or_else(|e| json!({ "data": null, "raw": null, "error": e.to_string() }))
 }
 
 #[tauri::command]
-fn db_save(store: State<db::Store>, json: String) -> Value {
-    store.write_all(&json)
+async fn db_save(app: tauri::AppHandle, json: String, day: Option<String>) -> Value {
+    let day = day.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().write_all_on(&json, &day))
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
 }
 
 #[tauri::command]
-fn db_info(store: State<db::Store>) -> Value {
-    store.info()
+async fn db_backup(app: tauri::AppHandle) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().daily_backup())
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
 }
 
 #[tauri::command]
-fn db_backup(store: State<db::Store>) -> Value {
-    store.daily_backup()
+async fn db_backup_info(app: tauri::AppHandle) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().daily_backup_at())
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn db_snapshot(app: tauri::AppHandle, day: Option<String>) -> Value {
+    let day = day.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().snapshot(&day))
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
 }
 
 const QUICK_SHORTCUT: &str = "ctrl+shift+space";
@@ -59,36 +76,56 @@ fn quick_capture_info(app: tauri::AppHandle) -> Value {
 
 // Start with Windows: only when the user turns it on.
 #[tauri::command]
-fn set_autostart(app: tauri::AppHandle, on: bool) {
+fn set_autostart(app: tauri::AppHandle, on: bool) -> Value {
     use tauri_plugin_autostart::ManagerExt;
-    let _ = if on { app.autolaunch().enable() } else { app.autolaunch().disable() };
+    match if on { app.autolaunch().enable() } else { app.autolaunch().disable() } {
+        Ok(_) => json!({ "ok": true, "on": on }),
+        Err(e) => json!({ "ok": false, "error": e.to_string(), "on": !on }),
+    }
+}
+
+#[tauri::command]
+fn autostart_info(app: tauri::AppHandle) -> Value {
+    use tauri_plugin_autostart::ManagerExt;
+    match app.autolaunch().is_enabled() {
+        Ok(on) => json!({ "ok": true, "on": on }),
+        Err(e) => json!({ "ok": false, "error": e.to_string(), "on": false }),
+    }
 }
 
 // JSON backup: native dialogs, so the file lands where the user chooses.
 #[tauri::command]
-fn save_json(name: String, text: String) -> Result<String, String> {
-    let picked = rfd::FileDialog::new()
-        .set_file_name(&name)
-        .add_filter("JSON", &["json"])
-        .save_file();
-    match picked {
-        Some(path) => std::fs::write(&path, text)
-            .map(|_| path.to_string_lossy().into_owned())
-            .map_err(|e| e.to_string()),
-        None => Ok(String::new()),
-    }
+async fn save_json(name: String, text: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = rfd::FileDialog::new()
+            .set_file_name(&name)
+            .add_filter("JSON", &["json"])
+            .save_file();
+        match picked {
+            Some(path) => std::fs::write(&path, text)
+                .map(|_| path.to_string_lossy().into_owned())
+                .map_err(|e| e.to_string()),
+            None => Ok(String::new()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn open_json() -> Result<String, String> {
-    match rfd::FileDialog::new()
-        .add_filter("JSON", &["json"])
-        .add_filter("Text", &["txt", "tsv"])
-        .pick_file()
-    {
-        Some(path) => std::fs::read_to_string(&path).map_err(|e| e.to_string()),
-        None => Ok(String::new()),
-    }
+async fn open_json() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        match rfd::FileDialog::new()
+            .add_filter("JSON", &["json"])
+            .add_filter("Text", &["txt", "tsv"])
+            .pick_file()
+        {
+            Some(path) => std::fs::read_to_string(&path).map_err(|e| e.to_string()),
+            None => Ok(String::new()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // Binary files (Anki packages, text decks) travel as base64: the frontend has a
@@ -228,8 +265,53 @@ fn set_window_icon(app: &tauri::AppHandle) {
     }
 }
 
+fn navigation_allowed(url: &tauri::Url) -> bool {
+    let host = url.host_str().unwrap_or("");
+    match url.scheme() {
+        "tauri" | "about" => true,
+        // The packaged app is served from Tauri's localhost origin. During
+        // development Vite serves the same UI on localhost:5173.
+        "http" | "https" => {
+            host == "tauri.localhost"
+                || (cfg!(debug_assertions)
+                    && (host == "localhost" || host == "127.0.0.1")
+                    && url.port() == Some(5173))
+        }
+        _ => false,
+    }
+}
+
+// Links in cards are untrusted content from imported packages. They are opened
+// in the user's browser by the renderer; the navigation guard below is the
+// second line of defence and stops the app WebView from leaving its own origin.
+#[tauri::command]
+async fn open_external(url: String) -> Result<(), String> {
+    let url = url.trim().to_string();
+    if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
+        return Err("unsupported URL".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || open::that_detached(url))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
+        // One running copy owns the SQLite file. A second launch just focuses the
+        // existing window instead of racing it and overwriting its state.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry, ()>::new("navigation-guard")
+                .on_navigation(|_webview, url| navigation_allowed(url))
+                .build(),
+        )
         // Remember the window size, position, and maximized state across launches.
         .plugin(tauri_plugin_window_state::Builder::default().build())
         // Updates: the renderer asks GitHub for a newer release, gets the user's consent, then installs.
@@ -244,6 +326,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .with_handler(|app, shortcut, event| {
                     if event.state == ShortcutState::Pressed && shortcut.matches(Modifiers::CONTROL | Modifiers::SHIFT, Code::Space) {
                         if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.unminimize();
                             let _ = w.show();
                             let _ = w.set_focus();
                         }
@@ -255,7 +338,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             if let Some(base) = std::env::var_os("APPDATA") {
-                db::migrate_legacy(&std::path::PathBuf::from(base).join("Focus Recall"), &dir);
+                db::migrate_legacy(&std::path::PathBuf::from(base).join("Focus Recall"), &dir)
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
             }
             let store = db::Store::open(&dir).unwrap_or_else(|e| {
                 eprintln!("sqlite: {e}");
@@ -284,9 +368,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .invoke_handler(tauri::generate_handler![
             db_load,
             db_save,
-            db_info,
             db_backup,
+            db_backup_info,
+            db_snapshot,
             set_autostart,
+            autostart_info,
             set_quick_capture,
             quick_capture_info,
             save_json,
@@ -295,7 +381,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             save_bytes,
             theme,
             window_visible,
-            focus_bar
+            focus_bar,
+            open_external
         ])
         .run(tauri::generate_context!())
         .expect("error while running Focus Recall");

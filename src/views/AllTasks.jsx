@@ -3,7 +3,7 @@
 // line, and a task detail editor (title, date, duration, description,
 // subtasks, labels, pin, repeat) on the model that already existed (q, tag,
 // status, due, est). List groups by day; the board by status.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronLeftIcon } from '../components/icons/chevron-left'
 import { ChevronRightIcon } from '../components/icons/chevron-right'
@@ -39,13 +39,13 @@ import { allCounts, dueTotal } from '../flashcards/store/queue.js'
 import { t as fcT } from '../flashcards/ui/strings.js'
 import GradeButtons from '../components/GradeButtons'
 import { KINDS, FILTERS, SORTS, tasksInWindow, groupByDay, shiftPeriod, windowTitle, filterTasks, searchTasks, sortTasks, taskCounts } from '../lib/tasks'
-import { REPEATS, repeatClone, nextRepeatDue } from '../lib/quickadd'
+import { REPEATS, nextRepeatDue } from '../lib/quickadd'
 import { subsOf, subsDone, labelsOf, setTaskFields, kindOf, notesOf } from '../lib/taskdetail'
 import { Select, SelectTrigger, SelectContent, SelectItem } from '../components/ui/select'
 import { Button, Card, Badge, Chip, cn, Input, Textarea, Label, Checkbox } from '../ui'
 import { DatePicker } from '../components/ui/date-picker'
 import StudyPick from '../components/StudyPick'
-import NewTaskDialog from '../components/NewTaskDialog'
+import ReferencesDialog from '../components/ReferencesDialog'
 import Modal from '../components/Modal'
 import { PropStrip, TOD_KEY } from '../components/TaskPropStrip'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '../components/ui/dropdown-menu'
@@ -123,18 +123,29 @@ const RowEditor = ({ x, onClose }) => { const { up, tr, S, num, nf } = useApp()
   const [pin, setPin] = useState(!!x.pin), [repeat, setRepeat] = useState(x.repeat || '')
   const [labels, setLabels] = useState(labelsOf(x).join(' ، '))
   const [props, setProps] = useState({ box: x.box || '', kind: kindOf(x), tod: x.tod || '', time: x.time || '', remind: x.remind || '', loc: x.loc || '', notes: notesOf(x) })
+  const [made, setMade] = useState([])
+  const madeRef = useRef([]); madeRef.current = made
+  const cleanup = (list = made) => { if (!list.length) return
+    up(s => {
+      const boxes = new Set(list.filter(m => m.kind === 'box').map(m => m.id))
+      const notes = new Set(list.filter(m => m.kind === 'note').map(m => m.id))
+      s.boxes = (s.boxes || []).filter(b => !boxes.has(b.id) || (s.tasks || []).some(t => t.box == b.id) || (s.notes || []).some(n => n.box == b.id))
+      s.notes = (s.notes || []).filter(n => !notes.has(n.id) || (s.tasks || []).some(t => (t.notes || []).some(z => z.id == n.id)))
+    }) }
+  useEffect(() => () => { if (madeRef.current.length) cleanup(madeRef.current) }, [])
+  const close = () => { cleanup(); onClose() }
   const setProp = patch => setProps(p => ({ ...p, ...patch }))
   const save = () => { const t = title.trim(); if (!t) return
     const fields = { title: t, due, est: est ? num(est) : '', desc, labels: labels.split(/[،,]/).map(s => s.trim()).filter(Boolean),
       subtasks: subs, pin, repeat, ...props }
-    up(s => { const y = s.tasks.find(z => z.id == x.id); if (y) Object.assign(y, setTaskFields(y, fields), { pin: !!fields.pin, repeat: fields.repeat }) }); onClose() }
+    up(s => { const y = s.tasks.find(z => z.id == x.id); if (y) Object.assign(y, setTaskFields(y, fields), { pin: !!fields.pin, repeat: fields.repeat }) }); close() }
   const addSub = () => { const tx = newSub.trim(); if (!tx) return; setSubs([...subs, { id: uid() + Date.now(), title: tx, done: false }]); setNewSub('') }
   const subDone = subs.filter(s => s.done).length
   return (<div className="mt-2 space-y-3 rounded-[10px] border border-border/60 bg-[color-mix(in_srgb,var(--foreground)_3%,transparent)] p-3">
-    <PropStrip value={props} onChange={setProp} S={S} />
+    <PropStrip value={props} onChange={setProp} S={S} onCreate={m => setMade(v => [...v, m])} />
     <div className="flex flex-wrap items-center gap-2">
       <Input autoFocus value={title} onChange={e => setTitle(e.target.value)} aria-label={tr('addTask')}
-        onKeyDown={e => { if (e.key == 'Enter') save(); if (e.key == 'Escape') onClose() }}
+        onKeyDown={e => { if (e.key == 'Enter') save(); if (e.key == 'Escape') close() }}
         className="h-9 min-w-40 flex-1 text-[0.8125rem]" />
       <DatePicker className="w-36 shrink-0 sm:w-40" placeholder={tr('pickDate')} locale={S.cfg.lang} value={toDate(due)} onChange={dt => setDue(toISO(dt))} />
       <span className="flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
@@ -197,8 +208,8 @@ const RowEditor = ({ x, onClose }) => { const { up, tr, S, num, nf } = useApp()
     </div>
     <div className="flex items-center gap-2">
       <Button size="sm" onClick={save}>{tr('change')}</Button>
-      <Button variant="ghost" size="sm" onClick={onClose}>{tr('close')}</Button>
-      <span className="ms-auto hidden text-[0.75rem] text-muted-foreground sm:block">{tr('clearDate')}: {due ? due : tr('noDate')}</span>
+      <Button variant="ghost" size="sm" onClick={close}>{tr('close')}</Button>
+      <span className="ms-auto hidden text-[0.75rem] text-muted-foreground sm:block">{tr('quickDate')}: {due ? due : tr('noDate')}</span>
     </div>
   </div>) }
 
@@ -269,19 +280,25 @@ const TaskMenu = ({ x, onEdit, onFocus, onDelete }) => { const { tr, up } = useA
     </DropdownMenuContent>
   </DropdownMenu>) }
 
-export default function AllTasks({ goto }) {
+export default function AllTasks({ goto, newTask, focus, clearFocus }) {
   const { S, up, tr, nf, fa, fd, ttl, setStatus, setTask } = useApp()
+  const PrevIcon = fa ? ChevronRightIcon : ChevronLeftIcon
+  const NextIcon = fa ? ChevronLeftIcon : ChevronRightIcon
   const day = today()
-  const [newOpen, setNewOpen] = useState(false)
-  useEffect(() => { const onNew = e => { e.preventDefault(); setNewOpen(true) }
-    window.addEventListener('focus-recall:new-task', onNew)
-    return () => window.removeEventListener('focus-recall:new-task', onNew) }, [])
   const del = id => up(s => { s.tasks = s.tasks.filter(x => x.id != id) })
   const [askDel, setAskDel] = useState(null)
-  const removeAll = () => { if (askDel) del(askDel.id); setAskDel(null) }
+  const seriesOf = x => x?.repeatSeries || x?.id
+  const removeAll = () => { if (askDel) {
+    const series = seriesOf(askDel)
+    up(s => { s.tasks = s.tasks.filter(x => x.id != askDel.id && !(askDel.repeat && x.id != askDel.id && seriesOf(x) == series && x.repeat)) })
+    } setAskDel(null) }
   // «only this one» on a repeat moves it to its next date, so today lets it go.
   const skipOne = () => { if (!askDel) return
-    up(s => { const y = s.tasks.find(z => z.id == askDel.id); if (y) y.due = nextRepeatDue(y.repeat, y.due, day) })
+    const series = seriesOf(askDel)
+    const otherOpen = S.tasks.some(x => x.id != askDel.id && !x.done && seriesOf(x) == series)
+    if (statusOf(askDel) == 'done' || otherOpen) del(askDel.id)
+    else up(s => { const y = s.tasks.find(z => z.id == askDel.id)
+      if (y) { y.due = nextRepeatDue(y.repeat, y.due, day); y.status = 'todo'; y.done = false; y.doneAt = '' } })
     setAskDel(null) }
   const dup = id => up(s => { const x = s.tasks.find(y => y.id == id); if (!x) return
     const c = { ...x, id: uid(), title: x.title, done: false, status: 'todo', doneAt: '', created: day,
@@ -289,9 +306,7 @@ export default function AllTasks({ goto }) {
     s.tasks.push(c) })
   const tog = id => { const x = S.tasks.find(y => y.id == id); if (!x) return
     const toDone = statusOf(x) != 'done'
-    setStatus(id, toDone ? 'done' : 'todo')
-    // A repeated task, once done, spawns its next occurrence (Box toggleDone).
-    if (toDone && REPEATS.includes(x.repeat)) up(s => { s.tasks.push(repeatClone(x, uid(), day)) }) }
+    setStatus(id, toDone ? 'done' : 'todo') }
   const togglePin = id => up(s => { const x = s.tasks.find(y => y.id == id); if (x) x.pin = !x.pin })
   const startFocus = id => { setTask?.(id); goto?.('focus') }
   // period window (list/board)
@@ -303,6 +318,23 @@ export default function AllTasks({ goto }) {
   const [q, setQ] = useState('') // search now also matches description + labels (Box search)
   const [anchor, setAnchor] = useState(day)
   const [editing, setEditing] = useState(null)
+  const [refsOpen, setRefsOpen] = useState(false), [refFocus, setRefFocus] = useState(null)
+  const prevDay = useRef(day)
+  useEffect(() => { if (prevDay.current === day) return
+    const old = prevDay.current; prevDay.current = day
+    setAnchor(a => a === old ? day : a) }, [day])
+  // A Command Palette result carries the exact record. Open it in a view that
+  // contains it instead of dropping the id and landing on a generic page.
+  useEffect(() => {
+    if (!focus?.id) return
+    if (['note', 'box'].includes(focus.kind)) {
+      setRefsOpen(true); setRefFocus({ kind: focus.kind, id: focus.id })
+      clearFocus?.(); return
+    }
+    if (!['task', 'done'].includes(focus.kind)) return
+    setKind('all'); setMode('list'); setFilter('all'); setQ(''); setAnchor(day); setEditing(focus.id)
+    clearFocus?.()
+  }, [focus])
   const save = patch => up(s => { s.ui = { ...s.ui, agenda: { period: kind, mode, filter, sort, ...patch } } })
   const pick = k => { setKind(k); setAnchor(day); save({ period: k }) }
   const view = v => { setMode(v); save({ mode: v }) }
@@ -314,12 +346,14 @@ export default function AllTasks({ goto }) {
     ...(x.labels || []), ...(x.notes || []).map(n => n.title + ' ' + n.body)].join(' ')), sort, ttl)
   const title = windowTitle(kind, anchor, fa, tr('perAll'))
   const col = k => visible.filter(x => statusOf(x) == k)
-  const move = (e, k) => { e.preventDefault(); const id = e.dataTransfer.getData('t'); if (id) setStatus(id, k) }
+  const move = (e, k) => { e.preventDefault(); const id = e.dataTransfer.getData('t')
+    const x = id && S.tasks.find(t => t.id == id)
+    if (x && !x.src) setStatus(id, k) }
   const archive = S.tasks.filter(x => x.done)
   const periodTitle = kind == 'all' ? `${nf(counts.open)} ${tr('openCount')}` : title
   // The band above each day: a big date numeral, the weekday or the relative
   // word, and the month — a ledger header, not a label.
-  const dayName = d0 => d0 == day ? tr('today') : d0 == addDays(day, 1) ? tr('tomorrow') : d0 == addDays(day, -1) ? tr('overdue')
+  const dayName = d0 => d0 == day ? tr('today') : d0 == addDays(day, 1) ? tr('tomorrow') : d0 == addDays(day, -1) ? tr('yesterday')
     : new Date(d0 + 'T00:00').toLocaleDateString(fa ? 'fa-IR-u-ca-persian' : 'en-US', { weekday: 'long' })
   const monthName = d0 => fd(d0).replace(/[۰-۹0-9]/g, '').replace(/[،,\s]+$/, '').replace(/\s+/g, ' ').trim()
 
@@ -359,18 +393,21 @@ export default function AllTasks({ goto }) {
   const rate = counts.total ? Math.round((counts.done / counts.total) * 100) : 0
 
   return (<div className="pb-2">
-    <NewTaskDialog open={newOpen} onOpenChange={setNewOpen} />
-
     {/* Masthead: what the page is, then the one action that matters. */}
     <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
         <h1 className="large-title">{tr('agenda')}</h1>
         <p className="mt-2 max-w-xl text-[0.875rem] leading-relaxed text-muted-foreground">{tr('agendaSub')}</p>
       </div>
-      <Button onClick={() => setNewOpen(true)}
-        className="h-11 rounded-full px-5 shadow-[0_14px_30px_-16px_color-mix(in_srgb,var(--primary)_80%,transparent)]">
-        <PlusIcon className="size-4" />{tr('newTaskTitle')}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={() => setRefsOpen(true)} className="h-11 rounded-full px-4">
+          <FolderIcon className="size-4" />{tr('boxes')} · {tr('notes')}
+        </Button>
+        <Button onClick={newTask}
+          className="h-11 rounded-full px-5 shadow-[0_14px_30px_-16px_color-mix(in_srgb,var(--primary)_80%,transparent)]">
+          <PlusIcon className="size-4" />{tr('newTaskTitle')}
+        </Button>
+      </div>
     </header>
 
     {/* One shelf holds every control, so the sheet below stays quiet. */}
@@ -387,9 +424,9 @@ export default function AllTasks({ goto }) {
         </div>
 
         <div className="order-3 flex w-full items-center justify-center gap-1 sm:order-2 sm:w-auto sm:flex-1">
-          {kind != 'all' && <Button variant="ghost" size="icon-sm" aria-label={tr('prevPeriod')} title={tr('prevPeriod')} onClick={() => setAnchor(shiftPeriod(kind, anchor, -1))} className="rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronRightIcon className="size-4" /></Button>}
+          {kind != 'all' && <Button variant="ghost" size="icon-sm" aria-label={tr('prevPeriod')} title={tr('prevPeriod')} onClick={() => setAnchor(shiftPeriod(kind, anchor, -1))} className="rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><PrevIcon className="size-4" /></Button>}
           <h2 className="min-w-0 truncate text-center text-[0.9375rem] font-semibold tracking-[-.01em]" aria-live="polite">{periodTitle}</h2>
-          {kind != 'all' && <Button variant="ghost" size="icon-sm" aria-label={tr('nextPeriod')} title={tr('nextPeriod')} onClick={() => setAnchor(shiftPeriod(kind, anchor, 1))} className="rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronLeftIcon className="size-4" /></Button>}
+          {kind != 'all' && <Button variant="ghost" size="icon-sm" aria-label={tr('nextPeriod')} title={tr('nextPeriod')} onClick={() => setAnchor(shiftPeriod(kind, anchor, 1))} className="rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><NextIcon className="size-4" /></Button>}
         </div>
 
         <div className="order-2 flex items-center gap-2.5 sm:order-3">
@@ -426,6 +463,11 @@ export default function AllTasks({ goto }) {
       </div>
     </div>
 
+    {mode == 'board' && !visible.length && (
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-dashed border-border/70 px-4 py-3 text-[0.8125rem] text-muted-foreground">
+        <span>{emptyText}</span>
+        {!hasFilters && !windowList.length && <Button onClick={newTask} size="sm" className="rounded-full px-3"><PlusIcon className="size-3.5" />{tr('firstTask')}</Button>}
+      </div>)}
     {mode == 'board' ? (
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
         {COLS.map(({ k, c }) => (
@@ -442,18 +484,18 @@ export default function AllTasks({ goto }) {
                 {col(k).map(x => (
                   <motion.div key={x.id} layout initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .97 }}
                     transition={{ duration: .16, ease: [.22, 1, .36, 1] }}>
-                    <div draggable onDragStart={e => e.dataTransfer.setData('t', x.id)}
+                    <div draggable={!x.src} onDragStart={e => e.dataTransfer.setData('t', x.id)}
                       className={cn('group/row relative cursor-pointer overflow-hidden rounded-[12px] border border-border/60 bg-card py-2.5 pe-2.5 ps-6',
                         'transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-px hover:shadow-[0_12px_28px_-20px_rgba(0,0,0,.9)]',
                         k == 'done' && 'opacity-70')}
                       onClick={() => setEditing(editing == x.id ? null : x.id)}>
                       <PrioMark q={x.q} className="absolute start-2.5 top-3" />
                       <div className="flex items-start gap-2">
-                        <Button type="button" variant="ghost" onClick={e => { e.stopPropagation(); setEditing(editing == x.id ? null : x.id) }} title={x.src ? undefined : tr('change')}
+                        <Button type="button" variant="ghost" onClick={e => { e.stopPropagation(); if (!x.src) setEditing(editing == x.id ? null : x.id) }} title={x.src ? undefined : tr('change')}
                           className={cn('h-auto min-w-0 flex-1 justify-start whitespace-normal rounded-[6px] px-0 py-0 text-start text-[0.8125rem] font-medium leading-snug transition-colors hover:bg-transparent', k == 'done' ? 'text-muted-foreground line-through decoration-1' : 'text-foreground')}>{ttl(x)}</Button>
                         <span onClick={e => e.stopPropagation()} className="flex shrink-0 items-center gap-0.5 transition-opacity md:opacity-0 md:group-hover/row:opacity-100 md:focus-within:opacity-100">
-                          {PREV[k] && <Button variant="ghost" size="icon-xs" title={tr(PREV[k])} aria-label={tr(PREV[k])} onClick={() => setStatus(x.id, PREV[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronRightIcon className="size-3.5" /></Button>}
-                          {NEXT[k] && <Button variant="ghost" size="icon-xs" title={tr(NEXT[k])} aria-label={tr(NEXT[k])} onClick={() => setStatus(x.id, NEXT[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><ChevronLeftIcon className="size-3.5" /></Button>}
+                          {!x.src && PREV[k] && <Button variant="ghost" size="icon-xs" title={tr(PREV[k])} aria-label={tr(PREV[k])} onClick={() => setStatus(x.id, PREV[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><PrevIcon className="size-3.5" /></Button>}
+                          {!x.src && NEXT[k] && <Button variant="ghost" size="icon-xs" title={tr(NEXT[k])} aria-label={tr(NEXT[k])} onClick={() => setStatus(x.id, NEXT[k])} className="text-muted-foreground hover:bg-accent hover:text-foreground"><NextIcon className="size-3.5" /></Button>}
                           {!x.src && <TaskMenu x={x} onEdit={() => setEditing(x.id)} onFocus={() => startFocus(x.id)} onDelete={() => setAskDel(x)} />}
                         </span>
                       </div>
@@ -512,13 +554,13 @@ export default function AllTasks({ goto }) {
                   <div className="flex items-start gap-3.5">
                     {x.src == 'review' && statusOf(x) != 'done'
                       ? <span aria-hidden className="mt-[3px] grid size-5 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><BookOpenIcon className="size-3.5" /></span>
-                      : <Checkbox checked={statusOf(x) == 'done'} onCheckedChange={() => tog(x.id)} aria-label={tr('done')}
+                      : <Checkbox checked={statusOf(x) == 'done'} onCheckedChange={() => tog(x.id)} aria-label={`${tr('done')}: ${ttl(x)}`}
                         className="mt-[3px] size-5 shrink-0 rounded-full transition-transform hover:scale-[1.12]"
                         style={{ borderColor: QC[x.q] || QC.drop, background: statusOf(x) == 'done' ? (QC[x.q] || QC.drop) : undefined, color: statusOf(x) == 'done' && (x.q == 'drop' || !x.q) ? 'var(--background)' : undefined }} />}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start gap-2">
                         <Button type="button" variant="ghost"
-                          onClick={() => setEditing(editing == x.id ? null : x.id)} title={x.src ? undefined : tr('change')}
+                          onClick={() => { if (!x.src) setEditing(editing == x.id ? null : x.id) }} title={x.src ? undefined : tr('change')}
                           className={cn('h-auto min-w-0 flex-1 justify-start whitespace-normal rounded-[6px] px-0 py-0 text-start text-[0.9375rem] font-medium leading-6 tracking-[-.005em] transition-colors hover:bg-transparent',
                             statusOf(x) == 'done' ? 'text-muted-foreground line-through decoration-1' : 'text-foreground')}>{ttl(x)}</Button>
                         <span onClick={e => e.stopPropagation()} className="flex shrink-0 items-center gap-0.5 pt-0.5 transition-opacity md:opacity-0 md:group-hover/row:opacity-100 md:focus-within:opacity-100">
@@ -551,7 +593,7 @@ export default function AllTasks({ goto }) {
           <div className="flex flex-col items-center justify-center rounded-[18px] border border-dashed border-border/70 px-6 py-16 text-center">
             <span className="grid size-11 place-items-center rounded-full bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] text-muted-foreground"><EmptyIcon className="size-5" /></span>
             <p className="mt-4 text-[0.875rem] font-medium text-foreground">{emptyText}</p>
-            {!hasFilters && !windowList.length && <Button onClick={() => setNewOpen(true)} className="mt-4 h-10 rounded-full px-4"><PlusIcon className="size-4" />{tr('firstTask')}</Button>}
+            {!hasFilters && !windowList.length && <Button onClick={newTask} className="mt-4 h-10 rounded-full px-4"><PlusIcon className="size-4" />{tr('firstTask')}</Button>}
           </div>)}
       </div>
     )}
@@ -564,6 +606,8 @@ export default function AllTasks({ goto }) {
         <Button variant="ghost" onClick={() => setAskDel(null)}>{tr('cancel')}</Button>
       </div>
     </Modal>
+
+    <ReferencesDialog open={refsOpen} onOpenChange={o => { setRefsOpen(o); if (!o) setRefFocus(null) }} focusRef={refFocus} />
 
     {!!archive.length && mode == 'list' && (<Button type="button" variant="ghost" onClick={() => goto?.('history', 'tasks')}
       className="mt-4 h-auto w-full justify-center gap-2 rounded-[14px] border border-dashed border-border/70 px-4 py-3 text-[0.8125rem] font-normal text-muted-foreground transition-colors hover:border-border hover:bg-transparent hover:text-foreground">

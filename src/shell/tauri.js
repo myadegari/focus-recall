@@ -37,19 +37,20 @@ if (isTauri) {
     openBytes: () => invoke('open_bytes'),
     saveBytes: (name, data) => invoke('save_bytes', { name, data }),
     // The state lives in one SQLite file; load and save never throw, they answer {ok, error}.
-    // `saveSync` is a normal async write here: Tauri has no synchronous IPC, and the close
-    // handshake below awaits it before the window goes away.
+    // The close handshake below awaits the final write before the window goes away.
     db: {
       load: () => invoke('db_load'),
-      save: json => invoke('db_save', { json }),
-      saveSync: json => invoke('db_save', { json }),
-      info: () => invoke('db_info'),
-      backup: () => invoke('db_backup').then(r => (r && r.ok && r.json) ? r.json : null).catch(() => null),
+      save: (json, day = '') => invoke('db_save', { json, day }),
+      backup: () => invoke('db_backup').then(r => (r && r.ok) ? r : null).catch(() => null),
+      backupInfo: () => invoke('db_backup_info').catch(() => ({ ok: false })),
+      // A mandatory snapshot before Import replaces the whole state.
+      snapshot: day => invoke('db_snapshot', { day }).catch(() => ({ ok: false })),
     },
     // The countdown, once a second: Rust keeps the taskbar progress line in step, so it is
     // right even while the window is minimised.
     focusBar: s => { invoke('focus_bar', s).catch(() => {}) },
-    setAutostart: on => { invoke('set_autostart', { on: !!on }).catch(() => {}) },
+    setAutostart: on => invoke('set_autostart', { on: !!on }).catch(() => ({ ok: false })),
+    autostartInfo: () => invoke('autostart_info').catch(() => ({ ok: false, on: false })),
     // Quick capture from any app; the Rust handler shows and focuses this window too.
     // The switch in Settings calls setQuickCapture, which registers or unregisters the
     // Ctrl+Shift+Space shortcut in Rust at once.
@@ -60,8 +61,11 @@ if (isTauri) {
     onCloseRequest: async cb => {
       const un = await win.onCloseRequested(async event => {
         event.preventDefault()
-        try { await cb() } catch {}
-        await win.destroy()
+        let ok = true
+        try { ok = await cb() } catch {}
+        // Destroying the window is the last line of defence: if the final write
+        // failed, keep the window open so the user can retry or export the data.
+        if (ok !== false) await win.destroy()
       })
       return un
     },
@@ -79,5 +83,6 @@ if (isTauri) {
       // The OS window title follows the page (and the running Pomodoro countdown).
       setTitle: title => win.setTitle(title).catch(() => {}),
     },
+    openExternal: url => invoke('open_external', { url }).catch(() => {}),
   }
 }

@@ -1,10 +1,8 @@
 // Everything the app can be told: its look, its files, its keys.
 // One row per choice, grouped by what the choice is about.
 import { useEffect, useState } from 'react'
-import { useApp, today, uid } from '../store'
-import { useOptionalToast } from '../components/ui/toast'
-import { stripHtml } from '../lib/features'
-import { normCfg, newItemFields, reconcileWithLadder, switchMethodItems, FSRS_PRESETS, reviewLogCount, canOptimize, OPTIMIZE_AT, RETENTION_MIN, RETENTION_MAX } from '../lib/scheduler'
+import { useApp, today } from '../store'
+import { normCfg, reconcileWithLadder, switchMethodItems, FSRS_PRESETS, reviewLogCount, canOptimize, OPTIMIZE_AT, RETENTION_MIN, RETENTION_MAX } from '../lib/scheduler'
 import { optimizerSequences, optimizeFsrs } from '../lib/scheduler/optimizer'
 import Modal from '../components/Modal'
 import { Button, Card, PageHeader, Chip, cn, Switch, Input, Bar } from '../ui'
@@ -22,8 +20,7 @@ const Title = ({ children, sub }) => (
 
 export default function Settings({ onShortcuts, onCheckUpdate }) {
   const { S, up, tr, nf, fd, exportData, importData, restoreBackup, syncNow } = useApp()
-  const toast = useOptionalToast()
-  const [msg, setMsg] = useState(''), [quickOn, setQuickOn] = useState(null)
+  const [msg, setMsg] = useState(''), [quickOn, setQuickOn] = useState(null), [autoOn, setAutoOn] = useState(null), [backupAt, setBackupAt] = useState(null)
   const [checking, setChecking] = useState(false), [upMsg, setUpMsg] = useState('')
   const [pendingMethod, setPendingMethod] = useState(null), [methodMsg, setMethodMsg] = useState('')
   const [optBusy, setOptBusy] = useState(false), [optMsg, setOptMsg] = useState('')
@@ -39,12 +36,22 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
     else if (r == 'off') setUpMsg(tr('updDesktop'))
   }
   const refreshQuick = () => window.api?.quickCaptureInfo?.().then(r => setQuickOn(!!r?.on)).catch(() => {})
-  useEffect(() => { refreshQuick(); const id = setInterval(refreshQuick, 30000); return () => clearInterval(id) }, [])
+  const refreshAuto = () => window.api?.autostartInfo?.().then(r => setAutoOn(r?.ok ? !!r.on : null)).catch(() => {})
+  const refreshBackup = () => window.api?.db?.backupInfo?.().then(r => setBackupAt(r?.ok ? r.at : null)).catch(() => {})
+  useEffect(() => { refreshQuick(); refreshAuto(); refreshBackup(); const id = setInterval(() => { refreshQuick(); refreshAuto(); refreshBackup() }, 30000); return () => clearInterval(id) }, [])
   const toggleQuick = async next => {
-    clearMsgs(); cfg('quick', next)
+    clearMsgs()
+    if (!window.api?.setQuickCapture) { cfg('quick', next); setQuickOn(next); return }
+    cfg('quick', next)
     const r = await window.api?.setQuickCapture?.(next)
     setQuickOn(r?.ok ? next : !!S.cfg.quick)
     if (!r?.ok) setMsg(tr('qcFail')) }
+  const toggleAuto = async next => {
+    clearMsgs()
+    if (!window.api?.setAutostart) { cfg('autostart', next); setAutoOn(next); return }
+    const r = await window.api.setAutostart(next)
+    if (!r?.ok) { setAutoOn(!next); setMsg(tr('autoFail')); return }
+    cfg('autostart', next); setAutoOn(next) }
   const cfg = (k, v) => up(s => { s.cfg[k] = v })
   const rc = normCfg(S.cfg), logCount = reviewLogCount(S), canOpt = canOptimize(S)
   const setFsrs = patch => up(s => { s.cfg.fsrs = { ...normCfg(s.cfg).fsrs, ...patch } })
@@ -76,25 +83,6 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
     })
     syncNow(); setPendingMethod(null); setMethodMsg(tr('methodSwitched')) }
   const dark = S.cfg.theme == 'dark', sound = !!S.cfg.sound
-  const importAnki = async () => {
-    clearMsgs()
-    let raw = ''
-    try { raw = window.api?.openJson ? await window.api.openJson() : await new Promise(res => {
-      const i = document.createElement('input'); i.type = 'file'; i.accept = '.txt,.tsv,text/plain,text/tab-separated-values'
-      i.onchange = () => { const f = i.files?.[0]; if (!f) return res(''); f.text().then(t => res(t), () => res('')) }
-      i.oncancel = () => res(''); i.click() }) } catch { raw = '' }
-    if (!raw) return
-    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-    const cards = lines.map(l => {
-      const parts = l.split('\t')
-      return { front: stripHtml(parts[0] || ''), back: stripHtml(parts.slice(1).join(' ').split('#')[0] || '') }
-    }).filter(c => c.front)
-    if (!cards.length) return
-    up(s => { const when = today(), fields = newItemFields(when, s.cfg)
-      for (const c of cards) s.items.push({ id: uid(), title: c.front, note: c.back || undefined, date: when, src: 'anki', ...fields }) })
-    syncNow(); setMsg(`${tr('ankiDone')}: ${nf(cards.length)}`)
-    toast?.toast?.({ title: tr('ankiDone'), description: nf(cards.length) })
-  }
   const doRestore = async () => { clearMsgs(); if (await restoreBackup()) setMsg(tr('bakDone')) }
   // Review settings are checked before they are saved: a bad value is ignored and the field shows the old one.
   const toEnDigits = s => String(s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.').replace(/٬/g, '')
@@ -156,7 +144,7 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
         <section>
           <p className={group}>{tr('grpStartup')}</p>
           <Card className="divide-y divide-border/60">
-            <Row><Title>{tr('startAtLogin')}</Title><Switch checked={!!S.cfg.autostart} onCheckedChange={v => cfg('autostart', v)} aria-label={tr('startAtLogin')} /></Row>
+            <Row><Title>{tr('startAtLogin')}</Title><Switch checked={autoOn == null ? !!S.cfg.autostart : autoOn} onCheckedChange={toggleAuto} aria-label={tr('startAtLogin')} /></Row>
             <Row>
               <Title sub={`${tr('qcKey')} · ${tr('cronCapture')}`}>{tr('quickCapture')}</Title>
               <Switch checked={quickOn == null ? !!S.cfg.quick : quickOn} onCheckedChange={toggleQuick} aria-label={tr('quickCapture')} />
@@ -267,12 +255,8 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
               <Button size="sm" variant="outline" className="shrink-0" onClick={() => { clearMsgs(); importData() }}><UploadIcon className="size-4" />{tr('importJson')}</Button>
             </Row>
             <Row>
-              <Title sub={`${tr('lastBackup')}: ${S.cfg.backupAt ? fd(S.cfg.backupAt) : tr('never')}`}>{tr('grpBackup')}</Title>
+              <Title sub={`${tr('lastBackup')}: ${(backupAt || S.cfg.backupAt) ? fd(backupAt || S.cfg.backupAt) : tr('never')}`}>{tr('grpBackup')}</Title>
               <Button size="sm" variant="outline" className="shrink-0" onClick={doRestore}>{tr('restoreBackup')}</Button>
-            </Row>
-            <Row>
-              <Title sub={tr('ankiHint')}>{tr('anki')}</Title>
-              <Button size="sm" variant="outline" className="shrink-0" onClick={importAnki}>{tr('ankiImport')}</Button>
             </Row>
             {!!msg && <p className="px-4 py-3 text-[0.8125rem] text-success">{msg}</p>}
           </Card>

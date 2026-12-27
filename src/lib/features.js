@@ -1,8 +1,10 @@
 // Pure helpers for the newer features: reviews due, the weekly review, search, and Anki fronts.
 // Kept free of React so the tests can check the numbers directly.
-import { addDays, diff, jsDay, runsOn } from '../store'
-import { periodOf, prevPeriod, itemsOf } from './periods'
+import { addDays, today } from '../store'
+import { periodOf, prevPeriod, itemsOf, periodLabel } from './periods'
 import { dueReviewItems } from './scheduler'
+import { fieldsOf, noteTypeOf } from '../flashcards/store/model.js'
+import { t as fcT, noteTypeLabel } from '../flashcards/ui/strings.js'
 
 // Reviews whose date has arrived and whose task is still open, oldest first.
 export const dueReviews = (S, day) =>
@@ -12,7 +14,7 @@ export const dueReviews = (S, day) =>
 // Every review whose day has come and is still open, oldest first — today's included. The two
 // screens split this list: late first, then the ones due today. Each item has one next due date.
 export const openReviews = (S, day) => dueReviewItems(S, day, S.cfg || {})
-  .map(r => ({ item: r.item, stage: r.stage, day: r.planned, due: r.due, late: r.daysLate, ratio: r.ratio, retrievability: r.retrievability }))
+  .map(r => ({ item: r.item, stage: r.stage, due: r.due, late: r.daysLate, ratio: r.ratio, retrievability: r.retrievability }))
 
 // The backlog a user catches up on one review at a time: a review due today is not late yet.
 export const missedReviews = (S, day) => openReviews(S, day).filter(r => r.due < day)
@@ -62,9 +64,23 @@ export function searchAll(S, q, taskTitle) {
     out.push({ kind: 'box', id: bx.id, label: bx.title, sub: bx.desc || '', view: 'tasks', tab: '' })
   for (const i of S.items || []) if (hit(i.title))
     out.push({ kind: 'item', id: i.id, label: i.title, view: 'read', tab: 'log' })
+  const goalTab = k => k.startsWith('w:') ? 'week' : k.startsWith('jm:') ? 'month' : k.startsWith('jy:') ? 'year' : ''
   for (const k of Object.keys(S.goals || {}))
     for (const g of itemsOf(S.goals, k)) if (hit(g.text))
-      out.push({ kind: 'goal', id: g.id, label: g.text, sub: k, view: 'goals', tab: k[0] == 'w' ? 'week' : k[0] == 'm' ? 'month' : 'year' })
+      out.push({ kind: 'goal', id: g.id, label: g.text, sub: periodLabel(k, S.cfg?.lang == 'fa'),
+        view: k === periodOf(goalTab(k), today()) ? 'goals' : 'history',
+        tab: k === periodOf(goalTab(k), today()) ? goalTab(k) : 'goals', period: k })
+  const fc = S.fc, lang = S.cfg?.lang == 'fa' ? 'fa' : 'en'
+  for (const d of fc?.decks || []) if (hit(d.name))
+    out.push({ kind: 'deck', id: d.id, label: d.name === 'Default' ? fcT(lang, 'defaultDeck') : d.name, sub: fcT(lang, 'decks'), view: 'fc' })
+  for (const n of fc?.notes || []) {
+    const nt = noteTypeOf(fc, n)
+    const names = nt ? fieldsOf(nt) : []
+    const fields = names.map((_, i) => stripHtml(n.fields?.[i] || ''))
+    const label = fields.find(Boolean) || stripHtml(n.fields?.[0] || '') || n.guid || ''
+    if (hit([label, ...fields, ...(n.tags || [])].join(' ')))
+      out.push({ kind: 'fcn', id: n.id, label, sub: noteTypeLabel(nt?.name, lang), view: 'fc' })
+  }
   return out
 }
 

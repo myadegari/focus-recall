@@ -2,7 +2,7 @@
 // Pure: the caller clones nothing, this function clones `fc` itself and returns the
 // new state together with a report. A failure leaves the old state untouched, so a
 // rollback is simply "do not commit".
-import { normalizeFc, nextFreeId } from '../store/model.js'
+import { normalizeFc, nextFreeId, cardsForNote } from '../store/model.js'
 import { todayISO } from '../../lib/scheduler/index.js'
 import { convertNoteType, convertDeck, convertExtra, FIELD_SEP, ankiTagsString, splitTags } from './convert.js'
 import { importCardSchedule } from './schedule.js'
@@ -229,9 +229,10 @@ function copyGuid(guid, byGuid) {
 // buried kept, scheduling from the package when the option is on.
 function addCards(fc, note, cardRows, ctx) {
   const { nt, deckByKey, cardIds, revlogByCid, crt, preserveScheduling, now, appCfg, logIds, report, warn, maxLogsPerCard } = ctx
+  const clozeOrds = nt.type === 'cloze' ? new Set(cardsForNote(fc, note)) : null
   for (const row of cardRows) {
     const ord = Math.round(+row.ord)
-    if (ord < 0 || ord >= (nt.templates || []).length) { warn('badOrdinal', nt.name); continue }
+    if (ord < 0 || (clozeOrds ? !clozeOrds.has(ord) : ord >= (nt.templates || []).length)) { warn('badOrdinal', nt.name); continue }
     const { logs, approx, ...schedule } = importCardSchedule(row, revlogByCid.get(Math.round(+row.id)) || [], crt, { preserve: preserveScheduling, now, appCfg })
     const id = cardIds.take(Math.round(+row.id))
     const flags = cardFlags(row)

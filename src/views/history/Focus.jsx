@@ -38,7 +38,7 @@ export default function HistFocus() {
     {!!total && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <Stat value={nf(total)} label={tr('totalMin')} hint={tr('minutes')} />
       <Stat value={nf(Math.round(total / Math.max(1, rows.filter(r => r.total).length)))} label={tr('mins')} hint={tr('days' + n)} />
-      <Stat value={nf(best.total)} label={tr('focusToday')} hint={best.d ? new Date(best.d + 'T00:00').toLocaleDateString(loc, { month: 'short', day: 'numeric' }) : ''} />
+      <Stat value={nf(best.total)} label={tr('bestDay')} hint={best.d ? new Date(best.d + 'T00:00').toLocaleDateString(loc, { month: 'short', day: 'numeric' }) : ''} />
     </div>}
     <Section title={tr('tasks')} action={<Badge>{nf(keys.length)}</Badge>} bodyClassName="p-3">
       {!keys.length ? <p className="px-2 py-1 text-[0.8125rem] text-muted-foreground">{tr('noFocus')}</p> : (

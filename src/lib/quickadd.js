@@ -38,9 +38,6 @@ export function parseQuickAdd(raw, todayStr) {
     return ' '
   })
 
-  // @مکان دفتر · @دفتر — location (Box location), only with @ so a plain word stays the title
-  text = text.replace(/@([^\s@#]+)/g, (_, word) => { if (word && !loc) loc = word; return ' ' })
-
   // time of day (Box time_of_day): صبح · عصر · شب · @صبح · ظهر
   if (/(?:^|\s)@?(صبح|morning)(?=\s|$)/i.test(text)) tod = 'morning'
   else if (/(?:^|\s)@?(عصر|شب|evening)(?=\s|$)/i.test(text)) tod = 'evening'
@@ -49,10 +46,11 @@ export function parseQuickAdd(raw, todayStr) {
   if (tod == 'morning' && !time) time = '09:00'
   if (tod == 'evening' && !time) time = '18:00'
 
-  // ~30m · ~۳۰د · ~1h · ~۲س — duration in minutes
-  text = text.replace(/~([0-9۰-۹]+)\s*(m|min|دقیقه|د|h|hr|ساعت|س)?/gi, (_, num, unit) => {
+  // ~30m · ~۳۰د · ~1h · ~۲س — duration in minutes. Longest units first so
+  // "30min" does not match "m" and leave "in" in the title.
+  text = text.replace(/~([0-9۰-۹]+)\s*(minutes?|mins?|min|hours?|hr|h|m|دقیقه|د|ساعت|س)?/gi, (_, num, unit) => {
     const n = parseInt(ascii(num), 10)
-    if (Number.isFinite(n) && n > 0) est = /^(h|hr|ساعت|س)$/i.test(unit || '') ? n * 60 : n
+    if (Number.isFinite(n) && n > 0) est = /^(h|hr|hours?|ساعت|س)$/i.test(unit || '') ? n * 60 : n
     return ' '
   })
 
@@ -67,6 +65,10 @@ export function parseQuickAdd(raw, todayStr) {
     const hit = new RegExp(`(?:^|\\s)@?${re.source}(?=\\s|$)`, 'i')
     if (hit.test(text)) { due = addDaysISO(todayStr, days); text = text.replace(new RegExp(`(?:^|\\s)@?${re.source}(?=\\s|$)`, 'gi'), ' '); break }
   }
+
+  // @مکان دفتر · @دفتر — location last, so @امروز and @صبح are not swallowed
+  // as a location before the date and time-of-day parsers can see them.
+  text = text.replace(/@([^\s@#]+)/g, (_, word) => { if (word && !loc) loc = word; return ' ' })
 
   return { title: text.replace(/\s+/g, ' ').trim(), due, quad, est, labels, tod, time, loc }
 }

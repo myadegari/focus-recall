@@ -29,11 +29,14 @@ function ParentPick({ item, list, onPick, className }) {
     </SelectContent>
   </Select>)
 }
-export default function Goals({ tab: given, onTab }) {
-  const { S, up, tr, nf, fa } = useApp()
+export default function Goals({ tab: given, onTab, focus, clearFocus }) {
+  const { S, up, tr, nf, fa, ask } = useApp()
   const [own, setOwn] = useState('week'), [drafts, setDrafts] = useState({ week: '', month: '', year: '' })
   const tab = given || own, setTab = v => swapContent(() => { setOwn(v); onTab?.(v) }, 'tab', 'goals:' + v)
   useEffect(() => { shown('tab', 'goals:' + tab) }, [tab])
+  useEffect(() => { if (!focus || focus.kind !== 'goal' || focus.view !== 'goals') return
+    if (focus.tab && focus.tab !== tab) setTab(focus.tab)
+    clearFocus?.() }, [focus])
   const d = today(), cur = periodOf(tab == 'align' ? 'week' : tab, d), before = prevPeriod(cur)
   const draft = drafts[tab] || '', setDraft = v => setDrafts(x => ({ ...x, [tab]: v }))
   const g = S.goals[cur] || {}, items = g.items || [], done = items.filter(i => i.done).length
@@ -42,10 +45,18 @@ export default function Goals({ tab: given, onTab }) {
   const patch = (id, v) => save({ items: items.map(i => i.id == id ? { ...i, ...v } : i) })
   const add = () => { const text = draft.trim(); if (!text) return; save({ items: [...items, { id: uid(), text, done: false }] }); setDraft('') }
   const tog = id => patch(id, { done: !items.find(i => i.id == id)?.done })
-  const del = id => save({ items: items.filter(i => i.id != id) })
+  const del = async id => {
+    const item = items.find(i => i.id == id)
+    if (!await ask({ title: tr('delete'), body: tr('delNamed').replace('{name}', item?.text || ''), ok: tr('delete') })) return
+    up(s => {
+    const current = s.goals[cur] || {}
+    s.goals[cur] = { ...current, items: (current.items || []).filter(i => i.id != id) }
+    for (const g of Object.values(s.goals)) for (const item of g.items || []) if (item.parent == id) item.parent = ''
+    }) }
   const all = PERIODS.flatMap(p => { const k = periodOf(p, d); return itemsOf(S.goals, k).map(i => ({ ...i, kind: p, k })) })
   const linked = all.filter(i => i.parent && parentList(S.goals, i.k).some(x => x.id == i.parent))
-  const orphans = all.filter(i => !i.parent)
+  const linkedSet = new Set(linked.map(i => i.k + '|' + i.id))
+  const orphans = all.filter(i => !linkedSet.has(i.k + '|' + i.id))
   return (<div>
     <PageHeader title={tr('goalsTitle')} sub={tr('goalsSub')} />
     <Tabs value={tab} onValueChange={setTab}><TabsList className="mb-5 grid w-full grid-cols-4 sm:inline-flex sm:w-auto">{[...PERIODS, 'align'].map(p => <TabsTrigger key={p} value={p} className="justify-center">{tr(p == 'align' ? 'alignTitle' : TABS[p])}</TabsTrigger>)}</TabsList></Tabs>
@@ -67,7 +78,7 @@ export default function Goals({ tab: given, onTab }) {
             {!items.length && <Empty className="gap-2 p-6"><EmptyHeader><EmptyMedia variant="icon"><TargetIcon className="size-4" /></EmptyMedia><EmptyTitle className="text-[0.8125rem] font-normal text-muted-foreground">{tr('none')}</EmptyTitle></EmptyHeader></Empty>}
           </div>
           <div className="mt-3 flex gap-2">
-            <Input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key == 'Enter' && add()} placeholder={tr('addGoal')} className="h-10 flex-1" />
+            <Input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key == 'Enter' && add()} placeholder={tr('addGoal')} aria-label={tr('addGoal')} className="h-10 flex-1" />
             <Button onClick={add} aria-label={tr('add')} className="h-10 shrink-0 px-3.5"><PlusIcon className="size-4" /><span className="hidden sm:inline">{tr('add')}</span></Button>
           </div>
         </Section>

@@ -42,9 +42,13 @@ function commits() {
   return lines.join('\n')
 }
 
-for (const platform of Object.values(manifest.platforms)) {
+for (const [key, platform] of Object.entries(manifest.platforms)) {
   const id = (platform.url.match(/\/assets\/(\d+)$/) || [])[1]
-  if (id && nameById[id]) platform.url = `https://github.com/${repo}/releases/download/${tag}/${nameById[id]}`
+  if (!id || !nameById[id]) {
+    console.error(`Cannot map the download URL for ${key}: ${platform.url}`)
+    process.exit(1)
+  }
+  platform.url = `https://github.com/${repo}/releases/download/${tag}/${nameById[id]}`
 }
 
 manifest.notes = (clean(release.body) || commits()).slice(0, 1200)

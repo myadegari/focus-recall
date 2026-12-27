@@ -50,7 +50,7 @@ export class LadderScheduler {
     this.firstReviewDelayDays = cfg.firstReviewDelayDays || 1
   }
 
-  newState(studyDate) {
+  newState() {
     return { step: 0, lastInterval: 0 }
   }
 

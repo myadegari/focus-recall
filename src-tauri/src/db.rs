@@ -7,13 +7,16 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Map, Value};
 
 pub const SCHEMA: i64 = 1;
 pub const FILE_NAME: &str = "focus-recall.db";
+// The JSON payload's own shape version. A newer file must never be written by
+// this build; bump this together with store.jsx's VERSION.
+const PAYLOAD_VERSION: i64 = 4;
 
 const TABLES: &str = "
 CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, title TEXT, q TEXT, status TEXT, done INTEGER, doneAt TEXT, due TEXT, src TEXT, data TEXT NOT NULL);
@@ -130,6 +133,101 @@ fn now_secs() -> i64 {
         .unwrap_or(0)
 }
 
+fn utc_day() -> String {
+    let secs = now_secs();
+    let days = secs.div_euclid(86400);
+    // unix days -> civil date (Howard Hinnant algorithm)
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn valid_day(day: &str) -> bool {
+    day.is_ascii()
+        && day.len() == 10
+        && day.as_bytes()[4] == b'-'
+        && day.as_bytes()[7] == b'-'
+        && day[..4].chars().all(|c| c.is_ascii_digit())
+        && day[5..7].chars().all(|c| c.is_ascii_digit())
+        && day[8..].chars().all(|c| c.is_ascii_digit())
+}
+
+fn id_of(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn check_id_rows(value: Option<&Value>, table: &str) -> Result<(), String> {
+    let Some(value) = value else { return Ok(()) };
+    let rows = value.as_array().ok_or_else(|| format!("{table} must be an array"))?;
+    let mut seen = HashSet::new();
+    for row in rows {
+        let object = row.as_object().ok_or_else(|| format!("{table} contains a non-object row"))?;
+        let id = object.get("id").map(id_of).unwrap_or_default();
+        if id.is_empty() {
+            return Err(format!("{table} contains a row without an id"));
+        }
+        if !seen.insert(id) {
+            return Err(format!("{table} contains a duplicate id"));
+        }
+    }
+    Ok(())
+}
+
+// Reject payloads that would silently lose rows while being copied to the
+// indexed tables. The raw JSON must stay in step with those tables.
+fn validate_payload(payload: &Value) -> Result<(), String> {
+    if !payload.is_object() {
+        return Err("payload must be an object".into());
+    }
+    check_id_rows(payload.get("tasks"), "tasks")?;
+    check_id_rows(payload.get("books"), "books")?;
+    check_id_rows(payload.get("items"), "items")?;
+    if let Some(log) = payload.get("log") {
+        let rows = log.as_array().ok_or("log must be an array")?;
+        if rows.iter().any(|row| {
+            row.as_object()
+                .and_then(|o| o.get("d"))
+                .map(|d| d.as_str().unwrap_or("").is_empty())
+                .unwrap_or(true)
+        }) {
+            return Err("log contains a row without a day".into());
+        }
+    }
+    for (key, object) in [("plan", true), ("goals", true), ("routines", false)] {
+        if let Some(value) = payload.get(key) {
+            let map = value.as_object().ok_or_else(|| format!("{key} must be an object"))?;
+            if object && map.values().any(|v| !v.is_object()) {
+                return Err(format!("{key} contains a non-object value"));
+            }
+            if key == "plan" && map.keys().any(|k| k.is_empty()) {
+                return Err("plan contains an empty day".into());
+            }
+        }
+    }
+    if let Some(routines) = payload.get("routines").and_then(|v| v.as_object()) {
+        for key in ["am", "pm"] {
+            if let Some(value) = routines.get(key) {
+                if !value.is_array() {
+                    return Err(format!("routines.{key} must be an array"));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 impl Store {
     pub fn open(dir: &Path) -> rusqlite::Result<Store> {
         let _ = std::fs::create_dir_all(dir);
@@ -140,7 +238,10 @@ impl Store {
             "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;",
         )?;
         conn.execute_batch(TABLES)?;
-        conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA}"))?;
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version < SCHEMA {
+            conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA}"))?;
+        }
         Ok(Store {
             conn: Mutex::new(Some(conn)),
             file,
@@ -153,21 +254,6 @@ impl Store {
             conn: Mutex::new(None),
             file: dir.join(FILE_NAME),
         }
-    }
-
-    pub fn info(&self) -> Value {
-        let open = self
-            .conn
-            .lock()
-            .map(|g| g.is_some())
-            .unwrap_or(false);
-        let size = std::fs::metadata(&self.file).map(|m| m.len()).unwrap_or(0);
-        json!({
-            "file": self.file.to_string_lossy(),
-            "size": size,
-            "schema": SCHEMA,
-            "open": open,
-        })
     }
 
     // The whole state, in the shape the renderer's store already expects.
@@ -295,12 +381,54 @@ impl Store {
         match row { Ok(Some((Some(json), at))) => json!({ "ok": true, "json": json, "at": at.unwrap_or_default() }), _ => json!({ "ok": false, "error": "no backup" }) }
     }
 
+    pub fn daily_backup_at(&self) -> Value {
+        let guard = match self.conn.lock() { Ok(g) => g, Err(_) => return json!({ "ok": false, "error": "database locked" }) };
+        let db = match guard.as_ref() { Some(c) => c, None => return json!({ "ok": false, "error": "database not open" }) };
+        let at: Option<String> = db.query_row("SELECT at FROM daily_backup WHERE id = 1", [], |r| r.get(0)).optional().ok().flatten().flatten();
+        match at {
+            Some(at) => json!({ "ok": true, "at": at }),
+            None => json!({ "ok": false, "error": "no backup" }),
+        }
+    }
+
+    // Take the current good payload at once. Import calls this before replacing
+    // everything, so the pre-import state is always available for restore.
+    pub fn snapshot(&self, day: &str) -> Value {
+        let guard = match self.conn.lock() { Ok(g) => g, Err(_) => return json!({ "ok": false, "error": "database locked" }) };
+        let db = match guard.as_ref() { Some(c) => c, None => return json!({ "ok": false, "error": "database not open" }) };
+        let prev = meta(db, "last_json");
+        if prev.is_empty() {
+            return json!({ "ok": false, "error": "no data to snapshot" });
+        }
+        let day = if valid_day(day) { day.to_string() } else { utc_day() };
+        match db.execute(
+            "INSERT INTO daily_backup (id, json, at) VALUES (1, ?1, ?2)
+             ON CONFLICT(id) DO UPDATE SET json = excluded.json, at = excluded.at",
+            params![prev, day],
+        ) {
+            Ok(_) => json!({ "ok": true, "at": day }),
+            Err(e) => json!({ "ok": false, "error": e.to_string() }),
+        }
+    }
+
     // DELETE + INSERT inside one transaction: a few hundred small rows, well under a frame.
+    #[cfg(test)]
     pub fn write_all(&self, text: &str) -> Value {
+        self.write_all_on(text, "")
+    }
+
+    pub fn write_all_on(&self, text: &str, day: &str) -> Value {
         let parsed: Value = match serde_json::from_str(text) {
             Ok(v @ Value::Object(_)) => v,
             _ => return json!({ "ok": false, "error": "invalid payload" }),
         };
+        if let Err(error) = validate_payload(&parsed) {
+            return json!({ "ok": false, "error": error });
+        }
+        let new_v = parsed.get("v").and_then(|v| v.as_i64()).unwrap_or(0);
+        if new_v > PAYLOAD_VERSION {
+            return json!({ "ok": false, "error": "data comes from a newer app version" });
+        }
         let mut guard = match self.conn.lock() {
             Ok(g) => g,
             Err(_) => return json!({ "ok": false, "error": "database locked" }),
@@ -309,7 +437,15 @@ impl Store {
             Some(c) => c,
             None => return json!({ "ok": false, "error": "database not open" }),
         };
+        let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap_or(0);
+        if version > SCHEMA {
+            return json!({ "ok": false, "error": "database schema is newer than this app" });
+        }
         let prev = meta(db, "last_json");
+        let prev_v = parse_obj(&prev).and_then(|p| p.get("v").and_then(|v| v.as_i64())).unwrap_or(0);
+        if prev_v > new_v {
+            return json!({ "ok": false, "error": "refusing to overwrite newer data" });
+        }
         let tx = match db.transaction() {
             Ok(t) => t,
             Err(e) => return json!({ "ok": false, "error": e.to_string() }),
@@ -321,16 +457,12 @@ impl Store {
                  DELETE FROM plans; DELETE FROM goals; DELETE FROM routines;",
             )?;
 
-            let mut seen = HashSet::new();
             {
                 let mut st = tx.prepare(
                     "INSERT INTO tasks (id, title, q, status, done, doneAt, due, src, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 )?;
                 for t in arr(parsed.get("tasks")) {
                     let id = text_of(t.get("id"));
-                    if id.is_empty() || !seen.insert(id.clone()) {
-                        continue;
-                    }
                     st.execute(params![
                         id,
                         text_of(t.get("title")),
@@ -344,16 +476,12 @@ impl Store {
                     ])?;
                 }
             }
-            seen.clear();
             {
                 let mut st = tx.prepare(
                     "INSERT INTO books (id, title, author, created, data) VALUES (?1, ?2, ?3, ?4, ?5)",
                 )?;
                 for b in arr(parsed.get("books")) {
                     let id = text_of(b.get("id"));
-                    if id.is_empty() || !seen.insert(id.clone()) {
-                        continue;
-                    }
                     st.execute(params![
                         id,
                         text_of(b.get("title")),
@@ -363,16 +491,12 @@ impl Store {
                     ])?;
                 }
             }
-            seen.clear();
             {
                 let mut st = tx.prepare(
                     "INSERT INTO items (id, book, date, tag, min, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 )?;
                 for i in arr(parsed.get("items")) {
                     let id = text_of(i.get("id"));
-                    if id.is_empty() || !seen.insert(id.clone()) {
-                        continue;
-                    }
                     st.execute(params![
                         id,
                         text_of(i.get("book")),
@@ -387,9 +511,6 @@ impl Store {
                 let mut st = tx.prepare("INSERT INTO sessions (d, min, task) VALUES (?1, ?2, ?3)")?;
                 for l in arr(parsed.get("log")) {
                     let d = text_of(l.get("d"));
-                    if d.is_empty() {
-                        continue;
-                    }
                     st.execute(params![d, int_of(l.get("min")), text_of(l.get("task"))])?;
                 }
             }
@@ -428,23 +549,9 @@ impl Store {
             }
             // a dated copy a day: the first write of a new day keeps the previous payload whole,
             // so one bad import never costs months of work (see db::daily_backup)
-            let today = {
-                // local date from the unix clock, matching the renderer's today()
-                let secs = now_secs();
-                let days = secs.div_euclid(86400);
-                // unix days -> civil date (Howard Hinnant algorithm)
-                let z = days + 719468;
-                let era = z.div_euclid(146097);
-                let doe = z - era * 146097;
-                let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-                let y = yoe + era * 400;
-                let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-                let mp = (5 * doy + 2) / 153;
-                let d = doy - (153 * mp + 2) / 5 + 1;
-                let m = if mp < 10 { mp + 3 } else { mp - 9 };
-                let y = if m <= 2 { y + 1 } else { y };
-                format!("{y:04}-{m:02}-{d:02}")
-            };
+            // The renderer passes its local calendar day; the UTC date is only a
+            // fallback for older/raw callers.
+            let today = if valid_day(day) { day.to_string() } else { utc_day() };
             let already = tx.query_row("SELECT at FROM daily_backup WHERE id = 1", [], |r| r.get::<_, Option<String>>(0)).optional().ok().flatten().flatten().unwrap_or_default();
             if already != today && !prev.is_empty() {
                 tx.execute("INSERT INTO daily_backup (id, json, at) VALUES (1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET json = excluded.json, at = excluded.at", params![prev, today])?;
@@ -503,25 +610,79 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn rejects_rows_without_ids_and_payloads_from_newer_versions() {
+        let dir = std::env::temp_dir().join(format!("focus-recall-db-validation-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open(&dir).unwrap();
+        let missing_id = json!({ "tasks": [{ "title": "no id" }], "v": 4 });
+        assert_eq!(store.write_all(&missing_id.to_string())["ok"], false);
+        let duplicate = json!({ "tasks": [{ "id": "a" }, { "id": "a" }], "v": 4 });
+        assert_eq!(store.write_all(&duplicate.to_string())["ok"], false);
+        let newer = json!({ "tasks": [], "v": 5 });
+        assert_eq!(store.write_all(&newer.to_string())["ok"], false);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn snapshot_keeps_the_previous_payload_under_the_given_day() {
+        let dir = std::env::temp_dir().join(format!("focus-recall-db-snapshot-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open(&dir).unwrap();
+        let payload = json!({ "tasks": [], "items": [], "books": [], "v": 4 });
+        assert_eq!(store.write_all_on(&payload.to_string(), "2026-12-27")["ok"], true);
+        assert_eq!(store.snapshot("2026-12-28")["ok"], true);
+        let backup = store.daily_backup();
+        assert_eq!(backup["ok"], true);
+        assert_eq!(backup["at"], "2026-12-28");
+        assert!(backup["json"].as_str().unwrap().contains("\"v\":4"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 // The Electron build kept its file in %APPDATA%/Focus Recall. First launch copies it over, so
 // upgrading the shell is invisible to the user's data.
-pub fn migrate_legacy(legacy: &Path, dir: &Path) {
+pub fn migrate_legacy(legacy: &Path, dir: &Path) -> Result<(), String> {
     let target = dir.join(FILE_NAME);
     if target.exists() {
-        return;
+        return Ok(());
     }
     let source = legacy.join(FILE_NAME);
     if !source.exists() {
-        return;
+        return Ok(());
     }
-    let _ = std::fs::create_dir_all(dir);
-    for suffix in ["", "-wal", "-shm"] {
-        let from = PathBuf::from(format!("{}{}", source.to_string_lossy(), suffix));
-        let to = PathBuf::from(format!("{}{}", target.to_string_lossy(), suffix));
-        if from.exists() {
-            let _ = std::fs::copy(&from, &to);
+    std::fs::create_dir_all(dir).map_err(|e| format!("cannot create app data directory: {e}"))?;
+    let temp = dir.join("focus-recall.migrating.db");
+    let _ = std::fs::remove_file(&temp);
+    // Use SQLite's online backup API, not a byte copy: it includes committed WAL
+    // frames and produces one consistent database file. Only then replace it
+    // atomically. A failed migration must not leave a fresh empty target behind.
+    let result = (|| -> Result<(), String> {
+        let src = Connection::open(&source).map_err(|e| format!("cannot open legacy database: {e}"))?;
+        let mut dst = Connection::open(&temp).map_err(|e| format!("cannot create migration target: {e}"))?;
+        {
+            let backup = rusqlite::backup::Backup::new(&src, &mut dst)
+                .map_err(|e| format!("cannot start legacy backup: {e}"))?;
+            backup.run_to_completion(5, Duration::from_millis(10), None)
+                .map_err(|e| format!("legacy backup failed: {e}"))?;
         }
+        drop(dst);
+        drop(src);
+        let check = Connection::open(&temp).map_err(|e| format!("cannot open migrated database: {e}"))?;
+        let status: String = check.query_row("PRAGMA integrity_check", [], |row| row.get(0))
+            .map_err(|e| format!("cannot verify migrated database: {e}"))?;
+        drop(check);
+        if status != "ok" {
+            return Err(format!("legacy database failed integrity check: {status}"));
+        }
+        for suffix in ["-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{}", target.to_string_lossy(), suffix));
+        }
+        std::fs::rename(&temp, &target).map_err(|e| format!("cannot finish legacy migration: {e}"))
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temp);
     }
+    result
 }

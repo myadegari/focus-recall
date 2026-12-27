@@ -11,7 +11,7 @@ import { ButtonGroup } from '../components/ui/button-group'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/select'
 const MODES = ['f', 's', 'l']
 export default function Focus() {
-  const { S, P, tr, nf, fmt, ttl, dur, setMode, toggle, next, setDur, setTask, notify } = useApp(), C = 2 * Math.PI * 116
+  const { S, P, tr, nf, num, fmt, ttl, dur, setMode, toggle, next, setDur, setTask, notify } = useApp(), C = 2 * Math.PI * 116
   const td = S.log.filter(l => l.d == today()), mins = td.reduce((a, l) => a + l.min, 0), total = dur(P.m)
   return (<div>
     <PageHeader title={tr('focus')} sub={tr('focusSub')} />
@@ -29,7 +29,7 @@ export default function Focus() {
         <ButtonGroup className="w-full">
           <Button className="h-11 flex-1" onClick={toggle}>{P.run ? <PauseIcon className="size-4" /> : <PlayIcon className="size-4" />}{P.run ? tr('pause') : tr('start')}</Button>
           <Button variant="outline" className="h-11 flex-1" aria-label={tr('reset')} title={tr('reset')} onClick={() => setMode(P.m)}><RefreshCcwIcon className="size-4" /><span className="hidden sm:inline">{tr('reset')}</span></Button>
-          <Button variant="outline" className="h-11 flex-1" aria-label={tr('skip')} title={tr('skip')} onClick={next}><SkipForwardIcon className="size-4" /><span className="hidden sm:inline">{tr('skip')}</span></Button>
+          <Button variant="outline" className="h-11 flex-1" aria-label={tr('skip')} title={tr('skip')} onClick={() => next(false)}><SkipForwardIcon className="size-4" /><span className="hidden sm:inline">{tr('skip')}</span></Button>
         </ButtonGroup>
         <div className="flex w-full flex-col items-stretch gap-2 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <span className="meta">{tr('link')}</span>
@@ -54,7 +54,8 @@ export default function Focus() {
             {MODES.map(k => (
               <div key={k} className="flex items-center justify-between gap-3">
                 <span className="text-[0.8125rem] text-muted-foreground">{tr(k)}</span>
-                <Input type="text" inputMode="numeric" aria-label={tr(k)} className="h-9 w-20 rounded-[8px] text-center tabular-nums" defaultValue={nf(S.pomo[k])} key={k + S.pomo[k]} onBlur={e => setDur(k, e.target.value)} />
+                <Input type="text" inputMode="numeric" aria-label={tr(k)} disabled={P.run} className="h-9 w-20 rounded-[8px] text-center tabular-nums disabled:opacity-50" defaultValue={nf(S.pomo[k])} key={k + S.pomo[k]}
+                  onBlur={e => { const v = num(e.target.value); setDur(k, e.target.value); e.target.value = nf(v >= 1 ? Math.min(120, v) : S.pomo[k]) }} />
               </div>))}
           </div>
           <Button variant="outline" className="mt-3 w-full" onClick={() => notify(tr('test'), tr('fDone'))}><BellRingIcon className="size-4" />{tr('test')}</Button>

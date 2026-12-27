@@ -3,6 +3,4 @@
 export const dbMode = typeof window != 'undefined' && !!window.api?.db
 
 export const dbLoad = () => window.api.db.load()
-export const dbSave = json => window.api.db.save(json)
-export const dbSaveSync = json => window.api.db.saveSync(json)
-export const dbInfo = () => window.api?.db?.info?.()
+export const dbSave = (json, day = '') => window.api.db.save(json, day)

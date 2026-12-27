@@ -378,9 +378,16 @@ export function renderCard({ template, noteType, fields, tags = [], deck = '', c
     return { html, tts: state.tts }
   })()
   if (!showAnswer) return { html: q.html, tts: q.tts, autoTts: q.tts, ownTts: q.tts }
-  const state = { tts: [] }
+  // The answer's {{tts}} buttons continue the numbering from the question, and
+  // the combined list is what the review screen indexes when a button is clicked.
+  // autoTts still carries only the answer's own lines for autoplay.
+  const introCount = q.tts.length
+  const state = { tts: q.tts.slice() }
   const own = sanitizeHtml(renderTemplate(template.afmt, {
-    ...base, showAnswer: true, frontSideHtml: q.html,
+    // Mark the copied question side so its own sounds are not played a second
+    // time when the answer appears (Anki only auto-plays new answer audio).
+    ...base, showAnswer: true, frontSideHtml: `<div data-frontside>${q.html}</div>`,
   }, state))
-  return { html: own, tts: q.tts.concat(state.tts), autoTts: state.tts, ownTts: state.tts }
+  const ownTts = state.tts.slice(introCount)
+  return { html: own, tts: state.tts, autoTts: ownTts, ownTts }
 }

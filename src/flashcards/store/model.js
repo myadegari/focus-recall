@@ -1,8 +1,6 @@
 // Pure flashcard data model and scheduling glue. No React here: the store,
 // import/export and tests all use these functions.
-import {
-  newFlashcardFields, reviewItem, previewItem, localDateOf, todayISO,
-} from '../../lib/scheduler/index.js'
+import { newFlashcardFields } from '../../lib/scheduler/index.js'
 import { rendersWithFields, clozeNumbers } from '../template-engine/index.js'
 
 // The scheduler's fresh-card fields are part of the flashcard model too.
@@ -67,9 +65,14 @@ export const clampCap = (v, fallback, max = 9999) => {
 
 // A saved review session is valid only on the day it was saved, so no stale queue is offered later.
 export function liveSession(fc, deckId, now = new Date()) {
-  const s = fc?.session
-  if (!s || !s.ids?.length || (s.deckId ?? null) !== (deckId ?? null)) return null
-  return new Date(s.at).toDateString() === now.toDateString() ? s : null
+  const key = deckId == null ? 'all' : String(deckId)
+  const stored = fc?.sessions && typeof fc.sessions == 'object' ? fc.sessions : {}
+  const candidates = [stored[key], fc?.session].filter(Boolean)
+  for (const s of candidates) {
+    if (!s?.ids?.length || (s.deckId ?? null) !== (deckId ?? null)) return null
+    if (new Date(s.at).toDateString() === now.toDateString()) return s
+  }
+  return null
 }
 
 export function normalizeFc(fc) {
@@ -111,12 +114,25 @@ export function normalizeFc(fc) {
     if (isNew && !Number.isFinite(+c.position)) { maxPos += 1; c.position = maxPos }
   }
   // An unfinished review session waits for the user, so it survives a page change or a restart.
-  const rs = src.session
-  const session = rs && Array.isArray(rs.ids) && rs.ids.length && Number.isFinite(+rs.at)
+  const readSession = rs => (rs && Array.isArray(rs.ids) && rs.ids.length && Number.isFinite(+rs.at))
     ? { deckId: rs.deckId ?? null, ids: rs.ids.slice(), done: +rs.done || 0, at: +rs.at }
     : null
+  const session = readSession(src.session)
+  const sessions = {}
+  if (src.sessions && typeof src.sessions === 'object' && !Array.isArray(src.sessions)) {
+    for (const [key, value] of Object.entries(src.sessions)) {
+      const s = readSession(value)
+      if (s) sessions[key] = s
+    }
+  }
+  // Older files keep one session; make it visible in the per-deck map too.
+  if (session) {
+    const key = session.deckId == null ? 'all' : String(session.deckId)
+    if (!sessions[key]) sessions[key] = session
+  }
   return {
     ...(session ? { session } : {}),
+    ...(Object.keys(sessions).length ? { sessions } : {}),
     decks,
     deckGroups,
     noteTypes,

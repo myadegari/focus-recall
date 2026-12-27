@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Swap, shown, swapContent, vt } from '../components/swap'
 import { PlusIcon } from '../components/icons/plus'
@@ -20,6 +20,8 @@ import { UnitSelect } from '../components/StudyPick'
 import { InputGroup, InputGroupInput, InputGroupAddon, InputGroupButton } from '../components/ui/input-group'
 import { DatePicker } from '../components/ui/date-picker'
 import { Empty, EmptyHeader, EmptyMedia, EmptyDescription } from '../components/ui/empty'
+import { en } from '../lib/utils'
+const onlyDigits = v => en(String(v)).replace(/[^0-9]/g, '')
 function Curve({ it }) {
   const { S, tr, nf } = useApp(), ladder = normLadder(S.cfg.ladder), maxT = Math.max(65, ladder[ladder.length - 1] || 65)
   const W = 640, H = 250, p = 34, x = t => p + t / maxT * (W - 2 * p), y = r => H - p - r * (H - 2 * p)
@@ -46,7 +48,7 @@ function Marks({ it, onToggle }) {
     const skin = cn('gap-1.5 rounded-full px-3 py-1.5 text-[0.75rem]', st == 'd' && 'bg-success/15 text-success', st == 'due' && 'border-destructive/40 bg-destructive/10 text-destructive')
     // Clicking a mark is how a review you already did (before using the app) gets recorded.
     return onToggle
-      ? <Button key={n} type="button" size="xs" variant="secondary" onClick={() => onToggle(i)} aria-pressed={done} title={tr('markRev')} className={cn('h-auto rounded-full px-3 py-1.5 font-normal transition-opacity hover:opacity-80', skin)}>{face}</Button>
+      ? <Button key={n} type="button" size="xs" variant="secondary" disabled={!next} onClick={() => onToggle(i)} aria-pressed={done} title={next ? tr('markRev') : undefined} className={cn('h-auto rounded-full px-3 py-1.5 font-normal transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-70', skin)}>{face}</Button>
       : <Badge key={n} className={skin}>{face}</Badge> })}</div>)
 }
 // The review marks of one reading across the ladder: done, due, or still ahead.
@@ -71,7 +73,7 @@ function RevDot({ item, name, j }) {
   const step = stepOf(item, ladder)
   const n = ladder[j] ?? 0, done = j < step, due = j == step && !!item.due && item.due <= today()
   const label = `${name} — ${tr('recall')} ${tr('day')} ${nf(n)}${done ? ' · ' + tr('revDone') : ''}`
-  return (<Button type="button" variant="ghost" size="icon-xs" aria-pressed={done} aria-label={label} title={label} onClick={() => toggleStage(item.id, j)}
+  return (<Button type="button" variant="ghost" size="icon-xs" disabled={j !== step} aria-pressed={done} aria-label={label} title={label} onClick={() => toggleStage(item.id, j)}
     className="size-6 rounded-full hover:bg-transparent hover:scale-110">
     <span aria-hidden className={cn('block size-3.5 rounded-full', done && 'bg-success', due && 'bg-destructive', !done && !due && hollow)} />
   </Button>)
@@ -187,24 +189,25 @@ function BookTable({ book, itemOf, orphans = [], openSec, setOpenSec, onLogLeaf,
     </div>
     <div className="rounded-[12px] ring-1 ring-border/60">
     <table className="w-full border-collapse">
+      <caption className="sr-only">{book.title}</caption>
       <thead>
         {fsrs ? (<tr className="text-[0.75rem] text-muted-foreground">
-          <th className="border-b border-border/60 px-2 py-2 text-start font-medium">{tr('itemCol')}</th>
-          <th className="border-b border-border/60 px-1 py-2 text-start font-medium">{tr('page')}</th>
-          <th className="border-b border-border/60 px-1 py-2 text-center font-medium">{tr('studyCol')}</th>
-          <th className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('nextDue')}</th>
-          <th className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('revDone')}</th>
-          <th className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('minutes')}</th>
+          <th scope="col" className="border-b border-border/60 px-2 py-2 text-start font-medium">{tr('itemCol')}</th>
+          <th scope="col" className="border-b border-border/60 px-1 py-2 text-start font-medium">{tr('page')}</th>
+          <th scope="col" className="border-b border-border/60 px-1 py-2 text-center font-medium">{tr('studyCol')}</th>
+          <th scope="col" className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('nextDue')}</th>
+          <th scope="col" className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('revDone')}</th>
+          <th scope="col" className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('minutes')}</th>
         </tr>) : (<>
         <tr className="text-[0.75rem] text-muted-foreground">
-          <th rowSpan={2} className="border-b border-border/60 px-2 py-2 text-start font-medium">{tr('itemCol')}</th>
-          <th rowSpan={2} className="border-b border-border/60 px-1 py-2 text-start font-medium">{tr('page')}</th>
-          <th rowSpan={2} className="border-b border-border/60 px-1 py-2 text-center font-medium">{tr('studyCol')}</th>
+          <th scope="col" rowSpan={2} className="border-b border-border/60 px-2 py-2 text-start font-medium">{tr('itemCol')}</th>
+          <th scope="col" rowSpan={2} className="border-b border-border/60 px-1 py-2 text-start font-medium">{tr('page')}</th>
+          <th scope="col" rowSpan={2} className="border-b border-border/60 px-1 py-2 text-center font-medium">{tr('studyCol')}</th>
           <th colSpan={ladder.length} className="px-1 pb-0.5 pt-2 text-center font-medium">{tr('recall')}</th>
-          <th rowSpan={2} className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('revDone')}</th>
-          <th rowSpan={2} className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('minutes')}</th>
+          <th scope="col" rowSpan={2} className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('revDone')}</th>
+          <th scope="col" rowSpan={2} className="border-b border-border/60 px-2 py-2 text-center font-medium">{tr('minutes')}</th>
         </tr>
-        <tr className="text-[0.75rem] text-muted-foreground">{ladder.map(n => <th key={n} className="border-b border-border/60 px-0.5 pb-2 text-center font-medium tabular-nums">{nf(n)}</th>)}</tr>
+        <tr className="text-[0.75rem] text-muted-foreground">{ladder.map(n => <th key={n} scope="col" className="border-b border-border/60 px-0.5 pb-2 text-center font-medium tabular-nums">{nf(n)}</th>)}</tr>
         </>)}
       </thead>
       <tbody>
@@ -257,14 +260,16 @@ function ReviewStats() {
 // capped; the rest is spread over the next days (return mode can spread it evenly). Nothing
 // is dropped, and none of it is reset.
 function CatchUp() {
-  const { S, up, tr, nf, fd, gradeReview } = useApp()
+  const { S, up, tr, nf, fd, gradeReview, syncNow } = useApp()
   const [idx, setIdx] = useState(0)
   const d = today(), cfg = normCfg(S.cfg), fsrs = cfg.reviewMethod == 'fsrs'
   const cap = cfg.catchCap
   const cu = S.catchup || { day: '', n: 0 }, done = cu.day == d ? (+cu.n || 0) : 0
   const queue = catchupQueue(S, d, S.cfg)
   if (!queue.length) return null
-  const spreadDays = S.cfg.returnAt == d ? Math.max(0, +S.cfg.returnDays || 0) : 0
+  const returnEnd = S.cfg.returnAt && +S.cfg.returnDays > 0 ? addDays(S.cfg.returnAt, +S.cfg.returnDays) : ''
+  const spreadDays = returnEnd && S.cfg.returnAt <= d && d < returnEnd ? Math.max(1, diff(returnEnd, d)) : 0
+  const capOptions = [...new Set([...CAPS, cap])].sort((a, b) => a - b)
   const planned = planCatchup(queue, d, { cap, doneToday: done, spreadDays })
   const todayList = planned.filter(r => r.day == d)
   const rest = planned.length - todayList.length
@@ -275,9 +280,9 @@ function CatchUp() {
   return (<Section title={tr('lateRev')} hint={tr('lateHint')} bodyClassName="p-4" action={<Badge className="tabular-nums">{nf(queue.length)}</Badge>}>
     <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
       <span className="text-[0.75rem] text-muted-foreground">{tr('catchCap')}</span>
-      <Select value={String(cap)} onValueChange={v => up(s => { s.cfg.catchCap = Math.min(200, Math.max(1, +v || DEFAULT_CATCH_CAP)) })}>
+      <Select value={String(cap)} onValueChange={v => { up(s => { s.cfg.catchCap = Math.min(200, Math.max(1, +v || DEFAULT_CATCH_CAP)) }); syncNow() }}>
         <SelectTrigger size="sm" aria-label={tr('catchCap')} className="h-8 w-16 rounded-[8px] border-border/60 bg-transparent px-2 text-[0.75rem] tabular-nums"><SelectValue /></SelectTrigger>
-        <SelectContent position="popper">{CAPS.map(n => <SelectItem key={n} value={String(n)}>{nf(n)}</SelectItem>)}</SelectContent>
+        <SelectContent position="popper">{capOptions.map(n => <SelectItem key={n} value={String(n)}>{nf(n)}</SelectItem>)}</SelectContent>
       </Select>
       <span className="ms-auto text-[0.75rem] tabular-nums text-muted-foreground">{tr('today')} {nf(done)}/{nf(cap)}</span>
     </div>
@@ -308,7 +313,9 @@ function DueToday() {
   const { S, tr, nf, gradeReview } = useApp()
   const d = today(), cfg = normCfg(S.cfg), fsrs = cfg.reviewMethod == 'fsrs'
   const list = todayQueue(S, d, S.cfg).map(r => r.item)
-  if (!list.length) return null
+  if (!list.length) return (<Section title={tr('dueToday')} hint={tr('dueTodaySub')} bodyClassName="p-3">
+    <p className="px-1 text-[0.8125rem] text-muted-foreground">{tr('noDueToday')}</p>
+  </Section>)
   return (<Section title={tr('dueToday')} hint={tr('dueTodaySub')} bodyClassName="p-2.5" action={<Badge className="tabular-nums">{nf(list.length)}</Badge>}>
     <div className="space-y-0.5">{list.map(it => { const bookName = it.book ? ((S.books || []).find(b => b.id == it.book) || {}).title : ''
       const ret = fsrs ? retrievabilityOf(it, S.cfg) : null
@@ -328,8 +335,8 @@ function DueToday() {
     </div>
   </Section>)
 }
-export default function Reading({ goto, tab: given, onTab }) {
-  const { S, up, tr, nf, fd, syncNow, toggleStage } = useApp()
+export default function Reading({ tab: given, onTab, focus, clearFocus }) {
+  const { S, up, tr, nf, syncNow, toggleStage, day, ask } = useApp()
   const [own, setOwn] = useState('log')
   const tab = given || own, setTab = v => swapContent(() => { setOwn(v); onTab?.(v) }, 'tab', 'read:' + v)
   useEffect(() => { shown('tab', 'read:' + tab) }, [tab])
@@ -340,6 +347,25 @@ export default function Reading({ goto, tab: given, onTab }) {
   const [lb, setLb] = useState('section'), [count, setCount] = useState(''), [pages, setPages] = useState(''), [parts, setParts] = useState('')
   // logging one unit, on any date — this is how yesterday's reading gets entered
   const [uSel, setUSel] = useState(''), [uDate, setUDate] = useState(today()), [uMin, setUMin] = useState('')
+  // Keep the quick-log dates on "today" after midnight unless the user picked
+  // an explicit date of their own.
+  const prevDay = useRef(day)
+  useEffect(() => { if (prevDay.current === day) return
+    const last = prevDay.current; prevDay.current = day
+    setDate(d => d === last ? day : d); setUDate(d => d === last ? day : d) }, [day])
+  useEffect(() => {
+    if (!focus?.id) return
+    if (focus.kind === 'book') { setTab('log'); setBookSel(focus.id); setSel(null); clearFocus?.(); return }
+    if (focus.kind === 'item') {
+      const it = S.items.find(i => i.id == focus.id)
+      if (it) {
+        setTab('log')
+        if (it.book) { setBookSel(it.book); setSel(null); setOpenSec(it.id) }
+        else { setBookSel(null); setSel(it.id) }
+      }
+    }
+    clearFocus?.()
+  }, [focus])
   const books = S.books || [], items = S.items, book = books.find(b => b.id == bookSel), it = items.find(i => i.id == sel)
   const fsrs = normCfg(S.cfg).reviewMethod == 'fsrs'
   const loose = items.filter(i => !i.book), sections = bookSel ? items.filter(i => i.book == bookSel) : [], days = it ? diff(today(), it.date) : 0
@@ -356,12 +382,17 @@ export default function Reading({ goto, tab: given, onTab }) {
     if (badMin == it.id) setBadMin(null)
     setItem(it.id, { min: n })
   }
-  const del = id => { up(s => { s.items = s.items.filter(i => i.id != id); s.tasks = s.tasks.filter(t => t.item != id) }); setSel(null); setOpenSec(null) }
+  const del = id => { up(s => {
+    s.items = s.items.filter(i => i.id != id)
+    s.tasks = s.tasks.filter(t => t.item != id)
+    s.reviewLog = (s.reviewLog || []).filter(l => l.itemId != id)
+  }); setSel(null); setOpenSec(null) }
   const delBook = id => { up(s => {
     const gone = new Set((s.items || []).filter(i => i.book == id).map(i => i.id))
     s.books = (s.books || []).filter(b => b.id != id)
     s.items = (s.items || []).filter(i => i.book != id)
     s.tasks = (s.tasks || []).filter(t => !gone.has(t.item))
+    s.reviewLog = (s.reviewLog || []).filter(l => !gone.has(l.itemId))
   }); setBookSel(null); setSel(null) }
   const confirmDel = () => { if (!askDel) return; if (askDel.kind == 'book') delBook(askDel.id); else del(askDel.id); setAskDel(null) }
   const setItem = (id, patch) => up(s => { const x = s.items.find(i => i.id == id); if (x) Object.assign(x, patch) })
@@ -370,8 +401,10 @@ export default function Reading({ goto, tab: given, onTab }) {
   // Rename or re-page one unit (or one of its parts) from the structure tab.
   const setLeaf = (l, patch) => upBook(book.id, b => { const u = (b.units || []).find(x => x.id == (l.part ? l.unit.id : l.key)); if (!u) return
     if (l.part) { const p = (u.parts || []).find(x => x.id == l.key); if (p) Object.assign(p, patch) } else Object.assign(u, patch) })
-  const delLeaf = l => upBook(book.id, b => { if (l.part) { const u = (b.units || []).find(x => x.id == l.unit.id); if (u) u.parts = (u.parts || []).filter(x => x.id != l.key) }
-    else b.units = (b.units || []).filter(x => x.id != l.key) })
+  const setUnit = (u, patch) => upBook(book.id, b => { const x = (b.units || []).find(y => y.id == u.id); if (x) Object.assign(x, patch) })
+  const delLeaf = async l => { if (!await ask({ title: tr('delete'), body: tr('delNamed').replace('{name}', leafName(book, l, tr, nf)), ok: tr('delete') })) return
+    upBook(book.id, b => { if (l.part) { const u = (b.units || []).find(x => x.id == l.unit.id); if (u) u.parts = (u.parts || []).filter(x => x.id != l.key) }
+      else b.units = (b.units || []).filter(x => x.id != l.key) }) }
   // The full book form: how many units, how many pages each, and whether a unit holds several parts.
   const makeBook = () => { if (!bt.trim()) return; const id = uid()
     up(s => { s.books = [...(s.books || []), { id, title: bt.trim(), author: au.trim(), created: today(), label: lb,
@@ -398,7 +431,7 @@ export default function Reading({ goto, tab: given, onTab }) {
         <InputGroupInput data-new-input="" placeholder={tr('readPh')} value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key == 'Enter' && add()} />
         <InputGroupAddon align="inline-end" className="pe-1.5"><InputGroupButton variant="default" className="h-8 rounded-[9px] px-3.5" onClick={add}><PlusIcon className="size-4" />{tr('track')}</InputGroupButton></InputGroupAddon>
       </InputGroup>
-      <DatePicker className="w-full sm:w-52" placeholder={tr('pickDate')} locale={S.cfg.lang} value={toDate(date)} onChange={dt => setDate(toISO(dt))} /></Card>
+      <DatePicker className="w-full sm:w-52" placeholder={tr('pickDate')} locale={S.cfg.lang} max={toDate(today())} value={toDate(date)} onChange={dt => setDate(toISO(dt))} /></Card>
     <div className={cn('grid grid-cols-1 items-start gap-4', (books.length || items.length) > 0 && 'lg:grid-cols-[19rem_minmax(0,1fr)]')}>
       <div className="space-y-4">
         <Section title={tr('books')} action={<Badge>{nf(books.length)}</Badge>} bodyClassName="p-2.5">
@@ -447,8 +480,8 @@ export default function Reading({ goto, tab: given, onTab }) {
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <UnitSelect book={book} value={uSel} onChange={setUSel} className="min-w-0 flex-1 basis-44" />
-                  <DatePicker className="w-48 shrink-0" locale={S.cfg.lang} value={toDate(uDate)} onChange={dt => setUDate(toISO(dt))} />
-                  <Input value={uMin} onChange={e => setUMin(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('minutes')} aria-label={tr('minutes')} inputMode="numeric" className="h-8 w-20 shrink-0 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
+                  <DatePicker className="w-48 shrink-0" locale={S.cfg.lang} max={toDate(today())} value={toDate(uDate)} onChange={dt => setUDate(toISO(dt))} />
+                  <Input value={uMin} onChange={e => setUMin(onlyDigits(e.target.value))} placeholder={tr('minutes')} aria-label={tr('minutes')} inputMode="numeric" className="h-8 w-20 shrink-0 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
                   <Button onClick={() => logUnit()} disabled={!uSel} className="h-8 shrink-0 px-3 text-[0.75rem]">{tr('logReading')}</Button>
                 </div>
               </div>)}
@@ -456,7 +489,7 @@ export default function Reading({ goto, tab: given, onTab }) {
                 {!ls.length && (<>
                 {!ls.length && <div className="flex flex-wrap gap-2">
                   <Input value={sec} onChange={e => setSec(e.target.value)} onKeyDown={e => e.key == 'Enter' && addSec()} placeholder={tr('sectionPh')} aria-label={tr('sectionPh')} className="h-10 min-w-40 flex-1 rounded-[10px] text-[0.8125rem]" />
-                  <Input value={page} onChange={e => setPage(e.target.value.replace(/[^0-9]/g, ''))} onKeyDown={e => e.key == 'Enter' && addSec()} placeholder={tr('page')} aria-label={tr('page')} inputMode="numeric" className="h-10 w-20 rounded-[10px] text-[0.8125rem]" />
+                  <Input value={page} onChange={e => setPage(onlyDigits(e.target.value))} onKeyDown={e => e.key == 'Enter' && addSec()} placeholder={tr('page')} aria-label={tr('page')} inputMode="numeric" className="h-10 w-20 rounded-[10px] text-[0.8125rem]" />
                   <Button onClick={addSec} className="h-10 shrink-0 px-3.5"><PlusIcon className="size-4" /><span className="hidden sm:inline">{tr('add')}</span></Button>
                 </div>}
                 {!!sections.length && <p className="eyebrow pb-1">{tr('structure')}</p>}
@@ -504,6 +537,14 @@ export default function Reading({ goto, tab: given, onTab }) {
             </>)}
           </div>
           {fsrs ? <div className="mt-3"><FsrsInfo it={it} /></div> : <><Curve it={it} /><Marks it={it} onToggle={j => toggleStage(it.id, j)} /></>}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-[0.75rem] text-muted-foreground">{tr('timeSpent')}</span>
+            <Input type="number" min="0" defaultValue={it.min || 0} onBlur={e => saveMin(it, e)}
+              key={it.id + ':' + (it.min || 0)} aria-label={tr('timeSpent')} className="h-8 w-20 rounded-[8px] px-2 text-[0.75rem] tabular-nums" />
+            <span className="text-[0.75rem] text-muted-foreground">{tr('minutes')}</span>
+            <Button variant="outline" size="xs" onClick={() => setItem(it.id, { min: (it.min || 0) + 15 })} className="rounded-full px-2 font-semibold tabular-nums text-muted-foreground">{tr('add15')}</Button>
+            {badMin == it.id && <span role="status" className="text-[0.6875rem] leading-snug text-destructive">{tr('badField')}</span>}
+          </div>
           </Section></motion.div>)
         : (<motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Card className="p-4"><Empty className="p-2 md:p-4"><EmptyHeader><EmptyMedia variant="icon"><BookOpenIcon className="size-5" /></EmptyMedia><EmptyDescription>{tr('pickBook')}</EmptyDescription></EmptyHeader></Empty></Card></motion.div>)}
       </AnimatePresence>
@@ -518,9 +559,9 @@ export default function Reading({ goto, tab: given, onTab }) {
               <SelectTrigger aria-label={tr('label')} className="h-9 w-full rounded-[10px] border-border/70 bg-input text-[0.8125rem]"><SelectValue /></SelectTrigger>
               <SelectContent position="popper">{BOOK_LABELS.map(v => <SelectItem key={v} value={v}>{tr(labelKey({ label: v }))}</SelectItem>)}</SelectContent>
             </Select>
-            <Input value={count} onChange={e => setCount(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('unitCount')} aria-label={tr('unitCount')} inputMode="numeric" className="h-9 rounded-[10px] text-[0.8125rem] tabular-nums" />
-            <Input value={pages} onChange={e => setPages(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('unitPages')} aria-label={tr('unitPages')} inputMode="numeric" className="h-9 rounded-[10px] text-[0.8125rem] tabular-nums" />
-            <Input value={parts} onChange={e => setParts(e.target.value.replace(/[^0-9]/g, ''))} placeholder={tr('partsPer')} aria-label={tr('partsPer')} inputMode="numeric" className="h-9 rounded-[10px] text-[0.8125rem] tabular-nums" />
+            <Input value={count} onChange={e => setCount(onlyDigits(e.target.value))} placeholder={tr('unitCount')} aria-label={tr('unitCount')} inputMode="numeric" className="h-9 rounded-[10px] text-[0.8125rem] tabular-nums" />
+            <Input value={pages} onChange={e => setPages(onlyDigits(e.target.value))} placeholder={tr('unitPages')} aria-label={tr('unitPages')} inputMode="numeric" className="h-9 rounded-[10px] text-[0.8125rem] tabular-nums" />
+            <Input value={parts} onChange={e => setParts(onlyDigits(e.target.value))} placeholder={tr('partsPer')} aria-label={tr('partsPer')} inputMode="numeric" className="h-9 rounded-[10px] text-[0.8125rem] tabular-nums" />
           </div>
           <p className="text-[0.75rem] leading-relaxed text-muted-foreground">{tr('compositeHint')}</p>
           <Button onClick={makeBook} disabled={!bt.trim()} className="h-9 w-full">{tr('build')}</Button>
@@ -538,6 +579,20 @@ export default function Reading({ goto, tab: given, onTab }) {
             <Button variant="outline" size="sm" className="h-8 text-[0.75rem]" onClick={() => upBook(book.id, b => { b.units = [...(b.units || []), ...genUnits(1, +pages || 0, 0, (b.units || []).length + 1)] })}><PlusIcon className="size-3.5" />{tr('addUnit')}</Button>
             <Button variant="ghost" size="sm" className="ms-auto h-8 text-[0.75rem] text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setAskDel({ kind: 'book', id: book.id, title: book.title })}><TrashIcon className="size-3.5" />{tr('delete')}</Button>
           </div>
+          {(book.units || []).some(u => (u.parts || []).length) && (
+            <div className="mt-3 space-y-1.5 rounded-[10px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-2">
+              <p className="px-1 text-[0.6875rem] font-medium text-muted-foreground">{tr('unitWord')}</p>
+              {(book.units || []).filter(u => (u.parts || []).length).map(u => (
+                <div key={u.id} className="flex items-center gap-1.5">
+                  <span className="w-7 shrink-0 text-center text-[0.6875rem] tabular-nums text-muted-foreground">{nf(u.no)}</span>
+                  <Input value={u.title || ''} onChange={e => setUnit(u, { title: e.target.value })}
+                    placeholder={`${tr('unitWord')} ${nf(u.no)}`} aria-label={`${tr('unitWord')} ${nf(u.no)}`}
+                    className="h-8 min-w-0 flex-1 rounded-[8px] border-border/60 bg-transparent px-2 text-[0.75rem]" />
+                  <Input value={u.pages || ''} onChange={e => setUnit(u, { pages: +onlyDigits(e.target.value) || 0 })}
+                    placeholder={tr('unitPages')} aria-label={`${tr('unitPages')} ${nf(u.no)}`} inputMode="numeric"
+                    className="h-8 w-16 rounded-[8px] border-border/60 bg-transparent px-2 text-[0.75rem] tabular-nums" />
+                </div>))}
+            </div>)}
           <div className="mt-3 max-h-[30rem] overflow-auto">{ls.map((l, idx) => { const i = loggedOf(l.key)
             return (<div key={l.key}>
               {!!idx && <Divider />}
@@ -545,7 +600,7 @@ export default function Reading({ goto, tab: given, onTab }) {
                 {l.part && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] tabular-nums text-muted-foreground">{nf(l.unit.no)}.{nf(l.no)}</span>}
                 <span className="w-7 shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(l.no)}</span>
                 <Input value={(l.part || l.unit).title || ''} onChange={e => setLeaf(l, { title: e.target.value })} placeholder={leafName(book, l, tr, nf)} aria-label={leafName(book, l, tr, nf)} className="h-8 min-w-28 flex-1 rounded-[8px] border-border/60 bg-transparent px-2 text-[0.75rem]" />
-                <Input value={(l.part || l.unit).pages || ''} onChange={e => setLeaf(l, { pages: +e.target.value.replace(/[^0-9]/g, '') || 0 })} placeholder={tr('page')} aria-label={tr('unitPages')} inputMode="numeric" className="h-8 w-16 rounded-[8px] border-border/60 bg-transparent px-2 text-[0.75rem] tabular-nums" />
+                <Input value={(l.part || l.unit).pages || ''} onChange={e => setLeaf(l, { pages: +onlyDigits(e.target.value) || 0 })} placeholder={tr('page')} aria-label={tr('unitPages')} inputMode="numeric" className="h-8 w-16 rounded-[8px] border-border/60 bg-transparent px-2 text-[0.75rem] tabular-nums" />
                 <Button type="button" variant="ghost" size="icon-xs" onClick={() => delLeaf(l)} aria-label={tr('delete')} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><TrashIcon className="size-3.5" /></Button>
               </div>
             </div>) })}

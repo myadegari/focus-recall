@@ -5,7 +5,7 @@
 // evenly with the reviews.
 import { todayISO } from '../../lib/scheduler/index.js'
 import { gradeFlashcard, previewFlashcard } from './scheduler.js'
-import { deckChildrenIds, deckName, fieldsObject, noteOfCard, noteTypeOf, templateOfCard, compareDeckNames } from './model.js'
+import { deckChildrenIds, deckName, fieldsObject, templateOfCard, compareDeckNames } from './model.js'
 import { renderCard } from '../template-engine/index.js'
 import { stripHtml } from '../template-engine/html.js'
 

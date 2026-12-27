@@ -10,4 +10,4 @@ try {
     if (c.lang) document.documentElement.lang = c.lang
   }
   document.documentElement.classList.toggle('dark', dark)
-} catch (e) {}
+} catch {}

@@ -4,6 +4,7 @@
 // full title-bar height, with only the Close button turning red on hover.
 import { useEffect, useState } from 'react'
 import { Button } from '../ui'
+import { useApp } from '../store'
 
 const Icon = ({ d }) => (
   <svg viewBox="0 0 10 10" aria-hidden="true" className="size-[10px]" fill="none" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges"><path d={d} /></svg>
@@ -14,6 +15,7 @@ const RESTORE = <Icon d="M0.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2" />
 const CLOSE = <Icon d="M0.5 0.5l9 9M9.5 0.5l-9 9" />
 
 export default function TitleBar() {
+  const { tr } = useApp()
   const win = typeof window != 'undefined' ? window.api?.win : null
   const [max, setMax] = useState(false)
   useEffect(() => {
@@ -38,9 +40,9 @@ export default function TitleBar() {
     <div data-tauri-drag-region dir="ltr" className="fixed inset-x-0 top-0 z-50 flex h-[38px] select-none items-center justify-between border-b border-sidebar-border bg-[var(--surface)] backdrop-blur-2xl backdrop-saturate-150">
       <div data-tauri-drag-region className="flex items-center" />
       <div className="flex h-full items-stretch">
-        <Button variant="ghost" className={btn} title="Minimize" aria-label="Minimize" onClick={() => win.minimize()}>{MIN}</Button>
-        <Button variant="ghost" className={btn} title={max ? 'Restore' : 'Maximize'} aria-label={max ? 'Restore' : 'Maximize'} onClick={() => { win.toggleMaximize(); setMax(v => !v) }}>{max ? RESTORE : MAX}</Button>
-        <Button variant="ghost" className={btn + ' hover:bg-[#e81123] hover:text-white'} title="Close" aria-label="Close" onClick={() => win.close()}>{CLOSE}</Button>
+        <Button variant="ghost" className={btn} title={tr('minimize')} aria-label={tr('minimize')} onClick={() => win.minimize()}>{MIN}</Button>
+        <Button variant="ghost" className={btn} title={max ? tr('restoreWindow') : tr('maximize')} aria-label={max ? tr('restoreWindow') : tr('maximize')} onClick={() => { win.toggleMaximize(); setMax(v => !v) }}>{max ? RESTORE : MAX}</Button>
+        <Button variant="ghost" className={btn + ' hover:bg-[#e81123] hover:text-white'} title={tr('close')} aria-label={tr('close')} onClick={() => win.close()}>{CLOSE}</Button>
       </div>
     </div>
   )

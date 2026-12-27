@@ -3,7 +3,7 @@
 // `#deck column:`, `#tags column:`, `#columns:` metadata lines, then rows with
 // the note type, deck, fields and tags. Old files with a header row still work.
 import { normalizeFc, fieldsOf, deckChildrenIds, deckName } from '../store/model.js'
-import { createNote, ensureDeck } from '../store/ops.js'
+import { createNote, ensureDeck, updateNote } from '../store/ops.js'
 
 const SEPARATORS = { tab: '\t', comma: ',', semicolon: ';', space: ' ', pipe: '|', colon: ':' }
 export const sepChar = sep => SEPARATORS[String(sep || '').toLowerCase()] || sep || '\t'
@@ -77,6 +77,7 @@ export function columnMap(header, fieldNames) {
     const lower = h.toLowerCase()
     if (lower === 'tags' || lower === 'tag') return { kind: 'tags' }
     if (lower === 'deck') return { kind: 'deck' }
+    if (lower === 'guid') return { kind: 'guid' }
     if (lower === 'notetype' || lower === 'note type') return { kind: 'notetype' }
     const i = fieldNames.findIndex(n => n.toLowerCase() === lower)
     if (i >= 0) return { kind: 'field', index: i }
@@ -88,14 +89,14 @@ const DEFAULT_CSS = '.card {\n    font-family: arial;\n    font-size: 20px;\n   
 
 export function importText(fc0, text, opts = {}) {
   const {
-    separator = 'tab', hasHeader = true, deckId = 1, noteTypeId = null,
+    separator = 'tab', hasHeader = true, deckId = 1, noteTypeId = null, mode = 'ignore',
     now = new Date(), rng = Math.random, newId = null, sourceName = '',
   } = opts
   const fc = normalizeFc(structuredClone(fc0 || {}))
   const defaultNt = fc.noteTypes.find(t => t.id == noteTypeId) || fc.noteTypes[0]
   if (!defaultNt) throw new Error('no note type')
   const { header, rows, meta } = parseText(text, { separator, hasHeader })
-  const report = { rows: rows.length, added: 0, skipped: 0, warnings: [], noteTypesCreated: 0, decksCreated: 0 }
+  const report = { rows: rows.length, added: 0, updated: 0, skipped: 0, warnings: [], noteTypesCreated: 0, decksCreated: 0 }
   let nextDeckId = Math.max(0, ...fc.decks.map(d => +d.id || 0)) + 1
   let nextNtId = Math.max(1000000000, ...fc.noteTypes.map(t => +t.id || 0)) + 1
   const idGen = () => nextDeckId++
@@ -137,11 +138,19 @@ export function importText(fc0, text, opts = {}) {
   for (let c = 1; c <= width; c++) if (!metaCols.has(c)) fieldCols.push(c)
   const cellOf = (row, col) => String(row[col - 1] ?? '').trim()
   const oldMap = meta ? null : columnMap(header, fieldsOf(defaultNt))
+  const sigOf = (typeId, fields) => `${typeId}\x1f${(fields || []).join('\x1e')}`
+  const byGuid = new Map(), bySig = new Map()
+  for (const n of fc.notes || []) {
+    if (n.guid) byGuid.set(n.guid, n)
+    const sig = sigOf(n.noteTypeId, n.fields)
+    if (!bySig.has(sig)) bySig.set(sig, n)
+  }
 
   for (const row of rows) {
     let nt = defaultNt
     let deck = fc.decks.find(d => d.id == deckId) || fc.decks[0]
     let tags = []
+    let guid = ''
     const fields = []
     let filled = false
 
@@ -150,6 +159,7 @@ export function importText(fc0, text, opts = {}) {
       else if (meta.notetype) nt = ntByName(meta.notetype)
       if (meta.deckColumn) deck = deckByName(cellOf(row, meta.deckColumn))
       else if (meta.deck) deck = deckByName(meta.deck)
+      if (meta.guidColumn) guid = cellOf(row, meta.guidColumn)
       const tagText = [meta.tags || '', meta.tagsColumn ? cellOf(row, meta.tagsColumn) : ''].join(' ')
       tags = tagText.split(/[\s,]+/).filter(Boolean)
       const names = fieldsOf(nt)
@@ -171,6 +181,7 @@ export function importText(fc0, text, opts = {}) {
         if (col.kind === 'field') { out[col.index] = value; filled = true }
         else if (col.kind === 'tags') tags = value.split(/[\s,]+/).filter(Boolean)
         else if (col.kind === 'deck') deck = deckByName(value)
+        else if (col.kind === 'guid') guid = value
         else if (col.kind === 'notetype') nt = ntByName(value)
       })
       fields.push(...out)
@@ -178,9 +189,20 @@ export function importText(fc0, text, opts = {}) {
 
     // A note needs at least one field, otherwise Anki makes no card for it.
     if (!filled) { report.skipped++; continue }
-    createNote(fc, { noteTypeId: nt.id, deckId: deck.id, fields, tags }, {
+    const sig = sigOf(nt.id, fields)
+    const existing = guid ? byGuid.get(guid) : bySig.get(sig)
+    if (existing && mode === 'ignore') { report.skipped++; continue }
+    if (existing && mode === 'update') {
+      updateNote(fc, existing.id, { noteTypeId: nt.id, deckId: deck.id, fields, tags }, { now })
+      report.updated++
+      bySig.set(sig, existing)
+      continue
+    }
+    const note = createNote(fc, { noteTypeId: nt.id, deckId: deck.id, fields, tags }, {
       now, rng, newId: newId ? () => newId() : undefined,
     })
+    if (note.guid) byGuid.set(note.guid, note)
+    bySig.set(sig, note)
     report.added++
   }
   if (!report.added && report.rows) report.warnings.push({ code: 'noRows', detail: sourceName })

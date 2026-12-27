@@ -18,6 +18,7 @@ import { Kbd, KbdGroup } from './components/ui/kbd'
 import Sidebar from './components/shell/Sidebar'
 import CommandPalette from './components/shell/CommandPalette'
 import Modal from './components/Modal'
+import NewTaskDialog from './components/NewTaskDialog'
 import UpdateDialog from './components/UpdateDialog'
 import ReturnDialog from './components/ReturnDialog'
 import { findUpdate } from './lib/updater'
@@ -60,6 +61,8 @@ const useNarrow = () => {
 export default function App() {
   const { S, up, tr, nf, P, fmt, toggle, setPageName, ttl, quickAdd, ready, confirmAsk, answerConfirm } = useApp()
   const [view, setView] = useState(() => (S.ui?.page && VIEWS[S.ui.page]) ? S.ui.page : 'tasks')
+  const [newTaskOpen, setNewTaskOpen] = useState(false)
+  const [focus, setFocus] = useState(null)
   const [help, setHelp] = useState(false)
   const [update, setUpdate] = useState(null), [updateOpen, setUpdateOpen] = useState(false)
   // A quiet check a few seconds after launch. The dialog asks before anything is downloaded.
@@ -78,9 +81,20 @@ export default function App() {
   }, [ready])
   const [palette, setPalette] = useState(false), [q, setQ] = useState('')
   const [capture, setCapture] = useState(false), [capText, setCapText] = useState('')
-  const [goalTab, setGoalTab] = useState('week'), [histTab, setHistTab] = useState('tasks'), [readTab, setReadTab] = useState('log')
-  const tabs = { goals: [goalTab, setGoalTab], history: [histTab, setHistTab], read: [readTab, setReadTab] }
-  const goto = (v, tab) => swapContent(() => { if (tab && tabs[v]) tabs[v][1](tab); setView(v) }, 'page', v)
+  const [goalTab, setGoalTab] = useState(() => ['week', 'month', 'year', 'align'].includes(S.ui?.tabs?.goals) ? S.ui.tabs.goals : 'week')
+  const [histTab, setHistTab] = useState(() => ['tasks', 'plan', 'focus', 'read', 'goals'].includes(S.ui?.tabs?.history) ? S.ui.tabs.history : 'tasks')
+  const [readTab, setReadTab] = useState(() => ['log', 'lib'].includes(S.ui?.tabs?.read) ? S.ui.tabs.read : 'log')
+  const saveTab = (k, v) => up(s => { s.ui = { ...s.ui, tabs: { ...(s.ui?.tabs || {}), [k]: v } } })
+  const setTab = { goals: v => { setGoalTab(v); saveTab('goals', v) }, history: v => { setHistTab(v); saveTab('history', v) }, read: v => { setReadTab(v); saveTab('read', v) } }
+  const tabs = { goals: [goalTab, setTab.goals], history: [histTab, setTab.history], read: [readTab, setTab.read] }
+  const goto = (v, tab, intent = null) => {
+    setFocus(intent)
+    if (v === view) {
+      if (tab && tabs[v]) tabs[v][1](tab)
+      return
+    }
+    swapContent(() => { if (tab && tabs[v]) tabs[v][1](tab); setView(v) }, 'page', v)
+  }
   useEffect(() => { shown('page', view) }, [view])
   // The last page is part of the payload, so a relaunch opens where the work stopped.
   const [booted, setBooted] = useState(false)
@@ -91,6 +105,7 @@ export default function App() {
   const savedPage = useRef(null)
   useEffect(() => { if (!booted || savedPage.current == view) return
     savedPage.current = view
+    if (S.ui?.page == view) return
     up(s => { s.ui = { ...s.ui, page: view } }) }, [view, booted])
   const tab = tabs[view]?.[0], onTab = v => tabs[view]?.[1](v)
   const chrome = typeof window !== 'undefined' && !!window.api?.customChrome
@@ -104,7 +119,7 @@ export default function App() {
   useEffect(() => { setPageName?.(label[view]?.text || '') }, [view, S.cfg.lang])
   const cfg = (k, v) => up(s => { s.cfg[k] = v })
   const captureOpen = () => { setCapture(true); setTimeout(() => document.querySelector('[data-capture-input]')?.focus(), 60) }
-  const KEYS = [[['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(nf), tr('kNav')], [['N'], tr('kNew')], [['T'], tr('kTheme')], [['L'], tr('kLang')], [['P'], tr('kTimer')], [['?'], tr('kHelp')], [['Space'], tr('kFcSpace')], [['R'], tr('kFcR')], [['Enter'], tr('kFcEnter')], [['U'], tr('kFcU')], [['1', '2', '3', '4'], tr('kFcGrade')]]
+  const KEYS = [[['1', '2', '3', '4', '5', '6', '7', '8'].map(nf), tr('kNav')], [['N'], tr('kNew')], [['T'], tr('kTheme')], [['L'], tr('kLang')], [['P'], tr('kTimer')], [['?'], tr('kHelp')], [['Space'], tr('kFcSpace')], [['R'], tr('kFcR')], [['Enter'], tr('kFcEnter')], [['U'], tr('kFcU')], [['1', '2', '3', '4'], tr('kFcGrade')]]
   const navKeys = Object.keys(VIEWS).filter(k => k != 'settings')
   useEffect(() => {
     const onKey = e => {
@@ -117,7 +132,7 @@ export default function App() {
       if (typing) return
       const views = Object.fromEntries(navKeys.map((k, i) => ['Digit' + (i + 1), k]))
       if (views[e.code]) { e.preventDefault(); return swapContent(() => setView(views[e.code]), 'page', views[e.code]) }
-      if (e.code == 'KeyN') { e.preventDefault(); if (!window.dispatchEvent(new Event('focus-recall:new-task', { cancelable: true }))) return; return document.querySelector('[data-new-input]')?.focus() }
+      if (e.code == 'KeyN') { e.preventDefault(); return setNewTaskOpen(true) }
       if (e.code == 'KeyT') return cfg('theme', S.cfg.theme == 'dark' ? 'light' : 'dark')
       if (e.code == 'KeyL') return cfg('lang', S.cfg.lang == 'fa' ? 'en' : 'fa')
       if (e.code == 'KeyP' && view == 'focus') { e.preventDefault(); return toggle() }
@@ -134,13 +149,14 @@ export default function App() {
     return () => { off?.(); window.removeEventListener('keydown', onKey) }
   }, [S.cfg.quick])
   const doCapture = () => { const t = capText.trim(); if (t && quickAdd(t)) { setCapText(''); setCapture(false) } }
+  const clearFocus = () => setFocus(null)
   // The palette: every page, then anything the search finds in the data.
   const needle = normText(q), hits = needle ? searchAll(S, q, ttl).slice(0, 9) : []
   const groups = [
     { title: tr('pages'), items: Object.keys(VIEWS).filter(k => !needle || normText(label[k].text).includes(needle))
       .map(k => ({ key: k, label: label[k].text, icon: label[k].icon, run: () => goto(k) })) },
     { title: tr('results'), items: hits.map(h => ({ key: h.kind + h.id, label: h.label, sub: h.sub || tr('knd' + h.kind[0].toUpperCase() + h.kind.slice(1)),
-      run: () => goto(h.view, h.tab || undefined) })) },
+      run: () => goto(h.view, h.tab || undefined, h) })) },
   ]
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: .2, ease: [.22, 1, .36, 1] }}>
@@ -154,7 +170,7 @@ export default function App() {
                 <div className="mx-auto w-full max-w-[1080px] px-5 pb-24 pt-9 md:px-9 md:pt-11">
                   <div className="relative w-full" data-page-root>
                     <Swap key={view} className="w-full" still={vt()}>
-                      <View goto={goto} tab={tab} onTab={onTab} onShortcuts={() => setHelp(true)} onCheckUpdate={checkUpdate} />
+                      <View goto={goto} tab={tab} onTab={onTab} focus={focus} clearFocus={clearFocus} newTask={() => setNewTaskOpen(true)} onShortcuts={() => setHelp(true)} onCheckUpdate={checkUpdate} />
                     </Swap>
                   </div>
                 </div>
@@ -163,6 +179,7 @@ export default function App() {
         </div>
         <CommandPalette open={palette} onClose={() => setPalette(false)} groups={groups} query={q} setQuery={setQ}
           tr={tr} onRun={it => it.run()} />
+        <NewTaskDialog open={newTaskOpen} onOpenChange={setNewTaskOpen} />
         <Modal open={capture} onOpenChange={setCapture} title={tr('quickCapture')} description={tr('qcKey')}>
           <div className="mt-4 flex gap-2">
             <Input data-capture-input="" value={capText} onChange={e => setCapText(e.target.value)} onKeyDown={e => { if (e.key == 'Enter') doCapture() }} placeholder={tr('addTask')} className="h-11 flex-1" />

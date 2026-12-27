@@ -79,8 +79,8 @@ export function Calendar({ value, defaultValue = null, onChange, min, max, markW
           {monthName} {num(view.y)}
         </span>
         <div className="flex gap-0.5">
-          <button type="button" aria-label={en ? "Previous month" : "ماه قبل"} onClick={() => move(-1)} className={nav}><ChevronRightIcon className="size-4" /></button>
-          <button type="button" aria-label={en ? "Next month" : "ماه بعد"} onClick={() => move(1)} className={nav}><ChevronLeftIcon className="size-4" /></button>
+          <button type="button" aria-label={en ? "Previous month" : "ماه قبل"} onClick={() => move(-1)} className={nav}>{en ? <ChevronLeftIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}</button>
+          <button type="button" aria-label={en ? "Next month" : "ماه بعد"} onClick={() => move(1)} className={nav}>{en ? <ChevronRightIcon className="size-4" /> : <ChevronLeftIcon className="size-4" />}</button>
         </div>
       </div>
       <div className={cn("mt-2 grid grid-cols-7 overflow-hidden text-center", compact ? "gap-px" : "gap-0.5")} role="grid">

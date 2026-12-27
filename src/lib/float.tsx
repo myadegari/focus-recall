@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { DismissableLayerBranch } from "@radix-ui/react-dismissable-layer";
+import { useFocusScopeBranch } from "@radix-ui/react-focus-scope";
 
 /** Copy `data-theme` from an in-tree trigger onto a portaled panel. */
 export function themeOf(el: Element | null | undefined) {
@@ -143,11 +145,21 @@ export function FloatPortal({
   className?: string;
   children: React.ReactNode;
 } & React.HTMLAttributes<HTMLDivElement>) {
+  const [node, setNode] = React.useState<HTMLDivElement | null>(null)
+  // A floating panel is teleported out of a modal dialog's DOM. Register it as
+  // a branch so the dialog does not treat clicks/focus inside it as "outside"
+  // (which would both swallow its pointer events and dismiss the dialog).
+  useFocusScopeBranch(node)
+  const setRef = React.useCallback(el => {
+    setNode(el)
+    if (typeof panelRef === "function") panelRef(el)
+    else if (panelRef) (panelRef as React.MutableRefObject<HTMLDivElement | null>).current = el
+  }, [panelRef])
   if (!mounted || !open) return null;
   return createPortal(
-    <div ref={panelRef} data-theme={theme} style={style} className={className} {...rest}>
+    <DismissableLayerBranch ref={setRef} data-theme={theme} style={{ ...style, pointerEvents: "auto" }} className={className} {...rest}>
       {children}
-    </div>,
+    </DismissableLayerBranch>,
     document.body,
   );
 }

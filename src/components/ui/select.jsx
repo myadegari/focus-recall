@@ -1,4 +1,3 @@
-import * as React from "react"
 import { cn } from "@/lib/utils"
 import { CheckIcon } from "@/components/icons/check"
 import { ChevronDownIcon } from "@/components/icons/chevron-down"

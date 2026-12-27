@@ -41,13 +41,25 @@ export default function Review({ deckId, onExit }) {
   const canResume = savedIds.length > 0
   const freshQueue = () => queueFor(fc, deckId, cfg, new Date()).ids
   const sessionOf = (list, d) => list.length ? { deckId: deckId ?? null, ids: list, done: d, at: Date.now() } : null
+  const deckKey = deckId == null ? 'all' : String(deckId)
+  // Sessions are keyed per deck in fc.sessions. The old single `session` field is
+  // kept as the most-recent pointer for compatibility with older files.
+  const writeSession = (f, list, d) => {
+    const s = sessionOf(list, d)
+    const sessions = { ...(f.sessions || {}) }
+    if (s) sessions[deckKey] = s
+    else delete sessions[deckKey]
+    f.sessions = sessions
+    f.session = s || null
+  }
   // Store the next queue in the same write as the card data.
-  const saveFc = (nextFc, list, d) => setFc({ ...nextFc, session: sessionOf(list, d) })
+  const saveFc = (nextFc, list, d) => { const f = { ...nextFc }; writeSession(f, list, d); return setFc(f) }
   const [ids, setIds] = useState(() => canResume ? savedIds : freshQueue())
   const [done, setDone] = useState(canResume ? savedSession.done || 0 : 0)
   const [resumeAsk, setResumeAsk] = useState(canResume)
   const [undoStack, setUndoStack] = useState([])
   const [show, setShow] = useState(false)
+  const [typed, setTyped] = useState({})
   const [playing, setPlaying] = useState(-1)
   const [hasVoice, setHasVoice] = useState(true)
   const [notice, setNotice] = useState('')
@@ -59,7 +71,7 @@ export default function Review({ deckId, onExit }) {
   const waiting = !!card && cardPhase(card) === 'learning' && Number.isFinite(cardDueMs) && cardDueMs > clock
   const waitMinutes = waiting ? Math.max(1, Math.ceil((cardDueMs - clock) / 60000)) : 0
   const qview = card ? renderForCard(fc, card, { showAnswer: false }) : null
-  const aview = card && show ? renderForCard(fc, card, { showAnswer: true }) : null
+  const aview = card && show ? renderForCard(fc, card, { showAnswer: true, typed }) : null
   const view = show ? aview : qview
   const ttsList = view?.tts || []
   const introCount = qview?.tts?.length || 0
@@ -74,6 +86,7 @@ export default function Review({ deckId, onExit }) {
   }, [])
   useEffect(() => () => { player.current?.stop() }, [])
   useEffect(() => { setNotice('') }, [card?.id])
+  useEffect(() => { setTyped({}) }, [card?.id])
   useEffect(() => {
     if (!waiting) return
     const iv = setInterval(() => setClock(Date.now()), 500)
@@ -81,7 +94,7 @@ export default function Review({ deckId, onExit }) {
   }, [waiting, card?.id])
   useEffect(() => { startedAt.current = Date.now() }, [card?.id, waiting])
   // A fresh session is saved at once, so closing the app before the first grade keeps it.
-  useEffect(() => { if (!canResume) upFc(f => { f.session = sessionOf(ids, done) }) }, [])
+  useEffect(() => { if (!canResume) upFc(f => writeSession(f, ids, done)) }, [])
 
   const exit = () => { player.current?.stop(); onExit() }
   const startOver = () => {
@@ -201,8 +214,13 @@ export default function Review({ deckId, onExit }) {
   useEffect(() => {
     const onKey = e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      const tag = e.target?.tagName
-      if (tag == 'INPUT' || tag == 'TEXTAREA' || tag == 'SELECT' || e.target?.isContentEditable) return
+      // Type-in-the-answer fields live in the card's shadow root. Keyboard events
+      // retarget to the host, so inspect the composed path instead of e.target.
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : []
+      if (path.some(node => {
+        const tag = node?.tagName
+        return tag == 'INPUT' || tag == 'TEXTAREA' || tag == 'SELECT' || tag == 'BUTTON' || tag == 'A' || node?.isContentEditable
+      })) return
       if (!card || waiting || resumeAsk) return
       if (e.code == 'Space') { e.preventDefault(); if (!show) reveal(); else replay(); return }
       if (e.code == 'KeyR') { e.preventDefault(); replay(); return }
@@ -280,7 +298,9 @@ export default function Review({ deckId, onExit }) {
             <div className={cn('px-5 sm:px-8', show ? 'py-7' : 'py-10')}>
               <div className="mx-auto flex min-h-[200px] w-full max-w-[620px] items-center justify-center">
                 <CardView html={view?.html || ''} css={view?.nt?.css || ''} media={fc.media || []} dark={dark}
-                  playing={playing} onTts={speakOne} className="fc-face w-full text-[1.25rem] leading-relaxed" />
+                  playing={playing} onTts={speakOne} autoPlayMedia={!waiting && !resumeAsk}
+                  onTyped={(field, value) => setTyped(t => t[field] === value ? t : { ...t, [field]: value })}
+                  className="fc-face w-full text-[1.25rem] leading-relaxed" />
               </div>
             </div>
             {!!notice && <p className="px-5 pb-3 text-center text-[0.75rem] text-muted-foreground sm:px-8">{notice}</p>}

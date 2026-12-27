@@ -22,6 +22,7 @@ export interface TimePickerProps {
   compact?: boolean;
   className?: string;
   id?: string;
+  locale?: "fa" | "en";
 }
 
 const pad = (n: number | string) => String(n).padStart(2, "0");
@@ -38,10 +39,10 @@ function typedInto(old: string, next: string) {
 }
 
 /** «۱۴:۳۰» — Persian digits, 24-hour clock, for showing a stored «14:30». */
-export function formatTime(value: string | null | undefined) {
+export function formatTime(value: string | null | undefined, locale: "fa" | "en" = "fa") {
   if (!value) return "";
   const { h, m } = parseTime(value);
-  return h ? fa(`${h}:${m}`) : "";
+  return h ? (locale === "en" ? `${h}:${m}` : fa(`${h}:${m}`)) : "";
 }
 
 /**
@@ -50,7 +51,12 @@ export function formatTime(value: string | null | undefined) {
  * and minute columns for the mouse. The field is LTR because clock time is
  * read hours-then-minutes even inside Persian text.
  */
-export function TimePicker({ value, defaultValue = null, onChange, step = 5, min, max, clearable = true, disabled, compact = false, className, id }: TimePickerProps) {
+export function TimePicker({ value, defaultValue = null, onChange, step = 5, min, max, clearable = true, disabled, compact = false, className, id, locale = "fa" }: TimePickerProps) {
+  const isEn = locale === "en";
+  const L = isEn
+    ? { hour: "Hour", minute: "Minute", open: "Open time picker", clear: "Clear", pick: "Pick time", now: "Now", ok: "OK" }
+    : { hour: "ساعت", minute: "دقیقه", open: "باز کردن انتخاب ساعت", clear: "پاک کردن", pick: "انتخاب ساعت", now: "الان", ok: "تأیید" };
+  const shown = (v: string) => (isEn ? v : fa(v));
   const [internal, setInternal] = React.useState<string | null>(defaultValue);
   const current = value === undefined ? internal : value;
   const [seg, setSeg] = React.useState(() => parseTime(current));
@@ -134,7 +140,7 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
     <div ref={root} onKeyDownCapture={(e) => { if (open && e.key === "Escape") { e.stopPropagation(); setOpen(false); } }} className={cn("relative", className)}>
       <div
         role="group"
-        aria-label="ساعت"
+        aria-label={L.hour}
         dir="ltr"
         className={cn(
           "flex items-center rounded-field border-line-field bg-field shadow-field transition-colors focus-within:ring-2 focus-within:ring-ring/60",
@@ -145,7 +151,7 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
       >
         <button
           type="button"
-          aria-label="باز کردن انتخاب ساعت"
+          aria-label={L.open}
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
@@ -158,12 +164,12 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
         <input
           ref={hourRef}
           id={id}
-          aria-label="ساعت"
+          aria-label={L.hour}
           inputMode="numeric"
           autoComplete="off"
           disabled={disabled}
-          value={fa(seg.h)}
-          placeholder="۰۰"
+          value={shown(seg.h)}
+          placeholder={isEn ? "00" : "۰۰"}
           onChange={(e) => typeInto("h", e.target.value)}
           onKeyDown={(e) => onSegKey(e, "h")}
           onFocus={(e) => e.target.select()}
@@ -174,12 +180,12 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
         <span className={cn("text-muted-foreground", compact ? "text-[0.75rem]" : "text-sm")}>:</span>
         <input
           ref={minuteRef}
-          aria-label="دقیقه"
+          aria-label={L.minute}
           inputMode="numeric"
           autoComplete="off"
           disabled={disabled}
-          value={fa(seg.m)}
-          placeholder="۰۰"
+          value={shown(seg.m)}
+          placeholder={isEn ? "00" : "۰۰"}
           onChange={(e) => typeInto("m", e.target.value)}
           onKeyDown={(e) => onSegKey(e, "m")}
           onFocus={(e) => e.target.select()}
@@ -189,7 +195,7 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
         />
         <span className="flex-1" />
         {clearable && current && !disabled && (
-          <button type="button" aria-label="پاک کردن" onClick={() => setSegments("", "")} className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground">
+          <button type="button" aria-label={L.clear} onClick={() => setSegments("", "")} className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground">
             <XIcon className={compact ? "size-3" : "size-3.5"} />
           </button>
         )}
@@ -197,7 +203,9 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
 
       {(min || max) && (
         <p className={cn("mt-1.5 text-[11px]", invalid ? "text-destructive" : "text-muted-foreground")}>
-          {min && max ? `از ${formatTime(min)} تا ${formatTime(max)}` : min ? `از ${formatTime(min)} به بعد` : `تا ${formatTime(max)}`}
+          {isEn
+            ? (min && max ? `From ${formatTime(min, "en")} to ${formatTime(max, "en")}` : min ? `From ${formatTime(min, "en")}` : `Up to ${formatTime(max, "en")}`)
+            : (min && max ? `از ${formatTime(min)} تا ${formatTime(max)}` : min ? `از ${formatTime(min)} به بعد` : `تا ${formatTime(max)}`)}
         </p>
       )}
 
@@ -209,15 +217,15 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
         panelRef={panel}
         id={listId}
         role="dialog"
-        aria-label="انتخاب ساعت"
+        aria-label={L.pick}
         dir="ltr"
         className="fixed z-50 w-40 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-[0_20px_50px_-20px_oklch(0_0_0/80%)]"
       >
         <div className="grid grid-cols-2 gap-2">
           {(
             [
-              ["h", "ساعت", hours, hourCol],
-              ["m", "دقیقه", minutes, minuteCol],
+              ["h", L.hour, hours, hourCol],
+              ["m", L.minute, minutes, minuteCol],
             ] as const
           ).map(([kind, label, items, ref]) => (
             <div key={kind}>
@@ -239,7 +247,7 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
                       }}
                       className={optionClass}
                     >
-                      {fa(it)}
+                      {shown(it)}
                     </button>
                   );
                 })}
@@ -247,7 +255,7 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
             </div>
           ))}
         </div>
-        <div className="mt-2 flex items-center justify-between border-t border-border pt-2" dir="rtl">
+        <div className="mt-2 flex items-center justify-between border-t border-border pt-2" dir={isEn ? "ltr" : "rtl"}>
           <button
             type="button"
             onClick={() => {
@@ -258,10 +266,10 @@ export function TimePicker({ value, defaultValue = null, onChange, step = 5, min
             }}
             className="cursor-pointer rounded-md px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            الان
+            {L.now}
           </button>
           <button type="button" onClick={() => setOpen(false)} className="cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors hover:bg-accent">
-            تأیید
+            {L.ok}
           </button>
         </div>
       </FloatPortal>

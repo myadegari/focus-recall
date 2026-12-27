@@ -4,7 +4,7 @@ import { SettingsIcon } from '../icons/settings'
 import Streak from '../Streak'
 import { Button, cn } from '../../ui'
 
-export default function Sidebar({ compact, pages, label, view, goto, tr, nf, pending, focus }) {
+export default function Sidebar({ compact, pages, label, view, goto, nf, pending, focus }) {
   return (
     <aside className={cn('relative z-20 flex h-full shrink-0 flex-col border-e border-border/60 bg-[var(--surface)]',
       compact ? 'w-[68px]' : 'w-[240px]')}>
