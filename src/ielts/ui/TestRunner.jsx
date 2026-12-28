@@ -180,6 +180,9 @@ export default function TestRunner({ test, attempt, onExit, onFinished }) {
       skill: question.skill,
       category,
       note: '',
+      prompt: question.prompt,
+      answer: question.answer,
+      explanation: question.explanation || '',
       resolved: false,
     })
     const res = await ieltsRepository.put('errors', entry.id, entry)

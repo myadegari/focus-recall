@@ -12,7 +12,7 @@
 
 - **امروز:** هدف مطالعه، شمارش معکوس، فاز فعلی، برنامهٔ روز با طول جلسهٔ ۱۵/۳۰/۶۰ دقیقه و مرورهای سررسید.
 - **تمرین:** سه زبانهٔ Tests، Writing و Speaking؛ آزمون‌های Reading/Listening با تایمر و نمره‌دهی، Writing Lab با تایمر/پیش‌نویس/پاسخ نمونه و خودارزیابی، و Speaking Lab با آماده‌سازی/ضبط صدا/پخش/خودارزیابی.
-- **مرور:** کارت‌های حافظه و مرور روزانهٔ FSRS.
+- **مرور:** داشبورد حافظه با کارت‌های سررسید، بودجهٔ زمانی، کارت‌های مشکل‌دار، پیش‌بینی ۷ روز، صف خطاها و ساخت کارت FSRS از خطاها؛ به‌همراه مرور روزانهٔ فلش‌کارت‌ها.
 - **برنامه:** فازهای مطالعه، سهم هفتگی هر مهارت، تاریخ آزمون‌های آزمایشی و ویرایش هدف.
 - **پیشرفت:** نتیجه‌ها، نقاط قوت و آمادگی IELTS.
 - **کتابخانه:** محل آزمون‌ها، متن‌ها، PDF/EPUB، صوت و منابع مطالعه.
@@ -80,7 +80,7 @@ Desktop app for self-study and IELTS preparation, moving from a productivity too
 
 - **Today:** study goal, countdown, active phase, a daily plan with 15/30/60-minute sessions, and due memory reviews.
 - **Practice:** Tests, Writing, and Speaking tabs. Reading/Listening have a timed runner, autosaved attempts, scoring, review, and an error book. Writing has timed drafts, history, model answers, and rubric self-assessment. Speaking has preparation and speaking timers, recording, playback, and rubric self-assessment.
-- **Review:** memory cards and daily FSRS review.
+- **Review:** a memory dashboard with due cards, a time budget, leech cards, a 7-day forecast, an error-retry queue, and error-to-FSRS-card creation, alongside daily flashcard review.
 - **Plan:** study phases, weekly time per skill, mock-test dates, and goal editing.
 - **Progress:** results, strengths, and IELTS readiness.
 - **Library:** tests, passages, PDFs/EPUBs, audio, and study resources.
