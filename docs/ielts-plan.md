@@ -15,6 +15,7 @@
 
 - **فاز ۰:** خروجی‌ها آماده‌اند: [تصمیم‌ها و واژه‌نامه](phase-0-decisions.md)، `src/ielts/fixtures/phase0.js`، صوت مصنوعی Listening و تست اعتبارسنجی fixtureها. تصمیم‌های اصلی تأیید شدند؛ موارد باقی‌ماندهٔ همگام‌سازی/AI در فاز ۱۲ نهایی می‌شوند.
 - **فاز ۱:** هستهٔ فاز انجام شد: ناوبری هفت‌صفحه‌ای (Today/Practice/Review/Plan/Progress/Library/Settings)، خروج Tasks/Habits/Goals/Focus/History از ناوبری، توقف ساخت خودکار Review Task، حذف روش ladder از Settings، پیش‌فرض انگلیسی با حفظ فارسی، و حفظ/خروجی داده‌های قدیمی. انتقال کامل Anki به Library و حذف نهایی کد قدیمی در فازهای ۶/۸/۱۳ تکمیل می‌شود.
+- **فاز ۲:** پایهٔ داده آماده شد: مدل‌های normalize/validate در `src/ielts/model.js`، Repository مشترک در `src/ielts/repository.js`، جدول‌های IELTS در SQLite با SCHEMA=2، CRUD و soft delete، Attempt تغییرناپذیر پس از پایان، مخزن asset با فایل‌های واقعی و محدودیت اندازه/نوع، پشتیبان کامل دیتابیس + assetها، restore امن با نسخهٔ ایمنی، و تست‌های JS/Rust. اتصال صفحه‌ها به این Repository و Import/Export کامل در فازهای ۳/۴/۸ ادامه می‌یابد.
 
 ## ۱. چرخهٔ اصلی محصول
 

@@ -228,6 +228,12 @@ export function AppProvider({ children }) {
     if (sref.current.cfg.backupAt == t) return true
     if (!good.current) return false
     if (!await snapshotBackup()) return false
+    // Phase 2: a daily backup must also carry the IELTS tables and their asset
+    // files, not just the small JSON payload. Older shells without the command
+    // simply keep the legacy behaviour.
+    if (dbMode && window.api?.ielts?.backupAll) {
+      try { await window.api.ielts.backupAll(t) } catch {}
+    }
     const n = structuredClone(sref.current); n.cfg.backupAt = t
     commit(n)
     return true }

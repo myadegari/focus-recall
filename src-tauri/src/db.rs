@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Map, Value};
 
-pub const SCHEMA: i64 = 1;
+pub const SCHEMA: i64 = 2;
 pub const FILE_NAME: &str = "focus-recall.db";
 // The JSON payload's own shape version. A newer file must never be written by
 // this build; bump this together with store.jsx's VERSION.
@@ -35,8 +35,9 @@ CREATE INDEX IF NOT EXISTS sessions_d ON sessions(d);
 ";
 
 pub struct Store {
-    conn: Mutex<Option<Connection>>,
-    file: PathBuf,
+    pub(crate) conn: Mutex<Option<Connection>>,
+    pub(crate) file: PathBuf,
+    pub(crate) dir: PathBuf,
 }
 
 fn parse_obj(text: &str) -> Option<Value> {
@@ -126,14 +127,14 @@ fn rows_of(conn: &Connection, table: &str) -> Vec<Value> {
     }
 }
 
-fn now_secs() -> i64 {
+pub(crate) fn now_secs() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
 }
 
-fn utc_day() -> String {
+pub(crate) fn utc_day() -> String {
     let secs = now_secs();
     let days = secs.div_euclid(86400);
     // unix days -> civil date (Howard Hinnant algorithm)
@@ -150,7 +151,7 @@ fn utc_day() -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-fn valid_day(day: &str) -> bool {
+pub(crate) fn valid_day(day: &str) -> bool {
     day.is_ascii()
         && day.len() == 10
         && day.as_bytes()[4] == b'-'
@@ -238,6 +239,15 @@ impl Store {
             "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;",
         )?;
         conn.execute_batch(TABLES)?;
+        // Phase 2 adds the IELTS tables in the same file. The legacy tables and
+        // their payload stay untouched, so an older build still reads its data.
+        crate::ielts_repo::ensure_schema(&conn)?;
+        std::fs::create_dir_all(dir.join("assets")).map_err(|e| {
+            rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_IOERR),
+                Some(format!("cannot create assets directory: {e}")),
+            )
+        })?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if version < SCHEMA {
             conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA}"))?;
@@ -245,6 +255,7 @@ impl Store {
         Ok(Store {
             conn: Mutex::new(Some(conn)),
             file,
+            dir: dir.to_path_buf(),
         })
     }
 
@@ -253,6 +264,7 @@ impl Store {
         Store {
             conn: Mutex::new(None),
             file: dir.join(FILE_NAME),
+            dir: dir.to_path_buf(),
         }
     }
 

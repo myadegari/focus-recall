@@ -51,6 +51,8 @@ npm run build   # ساخت نسخهٔ وب
 
 `%APPDATA%\com.focusrecall.app\focus-recall.db`
 
+داده‌های IELTS در جدول‌های جداگانهٔ همین فایل ذخیره می‌شوند و فایل‌های صوتی/رسانه‌ای در پوشهٔ `assets` قرار می‌گیرند. پشتیبان روزانه علاوه بر payload اصلی، این جدول‌ها و فایل‌های رسانه را هم در بر می‌گیرد.
+
 در اولین اجرا، اگر فایل نسخهٔ قدیمی در `%APPDATA%\Focus Recall` باشد، به جای تازه کپی می‌شود. هر روز یک پشتیبان خودکار هم گرفته می‌شود. از تنظیمات می‌توانید فایل پشتیبان JSON بگیرید یا برگردانید. زبان پیش‌فرض انگلیسی (چپ‌به‌راست) است؛ فارسی از تنظیمات در دسترس است.
 
 ## ساخت با GitHub Actions
@@ -116,6 +118,8 @@ A ready installer is attached to the [Releases](../../releases) page of this rep
 All data stays on your computer in one SQLite file:
 
 `%APPDATA%\com.focusrecall.app\focus-recall.db`
+
+IELTS entities live in separate tables in the same file, while audio and media files live in the `assets` directory. The daily backup includes those tables and assets as well as the main payload.
 
 On first launch, the app copies the file from the old location (`%APPDATA%\Focus Recall`) if it exists. A daily backup is kept. Settings can export or import a JSON backup. The default language is English (left-to-right); Persian is available in Settings.
 

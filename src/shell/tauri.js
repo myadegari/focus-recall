@@ -46,6 +46,22 @@ if (isTauri) {
       // A mandatory snapshot before Import replaces the whole state.
       snapshot: day => invoke('db_snapshot', { day }).catch(() => ({ ok: false })),
     },
+    // Phase 2: IELTS content lives in its own tables, not in the small JSON
+    // payload. Asset bytes cross IPC as base64 so no extra protocol is needed.
+    ielts: {
+      put: (kind, id, value) => invoke('ielts_put', { kind, id, value }),
+      get: (kind, id) => invoke('ielts_get', { kind, id }),
+      list: (kind, includeDeleted = false) => invoke('ielts_list', { kind, includeDeleted }),
+      remove: (kind, id) => invoke('ielts_delete', { kind, id }),
+      restore: (kind, id) => invoke('ielts_restore', { kind, id }),
+      assetImport: payload => invoke('ielts_asset_import', payload),
+      assetRead: id => invoke('ielts_asset_read', { id }),
+      assetDelete: id => invoke('ielts_asset_delete', { id }),
+      assetList: () => invoke('ielts_asset_list'),
+      backupAll: day => invoke('ielts_backup_all', { day: day || null }),
+      listBackups: () => invoke('ielts_list_backups'),
+      restoreBackup: path => invoke('ielts_restore_backup', { path }),
+    },
     // The countdown, once a second: Rust keeps the taskbar progress line in step, so it is
     // right even while the window is minimised.
     focusBar: s => { invoke('focus_bar', s).catch(() => {}) },

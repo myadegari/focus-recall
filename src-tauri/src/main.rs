@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod db;
+mod b64;
+mod ielts_repo;
 
 use serde_json::{json, Value};
 use tauri::window::{ProgressBarState, ProgressBarStatus};
@@ -43,6 +45,116 @@ async fn db_snapshot(app: tauri::AppHandle, day: Option<String>) -> Value {
     tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().snapshot(&day))
         .await
         .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+// ---- Phase 2 IELTS repository, assets and full backup ------------------------
+
+#[tauri::command]
+async fn ielts_put(app: tauri::AppHandle, kind: String, id: String, value: Value) -> Value {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<db::Store>().put_entity(&kind, &id, &value)
+    })
+    .await
+    .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_get(app: tauri::AppHandle, kind: String, id: String) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().get_entity(&kind, &id))
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_list(app: tauri::AppHandle, kind: String, include_deleted: Option<bool>) -> Value {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<db::Store>().list_entities(&kind, include_deleted.unwrap_or(false))
+    })
+    .await
+    .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_delete(app: tauri::AppHandle, kind: String, id: String) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().delete_entity(&kind, &id))
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_restore(app: tauri::AppHandle, kind: String, id: String) -> Value {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<db::Store>().restore_entity(&kind, &id)
+    })
+    .await
+    .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_asset_import(
+    app: tauri::AppHandle,
+    id: String,
+    name: String,
+    mime: String,
+    data: String,
+    meta: Option<Value>,
+) -> Value {
+    let bytes = match b64::decode(&data) {
+        Ok(bytes) => bytes,
+        Err(error) => return json!({ "ok": false, "error": error }),
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<db::Store>()
+            .import_asset(&id, &name, &mime, &bytes, meta.as_ref())
+    })
+    .await
+    .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_asset_read(app: tauri::AppHandle, id: String) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().read_asset(&id))
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_asset_delete(app: tauri::AppHandle, id: String) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().delete_asset(&id))
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_asset_list(app: tauri::AppHandle) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().list_assets())
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_backup_all(app: tauri::AppHandle, day: Option<String>) -> Value {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<db::Store>().backup_all(day.as_deref())
+    })
+    .await
+    .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_list_backups(app: tauri::AppHandle) -> Value {
+    tauri::async_runtime::spawn_blocking(move || app.state::<db::Store>().list_backups())
+        .await
+        .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
+}
+
+#[tauri::command]
+async fn ielts_restore_backup(app: tauri::AppHandle, path: String) -> Value {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<db::Store>().restore_backup(&path)
+    })
+    .await
+    .unwrap_or_else(|e| json!({ "ok": false, "error": e.to_string() }))
 }
 
 const QUICK_SHORTCUT: &str = "ctrl+shift+space";
@@ -128,47 +240,8 @@ async fn open_json() -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
-// Binary files (Anki packages, text decks) travel as base64: the frontend has a
+// Binary files (Anki packages, text decks, IELTS audio) travel as base64: the frontend has a
 // few megabytes at most and this avoids a new dependency just for that.
-const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-fn b64_encode(data: &[u8]) -> String {
-    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
-    for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
-        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
-        out.push(B64[(n >> 18) as usize & 63] as char);
-        out.push(B64[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { B64[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { B64[n as usize & 63] as char } else { '=' });
-    }
-    out
-}
-
-fn b64_decode(text: &str) -> Result<Vec<u8>, String> {
-    let mut table = [255u8; 256];
-    for (i, c) in B64.iter().enumerate() {
-        table[*c as usize] = i as u8;
-    }
-    let mut out = Vec::with_capacity(text.len() * 3 / 4);
-    let (mut buf, mut bits) = (0u32, 0u32);
-    for c in text.bytes() {
-        if c == b'=' || c == b'\n' || c == b'\r' {
-            continue;
-        }
-        let v = table[c as usize];
-        if v == 255 {
-            return Err("bad base64 data".into());
-        }
-        buf = (buf << 6) | v as u32;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((buf >> bits) as u8);
-        }
-    }
-    Ok(out)
-}
 
 // Note for the .apkg writer: read the whole package into the renderer, so the
 // dialog only has to hand over the path's bytes. Both commands run on a worker
@@ -188,7 +261,7 @@ async fn open_bytes() -> Result<Value, String> {
                     .file_name()
                     .map(|s| s.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                Ok(json!({ "name": name, "data": b64_encode(&data) }))
+                Ok(json!({ "name": name, "data": b64::encode(&data) }))
             }
             None => Ok(Value::Null),
         }
@@ -208,7 +281,7 @@ async fn save_bytes(name: String, data: String) -> Result<String, String> {
             .add_filter(filter, exts)
             .save_file();
         match picked {
-            Some(path) => std::fs::write(&path, b64_decode(&data)?)
+            Some(path) => std::fs::write(&path, b64::decode(&data)?)
                 .map(|_| path.to_string_lossy().into_owned())
                 .map_err(|e| e.to_string()),
             None => Ok(String::new()),
@@ -371,6 +444,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             db_backup,
             db_backup_info,
             db_snapshot,
+            ielts_put,
+            ielts_get,
+            ielts_list,
+            ielts_delete,
+            ielts_restore,
+            ielts_asset_import,
+            ielts_asset_read,
+            ielts_asset_delete,
+            ielts_asset_list,
+            ielts_backup_all,
+            ielts_list_backups,
+            ielts_restore_backup,
             set_autostart,
             autostart_info,
             set_quick_capture,
