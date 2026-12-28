@@ -10,10 +10,10 @@
 
 ## امکانات
 
-- **امروز:** مرورهای سررسید و وضعیت فعلی مطالعه.
+- **امروز:** هدف مطالعه، شمارش معکوس، فاز فعلی، برنامهٔ روز با طول جلسهٔ ۱۵/۳۰/۶۰ دقیقه و مرورهای سررسید.
 - **تمرین:** محل تمرین‌های Reading، Listening، Writing و Speaking در فازهای بعدی.
 - **مرور:** کارت‌های حافظه و مرور روزانهٔ FSRS.
-- **برنامه:** برنامهٔ مطالعه و آزمون‌های آزمایشی.
+- **برنامه:** فازهای مطالعه، سهم هفتگی هر مهارت، تاریخ آزمون‌های آزمایشی و ویرایش هدف.
 - **پیشرفت:** نتیجه‌ها، نقاط قوت و آمادگی IELTS.
 - **کتابخانه:** محل آزمون‌ها، متن‌ها، PDF/EPUB، صوت و منابع مطالعه.
 - **تنظیمات:** تم روشن و تیره، زبان انگلیسی (پیش‌فرض) و فارسی، شروع خودکار با ویندوز و پشتیبان‌گیری.
@@ -78,10 +78,10 @@ Desktop app for self-study and IELTS preparation, moving from a productivity too
 
 ### Features
 
-- **Today:** due memory reviews and the current study state.
+- **Today:** study goal, countdown, active phase, a daily plan with 15/30/60-minute sessions, and due memory reviews.
 - **Practice:** the home for Reading, Listening, Writing, and Speaking practice in later phases.
 - **Review:** memory cards and daily FSRS review.
-- **Plan:** the study plan and mock-test schedule.
+- **Plan:** study phases, weekly time per skill, mock-test dates, and goal editing.
 - **Progress:** results, strengths, and IELTS readiness.
 - **Library:** tests, passages, PDFs/EPUBs, audio, and study resources.
 - **Settings:** light/dark theme, English (default) and Persian, start with Windows, and backups.

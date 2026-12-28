@@ -47,6 +47,11 @@ export function newId(prefix = 'id') {
 
 export function normalizeStudyGoal(value) {
   const g = isObj(value) ? value : {}
+  const skillBands = isObj(g.skillBands)
+    ? Object.fromEntries(SKILLS.filter(skill => ['reading', 'listening', 'writing', 'speaking'].includes(skill)).map(skill => [
+      skill, Math.max(0, Math.min(9, num(g.skillBands[skill], num(g.current, 0)))),
+    ]))
+    : null
   return keep(g, {
     id: str(g.id) || newId('goal'),
     title: str(g.title),
@@ -58,6 +63,7 @@ export function normalizeStudyGoal(value) {
     dailyMinutes: Math.max(1, int(g.dailyMinutes, 45)),
     testMode: g.testMode === 'paper' ? 'paper' : 'computer',
     topics: strings(g.topics),
+    skillBands,
     createdAt: str(g.createdAt) || isoNow(),
     updatedAt: str(g.updatedAt) || isoNow(),
   })
@@ -447,6 +453,15 @@ export function validateEntity(kind, value) {
       if (!(value.dailyMinutes > 0)) errors.push('goal: dailyMinutes must be positive')
       if (value.target < 0 || value.target > 9) errors.push('goal: target must be between 0 and 9')
       if (value.current < 0 || value.current > 9) errors.push('goal: current must be between 0 and 9')
+      if (value.skillBands != null) {
+        if (!isObj(value.skillBands)) errors.push('goal: skillBands must be an object')
+        else {
+          for (const skill of ['reading', 'listening', 'writing', 'speaking']) {
+            const band = value.skillBands[skill]
+            if (band != null && (band < 0 || band > 9)) errors.push(`goal: ${skill} band must be between 0 and 9`)
+          }
+        }
+      }
       break
     case 'resources':
       if (!RESOURCE_TYPES.includes(value.type)) errors.push('resource: unknown type')
