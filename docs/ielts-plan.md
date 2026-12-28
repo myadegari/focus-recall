@@ -17,6 +17,7 @@
 - **فاز ۱:** هستهٔ فاز انجام شد: ناوبری هفت‌صفحه‌ای (Today/Practice/Review/Plan/Progress/Library/Settings)، خروج Tasks/Habits/Goals/Focus/History از ناوبری، توقف ساخت خودکار Review Task، حذف روش ladder از Settings، پیش‌فرض انگلیسی با حفظ فارسی، و حفظ/خروجی داده‌های قدیمی. انتقال کامل Anki به Library و حذف نهایی کد قدیمی در فازهای ۶/۸/۱۳ تکمیل می‌شود.
 - **فاز ۲:** پایهٔ داده آماده شد: مدل‌های normalize/validate در `src/ielts/model.js`، Repository مشترک در `src/ielts/repository.js`، جدول‌های IELTS در SQLite با SCHEMA=2، CRUD و soft delete، Attempt تغییرناپذیر پس از پایان، مخزن asset با فایل‌های واقعی و محدودیت اندازه/نوع، پشتیبان کامل دیتابیس + assetها، restore امن با نسخهٔ ایمنی، و تست‌های JS/Rust. اتصال صفحه‌ها به این Repository و Import/Export کامل در فازهای ۳/۴/۸ ادامه می‌یابد.
 - **فاز ۳:** انجام شد: راه‌اندازی و ویرایش هدف مطالعه (IELTS Academic/General، تاریخ آزمون، نمره هدف/فعلی، نمره‌های تخمینی مهارت‌ها، زمان روزانه، فرمت آزمون)، موتور برنامهٔ مطالعه با فازها/سهم هفتگی/زمان‌بندی Mock، برنامهٔ روزانهٔ قطعی برای ۱۵/۳۰/۶۰ دقیقه، صفحهٔ Today متصل به Repository (وضعیت آیتم‌ها ذخیره می‌شود) و صفحهٔ Plan با فازها، سهم هفتگی و تاریخ Mockها.
+- **فاز ۴:** هستهٔ تمرین Reading/Listening آماده شد: تبدیل نمرهٔ خام به Band برای Listening/Academic/General، رندر انواع سؤال، Test Runner با تایمر، Flag، ناوبری سؤال، ذخیرهٔ خودکار Attempt، ادامهٔ Attempt نیمه‌کاره، نمره‌دهی و آمار نوع سؤال، مرور پاسخ‌ها، ثبت خطا در دفتر خطا، و بارگذاری دو آزمون نمونه (Reading/Listening). Import کامل JSON/CSV و Writing/Speaking در فازهای بعدی.
 
 ## ۱. چرخهٔ اصلی محصول
 
