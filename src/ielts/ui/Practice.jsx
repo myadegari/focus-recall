@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../../store'
-import { PageHeader, Card, Button, Badge } from '../../ui'
+import { PageHeader, Card, Button, Badge, Tabs, TabsList, TabsTrigger } from '../../ui'
 import { ieltsRepository } from '../repository'
 import { normalizeEntity, newId } from '../model'
-import { readingTest, listeningTest } from '../fixtures/phase0.js'
-import listeningAudioUrl from '../fixtures/audio/phase0-listening.wav?url'
+import { loadSampleContent } from '../samples'
 import TestRunner from './TestRunner'
+import WritingLab from './WritingLab'
+import SpeakingLab from './SpeakingLab'
 
 export default function Practice() {
   const { tr, nf } = useApp()
@@ -15,6 +16,7 @@ export default function Practice() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [tab, setTab] = useState('tests')
 
   const load = async () => {
     setLoading(true)
@@ -62,20 +64,8 @@ export default function Practice() {
     setBusy(true)
     setError('')
     try {
-      const samples = [readingTest, listeningTest].map(test => normalizeEntity('tests', test))
-      for (const sample of samples) {
-        const result = await ieltsRepository.put('tests', sample.id, sample)
-        if (!result?.ok) { setError(result?.error || 'Could not import the sample tests'); return }
-      }
-      try {
-        if (typeof fetch === 'function') {
-          const response = await fetch(listeningAudioUrl)
-          if (response.ok) {
-            const bytes = new Uint8Array(await response.arrayBuffer())
-            await ieltsRepository.assetImport({ id: 'phase0-audio-listening', name: 'phase0-listening.wav', mime: 'audio/wav', bytes })
-          }
-        }
-      } catch { /* the sample text still works without audio */ }
+      const result = await loadSampleContent()
+      if (!result?.ok) { setError(result?.error || 'Could not import the sample tests'); return }
       await load()
     } catch (e) {
       setError(e?.message || 'Could not import the sample tests')
@@ -94,8 +84,18 @@ export default function Practice() {
     <div>
       <PageHeader title={tr('practice')} sub={tr('practiceSub')} />
       {error && <Card className="mb-4 p-4"><p role="alert" className="text-[0.8125rem] text-destructive">{error}</p></Card>}
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="mb-4">
+          <TabsTrigger value="tests">{tr('testsTab')}</TabsTrigger>
+          <TabsTrigger value="writing">{tr('skillWriting')}</TabsTrigger>
+          <TabsTrigger value="speaking">{tr('skillSpeaking')}</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
-      {inProgress.length > 0 && (
+      {tab === 'writing' && <WritingLab />}
+      {tab === 'speaking' && <SpeakingLab />}
+
+      {tab === 'tests' && inProgress.length > 0 && (
         <Card className="mb-4 p-5">
           <p className="eyebrow">{tr('attemptInProgress')}</p>
           <div className="mt-3 space-y-2">
@@ -116,9 +116,9 @@ export default function Practice() {
         </Card>
       )}
 
-      {loading && <Card className="p-6"><p className="text-[0.875rem] text-muted-foreground">{tr('loading')}</p></Card>}
+      {tab === 'tests' && loading && <Card className="p-6"><p className="text-[0.875rem] text-muted-foreground">{tr('loading')}</p></Card>}
 
-      {!loading && (
+      {tab === 'tests' && !loading && (
         <div className="space-y-4">
           {tests.length === 0 ? (
             <Card className="p-8">
