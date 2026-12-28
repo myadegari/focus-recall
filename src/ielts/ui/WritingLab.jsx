@@ -4,6 +4,7 @@ import { Card, Button, Badge, Input, Textarea } from '../../ui'
 import { ieltsRepository } from '../repository'
 import { normalizeEntity, newId } from '../model'
 import { loadSampleContent } from '../samples'
+import ErrorNoteForm from './ErrorNoteForm'
 
 const criteria = ['task', 'coherence', 'lexical', 'grammar']
 const criteriaKeys = {
@@ -216,6 +217,7 @@ export default function WritingLab() {
                   <Button size="sm" onClick={saveScores}>{tr('saveScores')}</Button>
                   {saved && <span className="text-[0.75rem] text-success">{tr('scoresSaved')}</span>}
                 </div>
+                <ErrorNoteForm sourceType="writing" sourceId={active.attempt.id} skill="writing" />
               </Card>
             )}
           </div>

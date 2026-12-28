@@ -1,0 +1,90 @@
+# بازبینی فازهای اجراشده (۱ تا ۷)
+
+> این سند بر اساس **ترتیب اجرایی واقعی** نوشته شده است. شمارهٔ برخی فازها در سند پلن اولیه با ترتیب اجرایی یکی نیست؛ برای تصمیم‌گیری بعدی، این سند مرجع وضعیت فعلی است.
+
+## خلاصه
+
+| فاز اجرایی | وضعیت | کارهای اصلی | موارد باقی‌مانده |
+| --- | --- | --- | --- |
+| ۱ | کامل | ناوبری هفت‌صفحه‌ای، خروج قابلیت‌های بهره‌وری، توقف Review Task، FSRS-only، پیش‌فرض انگلیسی، حفظ دادهٔ قدیمی | انتقال کامل Anki Import/Export به Library؛ حذف نهایی کد قدیمی |
+| ۲ | کامل | مدل/اعتبارسنجی، Repository، SQLite schema v2، Assets، soft delete، Attempt immutable، پشتیبان کامل | اتصال Import/Export کامل در فازهای بعدی |
+| ۳ | کامل (هسته) | هدف مطالعه، IELTS profile، روشن/تخمینی مهارت‌ها، برنامهٔ فازی، Mock schedule، Today/Plan، ذخیرهٔ PlanItem | Diagnostic به‌صورت آزمون واقعی (فعلاً خودارزیابی) |
+| ۴ | کامل (هسته) | Test Runner Reading/Listening، همهٔ انواع سؤال، تایمر، Flag، AutoSave/Resume، Scoring، Review، Error queue، Import JSON | Import CSV؛ اتصال کامل به Library/Reader |
+| ۵ | کامل (هسته) | Writing Lab و Speaking Lab، تایمرها، Draft، ضبط صوت، Asset، Model Answer، Self-assessment، Error Note | بازخورد AI/معلم (فاز ۱۲)؛ تست فیزیکی میکروفون |
+| ۶ | کامل (هسته) | داشبورد حافظه، بودجهٔ زمانی، Forecast، Leech، Retention، Error→Card، ویرایش کارت در مرور | تمرین‌های گرامری مستقل؛ انتقال کامل Anki |
+| ۷ | کامل (هسته) | Readiness، Progress، Mock History، Band Trend، Writing/Speaking Criteria، Vocab progress، Full-mock record، Plan auto-update، Today integration | Mock کامل به‌صورت یک جلسهٔ پیوسته؛ سناریوی اختصاصی هفتهٔ آخر |
+
+## جزئیات بازبینی
+
+### فاز ۱ — ساده‌سازی
+
+- ناوبری نهایی: Today، Practice، Review، Plan، Progress، Library، Settings.
+- Tasks/Habits/Goals/Focus/History از ناوبری خارج شده‌اند.
+- ساخت خودکار Review Task متوقف شده و داده‌های قدیمی حفظ شده‌اند.
+- انتخاب روش ladder/FSRS از Settings حذف شده؛ مرور روی FSRS است.
+- زبان پیش‌فرض انگلیسی است و فارسی قابل انتخاب است.
+- **باقی‌مانده:** Import/Export آنکی هنوز در صفحهٔ مرور (Review) است؛ بخش Library هنوز فقط اسکلت است. حذف نهایی فایل‌های قدیمی به فاز ۱۳ موکول شده است.
+
+### فاز ۲ — داده و زیرساخت
+
+- مدل‌های normalize/validate برای StudyGoal، Resource، Test/Section/Question، Attempt، Writing/Speaking، Recall، Error، PlanItem، Session و MockSession.
+- Repository مشترک با local fallback برای تست/مرورگر.
+- جدول‌های SQLite جدا از payload اصلی، SCHEMA=2.
+- Attempt بعد از finished تغییرناپذیر است.
+- Assetها در فایل واقعی با محدودیت نوع/حجم ذخیره می‌شوند.
+- پشتیبان کامل دیتابیس و assetها با restore امن و نسخهٔ ایمنی.
+- **باقی‌مانده:** UI جداگانه برای مدیریت کامل پشتیبان‌ها و Import/Export گسترده در فازهای بعدی.
+
+### فاز ۳ — هدف و برنامه
+
+- StudySetup شامل IELTS Academic/General، تاریخ آزمون، Band هدف/فعلی، برآورد چهار مهارت، زمان روزانه و فرمت آزمون.
+- موتور برنامه: فازها، تخصیص هفتگی، Mock Schedule، برنامهٔ روزانه ۱۵/۳۰/۶۰ دقیقه.
+- Today وضعیت آیتم‌ها را در Repository ذخیره می‌کند.
+- **باقی‌مانده:** Diagnostic واقعی به‌صورت یک مجموعه‌آزمون در فاز ۴/کتابخانه؛ فعلاً نمره‌ها خودگزارشی‌اند.
+
+### فاز ۴ — Reading/Listening
+
+- رندر همهٔ انواع سؤال، TestRunner با تایمر، Flag، Next/Previous، AutoSave، Resume.
+- Scoring جدا برای Listening، Reading Academic و General.
+- Review پس از پایان، آمار نوع سؤال، ثبت ErrorEntry.
+- Import JSON آزمون‌ها اضافه شد.
+- **باقی‌مانده:** Import CSV؛ Reader/PDF/EPUB و Highlight به فاز Library موکول است.
+
+### فاز ۵ — Writing/Speaking
+
+- Writing: تایمر، Word Count، Planning، AutoSave، سابقهٔ Draft، مقایسه، Model Answer، چهار معیار، ثبت Error Note.
+- Speaking: Part 1/2/3، Cue Card، تایمر آماده‌سازی/پاسخ، MediaRecorder، Asset، Playback، Re-record، چهار معیار، Transcript/Notes.
+- **باقی‌مانده:** AI/Teacher feedback در فاز ۱۲؛ ضبط واقعی میکروفون در محیط تست jsdom ارزیابی نشده است.
+
+### فاز ۶ — حافظه
+
+- داشبورد حافظه با due/new/learning/review، بودجهٔ ۱۵/۳۰/۶۰، تخمین زمان، Forecast ۷ روزه، Leech، Retention.
+- Error Retry Queue و تبدیل خطا به کارت FSRS در دستهٔ IELTS.
+- Edit Note در حین مرور اضافه شد؛ از Editor موجود استفاده می‌شود.
+- **باقی‌مانده:** تمرین‌های گرامری مستقل؛ انتقال کامل Anki Import/Export؛ گزارش Retention به تفکیک مبحث.
+
+### فاز ۷ — Mock/Progress
+
+- Readiness مبتنی بر شواهد، Band کلی فقط با چهار مهارت، بازه، Confidence، Gap، Missing Skills و Next Action.
+- Progress: Mock History، Band Trend، Question Type Accuracy، Error Breakdown، Weekly Load، Writing/Speaking Criteria، Vocabulary/Memory Progress.
+- Full Mock Record از آخرین Reading/Listening Mock و Writing/Speaking خودارزیابی؛ با به‌روزرسانی خودکار برنامه.
+- Today: نمایش Error Retry و دکمهٔ شروع برای آیتم‌ها.
+- **باقی‌مانده:** Full Mock به‌صورت یک جلسهٔ پیوستهٔ چهارمهارتی در یک نشست؛ برنامهٔ اختصاصی هفتهٔ آخر؛ Mock History فعلی رکورد ترکیبی است نه آزمون زندهٔ پیوسته.
+
+## قابلیت‌هایی که هنوز شروع نشده‌اند
+
+این‌ها خارج از فازهای ۱ تا ۷ اجرایی‌اند و باید در فازهای بعدی انجام شوند:
+
+- Library کامل: PDF/EPUB/لینک، Reader، Highlight، ساخت کارت از Highlight.
+- Active Recall Studio: Free Recall، Teach-Back، Timed Quiz، Interleaving.
+- Import/Export کامل، مهاجرت Anki و UI پشتیبان کامل.
+- Mobile/PWA، همگام‌سازی، یادآور و AI.
+- سخت‌سازی، عملکرد، امنیت نهایی و انتشار.
+
+## نتیجهٔ تست‌ها
+
+- JS: ۲۶ فایل، ۱۷۹ تست موفق
+- Rust: ۹ تست موفق
+- Lint: ۰ خطا
+- Typecheck: موفق
+- Build: موفق

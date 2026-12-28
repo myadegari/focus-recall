@@ -4,12 +4,13 @@ import { PageHeader, Card, Button, Badge, Tabs, TabsList, TabsTrigger } from '..
 import { ieltsRepository } from '../repository'
 import { normalizeEntity, newId } from '../model'
 import { loadSampleContent } from '../samples'
+import { importTestsFromJson, pickJsonText } from '../importExport'
 import TestRunner from './TestRunner'
 import WritingLab from './WritingLab'
 import SpeakingLab from './SpeakingLab'
 
 export default function Practice() {
-  const { tr, nf } = useApp()
+  const { tr, nf, notify } = useApp()
   const [tests, setTests] = useState([])
   const [attempts, setAttempts] = useState([])
   const [run, setRun] = useState(null)
@@ -69,6 +70,27 @@ export default function Practice() {
       await load()
     } catch (e) {
       setError(e?.message || 'Could not import the sample tests')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const importTests = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const text = await pickJsonText()
+      if (!text) return
+      const result = await importTestsFromJson(text)
+      if (!result?.ok) {
+        setError(result?.errors?.join('; ') || tr('importTestsFail'))
+        return
+      }
+      await load()
+      notify(tr('importTestsDone'), String(result.imported))
+    } catch (e) {
+      setError(e?.message || tr('importTestsFail'))
     } finally {
       setBusy(false)
     }
@@ -154,6 +176,9 @@ export default function Practice() {
               <Button variant="ghost" size="sm" disabled={busy} onClick={loadSamples}>{tr('loadSamples')}</Button>
             </div>
           )}
+          <div className="flex justify-end">
+            <Button variant="outline" size="sm" disabled={busy} onClick={importTests}>{tr('importTests')}</Button>
+          </div>
         </div>
       )}
     </div>

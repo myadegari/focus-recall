@@ -4,6 +4,7 @@ import { Card, Button, Badge, Input, Textarea } from '../../ui'
 import { ieltsRepository } from '../repository'
 import { normalizeEntity, newId } from '../model'
 import { loadSampleContent } from '../samples'
+import ErrorNoteForm from './ErrorNoteForm'
 
 const scoreKeys = {
   fluency: 'critFluency',
@@ -295,6 +296,7 @@ export default function SpeakingLab() {
                 <label className="mt-3 block text-[0.75rem] font-medium text-muted-foreground" htmlFor="speaking-notes">{tr('notes')}</label>
                 <Textarea id="speaking-notes" value={notes} onChange={event => setNotes(event.target.value)} className="mt-1.5 min-h-20" />
                 <div className="mt-4"><Button size="sm" onClick={saveReview}>{tr('saveScores')}</Button>{saved && <span className="ms-3 text-[0.75rem] text-success">{tr('scoresSaved')}</span>}</div>
+                <ErrorNoteForm sourceType="speaking" sourceId={active.attempt.id} skill="speaking" />
               </Card>
             )}
           </div>

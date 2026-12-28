@@ -362,6 +362,35 @@ export function normalizeCard(value) {
   })
 }
 
+export function normalizeMockSession(value) {
+  const s = isObj(value) ? value : {}
+  const parts = isObj(s.parts) ? s.parts : {}
+  const part = (key, idKey) => {
+    const source = isObj(parts[key]) ? parts[key] : {}
+    return {
+      ...source,
+      [idKey]: str(source[idKey]),
+      attemptId: str(source.attemptId),
+    }
+  }
+  return keep(s, {
+    id: str(s.id) || newId('mock'),
+    title: str(s.title),
+    status: s.status === 'finished' ? 'finished' : 'in_progress',
+    startedAt: str(s.startedAt) || isoNow(),
+    finishedAt: str(s.finishedAt),
+    parts: {
+      reading: part('reading', 'testId'),
+      listening: part('listening', 'testId'),
+      writing: part('writing', 'promptId'),
+      speaking: part('speaking', 'promptId'),
+    },
+    overallBand: s.overallBand == null ? null : num(s.overallBand, 0),
+    createdAt: str(s.createdAt) || isoNow(),
+    updatedAt: str(s.updatedAt) || isoNow(),
+  })
+}
+
 const NORMALIZERS = {
   studyGoals: normalizeStudyGoal,
   resources: normalizeResource,
@@ -380,6 +409,7 @@ const NORMALIZERS = {
   planItems: normalizePlanItem,
   sessions: normalizeSessionLog,
   cards: normalizeCard,
+  mockSessions: normalizeMockSession,
 }
 
 export const ENTITY_KINDS = Object.keys(NORMALIZERS)
@@ -513,6 +543,10 @@ export function validateEntity(kind, value) {
     case 'cards':
       if (!MEMORY_KINDS.includes(value.kind)) errors.push('card: unknown kind')
       if (!value.front) errors.push('card: front is required')
+      break
+    case 'mockSessions':
+      if (!['in_progress', 'finished'].includes(value.status)) errors.push('mock session: unknown status')
+      if (!isObj(value.parts)) errors.push('mock session: parts must be an object')
       break
     default:
       break

@@ -14,7 +14,7 @@
 - **تمرین:** سه زبانهٔ Tests، Writing و Speaking؛ آزمون‌های Reading/Listening با تایمر و نمره‌دهی، Writing Lab با تایمر/پیش‌نویس/پاسخ نمونه و خودارزیابی، و Speaking Lab با آماده‌سازی/ضبط صدا/پخش/خودارزیابی.
 - **مرور:** داشبورد حافظه با کارت‌های سررسید، بودجهٔ زمانی، کارت‌های مشکل‌دار، پیش‌بینی ۷ روز، صف خطاها و ساخت کارت FSRS از خطاها؛ به‌همراه مرور روزانهٔ فلش‌کارت‌ها.
 - **برنامه:** فازهای مطالعه، سهم هفتگی هر مهارت، تاریخ آزمون‌های آزمایشی و ویرایش هدف.
-- **پیشرفت:** نتیجه‌ها، نقاط قوت و آمادگی IELTS.
+- **پیشرفت:** گزارش آمادگی بر اساس Mockها/خودارزیابی، بند کلی و بازهٔ محتمل، روند Band، تاریخ Mockها، ثبت Mock کامل چهارمهارتی، معیارهای Writing/Speaking، پیشرفت حافظه، دقت نوع سؤال، تفکیک خطاها و بار هفته.
 - **کتابخانه:** محل آزمون‌ها، متن‌ها، PDF/EPUB، صوت و منابع مطالعه.
 - **تنظیمات:** تم روشن و تیره، زبان انگلیسی (پیش‌فرض) و فارسی، شروع خودکار با ویندوز و پشتیبان‌گیری.
 - **داده‌های قدیمی:** تسک‌ها، عادت‌ها، اهداف، کتاب‌ها و یادداشت‌های نسخه‌های قبلی حذف نمی‌شوند؛ از ناوبری جدید پنهان‌اند و در خروجی JSON باقی می‌مانند.
@@ -82,7 +82,7 @@ Desktop app for self-study and IELTS preparation, moving from a productivity too
 - **Practice:** Tests, Writing, and Speaking tabs. Reading/Listening have a timed runner, autosaved attempts, scoring, review, and an error book. Writing has timed drafts, history, model answers, and rubric self-assessment. Speaking has preparation and speaking timers, recording, playback, and rubric self-assessment.
 - **Review:** a memory dashboard with due cards, a time budget, leech cards, a 7-day forecast, an error-retry queue, and error-to-FSRS-card creation, alongside daily flashcard review.
 - **Plan:** study phases, weekly time per skill, mock-test dates, and goal editing.
-- **Progress:** results, strengths, and IELTS readiness.
+- **Progress:** an evidence-based readiness report, overall band and likely range, band trend, mock history, full-mock recording, Writing/Speaking criteria, memory progress, question-type accuracy, error breakdown, and weekly load.
 - **Library:** tests, passages, PDFs/EPUBs, audio, and study resources.
 - **Settings:** light/dark theme, English (default) and Persian, start with Windows, and backups.
 - **Legacy data:** tasks, habits, goals, books, and notes from earlier versions are preserved, hidden from the new navigation, and included in JSON export.

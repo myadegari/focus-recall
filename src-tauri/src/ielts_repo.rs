@@ -32,6 +32,7 @@ pub const KIND_TABLES: &[(&str, &str)] = &[
     ("planItems", "ielts_plan_items"),
     ("sessions", "ielts_sessions"),
     ("cards", "ielts_cards"),
+    ("mockSessions", "ielts_mock_sessions"),
 ];
 
 const ASSET_EXTENSIONS: &[&str] = &[

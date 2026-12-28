@@ -4,6 +4,8 @@ import { PageHeader, Card, Button, Badge, Chip, Checkbox } from '../../ui'
 import { allCounts, dueTotal } from '../../flashcards/store/queue'
 import { useDailyPlan, useStudyGoal } from '../state'
 import { buildStudyPlan, phaseForDate, nextMockDate, sessionTotal } from '../plan'
+import { ieltsRepository } from '../repository'
+import { errorRetryQueue } from '../memory'
 import StudySetup from './StudySetup'
 
 function DueCount({ S }) {
@@ -17,13 +19,20 @@ export default function Today({ goto }) {
   const { goal, loading, error, saveGoal } = useStudyGoal()
   const [setupOpen, setSetupOpen] = useState(false)
   const [minutes, setMinutes] = useState(() => goal?.dailyMinutes || 45)
+  const [errors, setErrors] = useState([])
   useEffect(() => { if (goal?.dailyMinutes) setMinutes(goal.dailyMinutes) }, [goal?.dailyMinutes])
+  useEffect(() => {
+    ieltsRepository.list('errors').then(result => {
+      if (result?.ok) setErrors((result.items || []).map(row => row.data).filter(Boolean))
+    }).catch(() => {})
+  }, [])
 
   const plan = useMemo(() => (goal ? buildStudyPlan(goal, { today: date }) : null), [goal, date])
   const phase = plan ? phaseForDate(plan, date) : null
   const { items, setItemDone, error: itemError } = useDailyPlan(goal, date, minutes)
   const presets = [...new Set([15, 30, 60, goal?.dailyMinutes || 45])].sort((a, b) => a - b)
   const daysLeft = plan?.daysLeft ?? 0
+  const retry = errorRetryQueue(errors, date)
 
   return (
     <div>
@@ -99,6 +108,7 @@ export default function Today({ goto }) {
                     <p className="mt-1 text-[0.75rem] leading-relaxed text-muted-foreground">{tr(item.reasonKey)}</p>
                   </div>
                   <span className="shrink-0 pt-0.5 text-[0.75rem] tabular-nums text-muted-foreground">{nf(item.minutes)} {tr('minShort')}</span>
+                  <Button size="xs" variant="ghost" onClick={() => goto(item.kind === 'review' ? 'review' : 'practice')}>{tr('start')}</Button>
                 </div>
               ))}
             </div>
@@ -116,6 +126,18 @@ export default function Today({ goto }) {
               <Badge>{tr('dueToday')}</Badge>
             </div>
             <p className="mt-3 text-[0.8125rem] leading-relaxed text-muted-foreground">{due ? tr('dueTodaySub') : tr('noDueToday')}</p>
+            <Button variant="outline" className="mt-4" onClick={() => goto('review')}>{tr('review')}</Button>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="eyebrow">{tr('errorRetryQueue')}</p>
+                <b className="mt-2 block text-[2rem] font-semibold leading-none tabular-nums tracking-[-.03em]">{nf(retry.length)}</b>
+              </div>
+              <Badge>{tr('review')}</Badge>
+            </div>
+            <p className="mt-3 text-[0.8125rem] leading-relaxed text-muted-foreground">{retry.length ? tr('retryErrorsHint') : tr('noRetryErrors')}</p>
             <Button variant="outline" className="mt-4" onClick={() => goto('review')}>{tr('review')}</Button>
           </Card>
         </div>

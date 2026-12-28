@@ -12,6 +12,7 @@ import { PauseIcon } from '../../components/icons/pause'
 import { RefreshCcwIcon } from '../../components/icons/refresh-ccw'
 import { t, deckLabel, templateLabel } from './strings'
 import CardView from './CardView'
+import Editor from './Editor'
 import { queueFor, gradeCard, renderForCard, previewCard, setCardFlags, cardPhase, dayStamp, dueMsOf } from '../store/queue.js'
 import { deckName, liveSession } from '../store/model.js'
 import { TtsPlayer } from '../tts/session.js'
@@ -57,6 +58,7 @@ export default function Review({ deckId, onExit }) {
   const [ids, setIds] = useState(() => canResume ? savedIds : freshQueue())
   const [done, setDone] = useState(canResume ? savedSession.done || 0 : 0)
   const [resumeAsk, setResumeAsk] = useState(canResume)
+  const [editNote, setEditNote] = useState(null)
   const [undoStack, setUndoStack] = useState([])
   const [show, setShow] = useState(false)
   const [typed, setTyped] = useState({})
@@ -247,6 +249,9 @@ export default function Review({ deckId, onExit }) {
         <Button variant="outline" size="sm" onClick={() => flag('buried')} title={T('buryHint')}>
           <InboxIcon className="size-3.5" />{T('bury')}
         </Button>
+        <Button variant="outline" size="sm" onClick={() => setEditNote(card.noteId)}>
+          {T('editNote')}
+        </Button>
       </div>
       <p className="mt-2 text-center text-[0.6875rem] leading-relaxed text-muted-foreground">{T('suspendHint')} · {T('buryHint')}</p>
     </div>
@@ -347,6 +352,12 @@ export default function Review({ deckId, onExit }) {
           <Button variant="secondary" size="sm" onClick={startOver} className="px-4">{T('resumeRestart')}</Button>
           <Button size="sm" onClick={() => setResumeAsk(false)} className="px-4">{T('resumeYes')}</Button>
         </div>
+      </Modal>
+      <Modal open={editNote != null} onOpenChange={o => { if (!o) setEditNote(null) }}
+        title={T('editNote')} description={T('addNoteSub')} className="sm:max-w-[920px]"
+        innerClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-6">
+        {editNote != null && <Editor key={editNote} noteId={editNote} deckId={card?.deckId}
+          onClose={() => setEditNote(null)} onSaved={() => { setEditNote(null); setShow(false) }} />}
       </Modal>
     </div>
   )
