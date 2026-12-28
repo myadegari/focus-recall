@@ -79,8 +79,35 @@ export function normalizeResource(value) {
     source: str(r.source),
     license: str(r.license),
     tags: strings(r.tags),
+    content: str(r.content),
+    url: str(r.url),
+    assetId: str(r.assetId),
+    mime: str(r.mime),
+    chapters: rows(r.chapters).map(chapter => ({
+      ...chapter,
+      title: str(chapter.title),
+      text: str(chapter.text),
+    })),
     createdAt: str(r.createdAt) || isoNow(),
     updatedAt: str(r.updatedAt) || isoNow(),
+  })
+}
+
+export function normalizeAnnotation(value) {
+  const a = isObj(value) ? value : {}
+  return keep(a, {
+    id: str(a.id) || newId('ann'),
+    resourceId: str(a.resourceId),
+    text: str(a.text),
+    note: str(a.note),
+    page: a.page == null ? null : int(a.page, 0),
+    chapter: str(a.chapter),
+    para: a.para == null ? null : int(a.para, 0),
+    start: a.start == null ? null : int(a.start, 0),
+    end: a.end == null ? null : int(a.end, 0),
+    cardId: str(a.cardId),
+    createdAt: str(a.createdAt) || isoNow(),
+    updatedAt: str(a.updatedAt) || isoNow(),
   })
 }
 
@@ -394,6 +421,7 @@ export function normalizeMockSession(value) {
 const NORMALIZERS = {
   studyGoals: normalizeStudyGoal,
   resources: normalizeResource,
+  annotations: normalizeAnnotation,
   tests: normalizeTest,
   sections: normalizeSection,
   questions: normalizeQuestion,
@@ -496,6 +524,10 @@ export function validateEntity(kind, value) {
     case 'resources':
       if (!RESOURCE_TYPES.includes(value.type)) errors.push('resource: unknown type')
       if (!value.title) errors.push('resource: title is required')
+      break
+    case 'annotations':
+      if (!value.resourceId) errors.push('annotation: resourceId is required')
+      if (!value.text) errors.push('annotation: text is required')
       break
     case 'sections':
       if (!Array.isArray(value.questions)) errors.push('section: questions must be an array')

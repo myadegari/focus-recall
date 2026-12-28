@@ -17,6 +17,7 @@ use crate::db;
 pub const KIND_TABLES: &[(&str, &str)] = &[
     ("studyGoals", "ielts_study_goals"),
     ("resources", "ielts_resources"),
+    ("annotations", "ielts_annotations"),
     ("tests", "ielts_tests"),
     ("sections", "ielts_sections"),
     ("questions", "ielts_questions"),

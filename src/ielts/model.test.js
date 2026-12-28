@@ -74,4 +74,17 @@ describe('IELTS domain model', () => {
     ]))
     expect(phase0.meta.license).toBe('CC0-1.0')
   })
+
+  it('normalizes reader resources and highlight annotations', () => {
+    const resource = normalizeEntity('resources', {
+      type: 'epub', title: 'Book', content: 'Text', chapters: [{ title: 'One', text: 'Hello' }],
+    })
+    expect(validateEntity('resources', resource)).toMatchObject({ ok: true })
+    expect(resource.chapters[0]).toMatchObject({ title: 'One', text: 'Hello' })
+    const annotation = normalizeEntity('annotations', {
+      resourceId: resource.id, text: 'Hello', note: 'Important', page: 2,
+    })
+    expect(validateEntity('annotations', annotation)).toMatchObject({ ok: true })
+    expect(validateEntity('annotations', { ...annotation, resourceId: '' })).toMatchObject({ ok: false })
+  })
 })
