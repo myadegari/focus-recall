@@ -1,4 +1,4 @@
-import { readingTest, listeningTest, writingPrompts, speakingPrompts } from './fixtures/phase0.js'
+import { readingTest, listeningTest, writingPrompts, speakingPrompts, recallPrompts } from './fixtures/phase0.js'
 import listeningAudioUrl from './fixtures/audio/phase0-listening.wav?url'
 import { normalizeEntity } from './model'
 import { ieltsRepository } from './repository'
@@ -20,6 +20,10 @@ export async function loadSampleContent() {
     const result = await ieltsRepository.put('speakingPrompts', prompt.id, prompt)
     if (!result?.ok) return result || { ok: false, error: 'Could not import a sample speaking prompt' }
   }
+  for (const prompt of recallPrompts.map(prompt => normalizeEntity('recallPrompts', prompt))) {
+    const result = await ieltsRepository.put('recallPrompts', prompt.id, prompt)
+    if (!result?.ok) return result || { ok: false, error: 'Could not import a sample recall prompt' }
+  }
   try {
     if (typeof fetch === 'function') {
       const response = await fetch(listeningAudioUrl)
@@ -36,5 +40,6 @@ export async function loadSampleContent() {
     tests: tests.length,
     writingPrompts: writingPrompts.length,
     speakingPrompts: speakingPrompts.length,
+    recallPrompts: recallPrompts.length,
   }
 }

@@ -8,6 +8,7 @@ import { importTestsFromJson, pickJsonText } from '../importExport'
 import TestRunner from './TestRunner'
 import WritingLab from './WritingLab'
 import SpeakingLab from './SpeakingLab'
+import RecallLab from './RecallLab'
 
 export default function Practice() {
   const { tr, nf, notify } = useApp()
@@ -111,11 +112,13 @@ export default function Practice() {
           <TabsTrigger value="tests">{tr('testsTab')}</TabsTrigger>
           <TabsTrigger value="writing">{tr('skillWriting')}</TabsTrigger>
           <TabsTrigger value="speaking">{tr('skillSpeaking')}</TabsTrigger>
+          <TabsTrigger value="recall">{tr('activeRecall')}</TabsTrigger>
         </TabsList>
       </Tabs>
 
       {tab === 'writing' && <WritingLab />}
       {tab === 'speaking' && <SpeakingLab />}
+      {tab === 'recall' && <RecallLab />}
 
       {tab === 'tests' && inProgress.length > 0 && (
         <Card className="mb-4 p-5">

@@ -11,7 +11,7 @@
 ## امکانات
 
 - **امروز:** هدف مطالعه، شمارش معکوس، فاز فعلی، برنامهٔ روز با طول جلسهٔ ۱۵/۳۰/۶۰ دقیقه و مرورهای سررسید.
-- **تمرین:** سه زبانهٔ Tests، Writing و Speaking؛ آزمون‌های Reading/Listening با تایمر و نمره‌دهی، Writing Lab با تایمر/پیش‌نویس/پاسخ نمونه و خودارزیابی، و Speaking Lab با آماده‌سازی/ضبط صدا/پخش/خودارزیابی.
+- **تمرین:** چهار زبانهٔ Tests، Writing، Speaking و Active Recall؛ آزمون‌های Reading/Listening با تایمر و نمره‌دهی، Writing Lab، Speaking Lab و تمرین‌های بازیابی فعال (پاسخ کوتاه، یادآوری آزاد، توضیح به دیگری، آزمونک زمان‌دار و جلسهٔ ترکیبی).
 - **مرور:** داشبورد حافظه با کارت‌های سررسید، بودجهٔ زمانی، کارت‌های مشکل‌دار، پیش‌بینی ۷ روز، صف خطاها و ساخت کارت FSRS از خطاها؛ به‌همراه مرور روزانهٔ فلش‌کارت‌ها.
 - **برنامه:** فازهای مطالعه، سهم هفتگی هر مهارت، تاریخ آزمون‌های آزمایشی و ویرایش هدف.
 - **پیشرفت:** گزارش آمادگی بر اساس Mockها/خودارزیابی، بند کلی و بازهٔ محتمل، روند Band، تاریخ Mockها، ثبت Mock کامل چهارمهارتی، معیارهای Writing/Speaking، پیشرفت حافظه، دقت نوع سؤال، تفکیک خطاها و بار هفته.
@@ -79,7 +79,7 @@ Desktop app for self-study and IELTS preparation, moving from a productivity too
 ### Features
 
 - **Today:** study goal, countdown, active phase, a daily plan with 15/30/60-minute sessions, and due memory reviews.
-- **Practice:** Tests, Writing, and Speaking tabs. Reading/Listening have a timed runner, autosaved attempts, scoring, review, and an error book. Writing has timed drafts, history, model answers, and rubric self-assessment. Speaking has preparation and speaking timers, recording, playback, and rubric self-assessment.
+- **Practice:** Tests, Writing, Speaking, and Active Recall tabs. Reading/Listening have a timed runner, autosaved attempts, scoring, review, and an error book. Writing has timed drafts, history, model answers, and rubric self-assessment. Speaking has preparation and speaking timers, recording, playback, and rubric self-assessment. Active Recall supports short answers, free recall, teach-back, timed quizzes, and interleaved sessions.
 - **Review:** a memory dashboard with due cards, a time budget, leech cards, a 7-day forecast, an error-retry queue, and error-to-FSRS-card creation, alongside daily flashcard review.
 - **Plan:** study phases, weekly time per skill, mock-test dates, and goal editing.
 - **Progress:** an evidence-based readiness report, overall band and likely range, band trend, mock history, full-mock recording, Writing/Speaking criteria, memory progress, question-type accuracy, error breakdown, and weekly load.
