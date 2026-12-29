@@ -4,7 +4,7 @@
 
 **فارسی** | [English](#english)
 
-اپلیکیشن دسکتاپ برای خودآموزی و آمادگی IELTS؛ در حال حرکت از ابزار بهره‌وری به سیستم یادگیری و مرور فاصله‌دار. این نسخه هستهٔ ناوبری و مرور را بازچینی می‌کند و موتورهای تمرین IELTS در فازهای بعدی اضافه می‌شوند.
+اپلیکیشن دسکتاپ و PWA برای تمرین IELTS، بازیابی فعال و مرور فاصله‌دار؛ با موتورهای محلی گفتار، بازخورد AI اختیاری و همگام‌سازی پوشه‌ای.
 
 ![Focus Recall](logo.png)
 
@@ -47,6 +47,8 @@ npm run verify:pwa # بررسی خروجی PWA بعد از build
 
 نصب‌کنندهٔ آماده در بخش [Releases](../../releases) همین مخزن است.
 
+راهنمای انتشار: [docs/release-checklist.md](docs/release-checklist.md) · تغییرات نسخه‌ها: [CHANGELOG.md](CHANGELOG.md) · اعلان‌های شخص ثالث: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+
 ## داده‌ها
 
 همهٔ داده‌ها روی همین کامپیوتر و در یک فایل SQLite نگه داشته می‌شوند:
@@ -62,8 +64,8 @@ npm run verify:pwa # بررسی خروجی PWA بعد از build
 ورک‌فلو `.github/workflows/release.yml` با هر تگ `v*` یا اجرای دستی از تب Actions، نسخهٔ ویندوز را می‌سازد و فایل `.exe` را به بخش Releases همان تگ اضافه می‌کند:
 
 ```bash
-git tag v0.3.3
-git push origin v0.3.3
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 ## فناوری‌ها
@@ -76,7 +78,7 @@ React 18، Tailwind CSS v4، کامپوننت‌های shadcn/ui، Framer Motion
 
 ## English
 
-Desktop app for self-study and IELTS preparation, moving from a productivity tool to a learning and spaced-repetition system. This version reshapes the navigation and review foundation; the IELTS practice engines arrive in later phases.
+Desktop and PWA app for IELTS practice, active recall and spaced-repetition review, with optional local speech engines, optional AI feedback, and folder-based sync.
 
 ### Features
 
@@ -117,6 +119,8 @@ npm run verify:pwa # check the PWA output after a build
 
 A ready installer is attached to the [Releases](../../releases) page of this repository.
 
+Release guide: [docs/release-checklist.md](docs/release-checklist.md) · Changes: [CHANGELOG.md](CHANGELOG.md) · Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+
 ### Data
 
 All data stays on your computer in one SQLite file:
@@ -132,8 +136,8 @@ On first launch, the app copies the file from the old location (`%APPDATA%\Focus
 The workflow in `.github/workflows/release.yml` runs on any `v*` tag or from the Actions tab. It builds the Windows app and attaches the `.exe` to the release for that tag:
 
 ```bash
-git tag v0.3.3
-git push origin v0.3.3
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 ### Tech stack

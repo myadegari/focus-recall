@@ -1,6 +1,6 @@
 {
   "name": "focus-recall",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "type": "module",
   "description": "Tasks, habits, goals, spaced-repetition reading, flashcards and Pomodoro (React, Tailwind, shadcn/ui, Tauri)",
   "scripts": {

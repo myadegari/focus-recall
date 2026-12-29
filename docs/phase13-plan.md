@@ -11,7 +11,7 @@
 | **13C** | قابلیت اطمینان و داده: Error Boundary، خطای ذخیره‌سازی، Backup/Restore، Migration و تغییرناپذیری | کامل و commit شد |
 | **13D** | عملکرد: Lazy-load صفحه‌ها/تب‌های سنگین، کاهش باندل اولیه، بررسی chunkها | کامل و commit شد |
 | **13E** | دسترس‌پذیری: کیبورد، Screen Reader، فوکوس، RTL و کاهش حرکت | کامل و commit شد |
-| **13F** | پاک‌سازی و انتشار: کدهای منسوخ، مستندات، نسخه/CHANGELOG، Third-party notices، چک‌لیست انتشار | برنامه‌ریزی‌شده |
+| **13F** | پاک‌سازی و انتشار: کدهای منسوخ، مستندات، نسخه/CHANGELOG، Third-party notices، چک‌لیست انتشار | کامل و commit شد |
 | **13G** | اعتبارسنجی نهایی: همهٔ تست‌ها، Rust، PWA، build و جمع‌بندی | برنامه‌ریزی‌شده |
 
 ## 13A — امنیت ۱ (شروع‌شده)
@@ -133,3 +133,30 @@
 - npm run lint: ۰ خطا
 - npm run typecheck: موفق
 - npm run build: موفق
+
+## 13F — پاک‌سازی و انتشار (کامل)
+
+- حذف کدهای منسوخ:
+  - صفحه‌های قدیمی بهره‌وری: AllTasks، Focus، Goals، Habits، History، Reading، Today
+  - زیرصفحه‌های views/history
+  - کامپوننت‌های وابسته: NewTaskDialog، ReturnDialog، ReferencesDialog، TaskPropStrip،
+    GradeButtons، PeriodReview، PriorityMark، Streak، StudyPick
+  - آیکون‌های بدون استفاده: bell-ring، kanban، moon، pencil، skip-forward
+  - داده‌های قدیمی در store و خروجی JSON همچنان حفظ می‌شوند (سازگاری عقب‌رو).
+- نسخه به ۰٫۴٫۰ رسید: package.json، package-lock.json، tauri.conf.json،
+  Cargo.toml، Cargo.lock و مثال‌های tag در README.
+- CHANGELOG.md با خلاصهٔ ۰٫۴٫۰ و محدودیت‌ها اضافه شد.
+- THIRD-PARTY-NOTICES.md برای وابستگی‌های JS/Rust، فونت، آیکون‌ها، Pokka و TinyASR
+  اضافه شد.
+- docs/release-checklist.md با مراحل تست، انتشار، updater، لایسنس و rollback
+  اضافه شد.
+- README به‌روزرسانی شد: معرفی فعلی، لینک CHANGELOG و راهنمای انتشار.
+- یادآوری: لایسنس خود برنامه هنوز انتخاب نشده است و باید قبل از انتشار عمومی
+  مشخص شود.
+
+### نتیجهٔ اعتبارسنجی 13F
+- npm test: ۴۲ فایل، ۲۲۸ تست موفق
+- npm run lint: ۰ خطا، ۲۵ هشدار (قبلاً ۳۲؛ حذف viewهای قدیمی آن‌ها را کم کرد)
+- npm run typecheck: موفق
+- npm run build: موفق
+- cargo test: ۱۴ تست موفق
