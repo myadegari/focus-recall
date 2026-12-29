@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | **13A** | امنیت ۱: سیاست URL برای لینک‌ها و Endpoint هوش مصنوعی، بررسی CSP و Audit وابستگی‌ها | کامل و commit شد |
 | **13B** | امنیت ۲: رازها، API Key، مسیر فایل‌ها، مرز helperها، مرور Capabilities و سند تهدیدها | کامل و commit شد |
-| **13C** | قابلیت اطمینان و داده: Error Boundary، خطای ذخیره‌سازی، Backup/Restore، Migration و تغییرناپذیری | برنامه‌ریزی‌شده |
+| **13C** | قابلیت اطمینان و داده: Error Boundary، خطای ذخیره‌سازی، Backup/Restore، Migration و تغییرناپذیری | کامل و commit شد |
 | **13D** | عملکرد: Lazy-load صفحه‌ها/تب‌های سنگین، کاهش باندل اولیه، بررسی chunkها | برنامه‌ریزی‌شده |
 | **13E** | دسترس‌پذیری: کیبورد، Screen Reader، فوکوس، RTL و کاهش حرکت | برنامه‌ریزی‌شده |
 | **13F** | پاک‌سازی و انتشار: کدهای منسوخ، مستندات، نسخه/CHANGELOG، Third-party notices، چک‌لیست انتشار | برنامه‌ریزی‌شده |
@@ -66,3 +66,20 @@
 ### نتیجهٔ اعتبارسنجی 13B
 - `cargo test speech::`: ۳ تست موفق
 - `cargo test` کامل: ۱۴ تست موفق
+
+## 13C — قابلیت اطمینان و داده (کامل)
+
+- Error Boundary سراسری (AppErrorBoundary) و Error Boundary صفحه‌ای در App:
+  خطای رندر، صفحهٔ سفید ایجاد نمی‌کند و با تغییر صفحه یا Try again بازیابی می‌شود.
+- ذخیره‌سازی IELTS: خطای پر بودن/در دسترس نبودن localStorage دیگر throw نمی‌کند؛
+  همهٔ مسیرهای نوشتن (put/remove/restore/asset/backup) {ok:false} برمی‌گردانند.
+- پشتیبان/بازیابی و Migration: تست‌های موجود Repository و Rust بازبینی شدند
+  (Backup کامل با asset، Restore، migration از v1، تغییرناپذیری Attempt).
+- تست جدید: ErrorBoundary (نمایش fallback و بازیابی با تغییر resetKey)
+- تست جدید: گزارش خطای ذخیره‌سازی به‌جای throw شدن در Repository
+
+### نتیجهٔ اعتبارسنجی 13C
+- npm test: ۴۱ فایل، ۲۲۶ تست موفق
+- npm run lint: ۰ خطا
+- npm run typecheck: موفق
+- npm run build: موفق

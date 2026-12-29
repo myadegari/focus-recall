@@ -15,6 +15,7 @@ import { DirectionProvider } from './components/ui/direction'
 import { Kbd, KbdGroup } from './components/ui/kbd'
 import Sidebar from './components/shell/Sidebar'
 import MobileNav from './components/shell/MobileNav'
+import ErrorBoundary from './components/ErrorBoundary'
 import CommandPalette from './components/shell/CommandPalette'
 import Modal from './components/Modal'
 import UpdateDialog from './components/UpdateDialog'
@@ -164,9 +165,23 @@ export default function App() {
             <main className="min-w-0 flex-1 overflow-y-auto">
                 <div className="mx-auto w-full max-w-[1080px] px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[calc(2.25rem+env(safe-area-inset-top))] md:px-9 md:pt-[calc(2.75rem+env(safe-area-inset-top))]">
                   <div className="relative w-full" data-page-root>
-                    <Swap key={view} className="w-full" still={vt()}>
-                      <View goto={goto} focus={focus} clearFocus={clearFocus} onShortcuts={() => setHelp(true)} onCheckUpdate={checkUpdate} />
-                    </Swap>
+                    <ErrorBoundary
+                      resetKey={view}
+                      fallback={(error, reset) => (
+                        <div role="alert" className="rounded-[16px] border border-border bg-card p-6 shadow-field">
+                          <h2 className="text-[1rem] font-semibold">{tr('pageErrorTitle')}</h2>
+                          <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">{tr('pageErrorBody')}</p>
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <Button size="sm" onClick={reset}>{tr('tryAgain')}</Button>
+                            <Button size="sm" variant="outline" onClick={() => window.location.reload()}>{tr('reload')}</Button>
+                          </div>
+                        </div>
+                      )}
+                    >
+                      <Swap key={view} className="w-full" still={vt()}>
+                        <View goto={goto} focus={focus} clearFocus={clearFocus} onShortcuts={() => setHelp(true)} onCheckUpdate={checkUpdate} />
+                      </Swap>
+                    </ErrorBoundary>
                   </div>
                 </div>
             </main>

@@ -6,5 +6,6 @@ import { AppProvider } from './store'
 import { ToastProvider } from './components/ui/toast'
 import App from './App'
 import { registerServiceWorker } from './lib/pwa'
+import AppErrorBoundary from './components/AppErrorBoundary'
 registerServiceWorker()
-createRoot(document.getElementById('root')).render(<ToastProvider><AppProvider><App /></AppProvider></ToastProvider>)
+createRoot(document.getElementById('root')).render(<ToastProvider><AppProvider><AppErrorBoundary><App /></AppErrorBoundary></AppProvider></ToastProvider>)

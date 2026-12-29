@@ -23,8 +23,15 @@ function readLocal() {
 }
 
 function writeLocal(state) {
-  localStorage.setItem(LOCAL_KEY, JSON.stringify(state))
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(state))
+    return true
+  } catch {
+    return false
+  }
 }
+
+const STORAGE_ERROR = 'could not save: local storage is full or unavailable'
 
 export function bytesToBase64(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input)
@@ -65,7 +72,7 @@ function localPut(kind, id, value) {
     updatedAt: stamp,
   }
   state.entities[kind] = bucket
-  writeLocal(state)
+  if (!writeLocal(state)) return { ok: false, error: STORAGE_ERROR }
   return { ok: true, id, kind }
 }
 
@@ -89,7 +96,7 @@ const localApi = {
     if (!row) return { ok: false, error: 'entity not found' }
     row.deleted = true
     row.updatedAt = now()
-    writeLocal(state)
+    if (!writeLocal(state)) return { ok: false, error: STORAGE_ERROR }
     return { ok: true, id, kind, deleted: true }
   },
   async restore(kind, id) {
@@ -98,7 +105,7 @@ const localApi = {
     if (!row) return { ok: false, error: 'entity not found' }
     row.deleted = false
     row.updatedAt = now()
-    writeLocal(state)
+    if (!writeLocal(state)) return { ok: false, error: STORAGE_ERROR }
     return { ok: true, id, kind, deleted: false }
   },
   async assetImport({ id, name, mime, bytes, meta }) {
@@ -121,7 +128,7 @@ const localApi = {
       updatedAt: stamp,
     }
     state.assets[id] = { asset, data, meta: meta && typeof meta == 'object' ? meta : {} }
-    writeLocal(state)
+    if (!writeLocal(state)) return { ok: false, error: STORAGE_ERROR }
     return { ok: true, asset }
   },
   async assetRead(id) {
@@ -133,7 +140,7 @@ const localApi = {
     const state = readLocal()
     if (!state.assets[id]) return { ok: false, error: 'asset not found' }
     delete state.assets[id]
-    writeLocal(state)
+    if (!writeLocal(state)) return { ok: false, error: STORAGE_ERROR }
     return { ok: true, id, deleted: true }
   },
   async assetList() {
@@ -151,7 +158,7 @@ const localApi = {
       assets: JSON.parse(JSON.stringify(state.assets)),
     }
     state.backups[name] = snapshot
-    writeLocal(state)
+    if (!writeLocal(state)) return { ok: false, error: STORAGE_ERROR }
     return { ok: true, path: `local:${name}`, stamp: name, assets: Object.keys(snapshot.assets).length }
   },
   async listBackups() {
@@ -169,7 +176,7 @@ const localApi = {
     if (!snapshot) return { ok: false, error: 'backup not found' }
     state.entities = JSON.parse(JSON.stringify(snapshot.entities || {}))
     state.assets = JSON.parse(JSON.stringify(snapshot.assets || {}))
-    writeLocal(state)
+    if (!writeLocal(state)) return { ok: false, error: STORAGE_ERROR }
     return { ok: true, restored: snapshot.stamp }
   },
 }

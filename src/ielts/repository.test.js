@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { ieltsRepository, base64ToBytes } from './repository.js'
 
 beforeEach(() => localStorage.clear())
@@ -50,5 +50,16 @@ describe('IELTS repository (localStorage contract)', () => {
     expect(restored.ok).toBe(true)
     expect((await ieltsRepository.list('tests')).items).toHaveLength(1)
     expect(await ieltsRepository.assetRead('a1')).toMatchObject({ ok: true })
+  })
+
+  it('reports a storage write failure instead of throwing', async () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+    try {
+      const result = await ieltsRepository.put('tests', 't1', { id: 't1', title: 'Test' })
+      expect(result).toMatchObject({ ok: false })
+      expect(result.error).toContain('local storage')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
