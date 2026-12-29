@@ -61,4 +61,21 @@ describe('folder sync snapshots', () => {
     const target = fakeRepository()
     await expect(applySyncData({ ielts: { resources: [{ id: 'bad', type: 'text', title: '' }] } }, target)).rejects.toThrow('resources')
   })
+
+  it('does not rewrite a finished attempt during a pull', async () => {
+    const attempt = { id: 'a1', testId: 't1', mode: 'mock', status: 'finished', band: 7 }
+    const written = []
+    const repository = {
+      async get(kind, id) {
+        return kind === 'attempts' && id === 'a1' ? { ok: true, data: attempt } : { ok: true, data: null }
+      },
+      async put(kind, id) {
+        written.push([kind, id])
+        return { ok: true }
+      },
+    }
+    const imported = await applySyncData({ ielts: { attempts: [attempt] } }, repository)
+    expect(imported).toBe(0)
+    expect(written).toEqual([])
+  })
 })

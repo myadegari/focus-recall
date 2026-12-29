@@ -11,7 +11,7 @@
 | **12A3** | اعتبارسنجی PWA و build | `scripts/verify-pwa.mjs`، `package.json`، `dist` | پیاده‌سازی و commit شد |
 | **12B** | موبایل و ناوبری | `MobileNav.jsx`، تغییرات `App.jsx`، `h-dvh`، safe-area، CSS `body`، `phase12b.test.jsx` | بررسی، تکمیل و commit شد |
 | **12C** | یادآور روزانه | `src/lib/reminder.js`، `AppSettings.jsx`، افکت یادآور در `App.jsx`، `reminder` در `cfg`، `phase12.test.jsx` | پیاده‌سازی و commit شد |
-| **12D** | همگام‌سازی با پوشه | `src-tauri/src/sync.rs`، `src/lib/sync.js`، `DataPanel.jsx`، `speech`-مانند bridge در `tauri.js` | پیاده‌سازی‌شده |
+| **12D** | همگام‌سازی با پوشه | `src-tauri/src/sync.rs`، `src/lib/sync.js`، `DataPanel.jsx`، bridge در `tauri.js`، `phase12d.test.jsx` | بررسی، تکمیل و commit شد |
 | **12E** | مستندات و جمع‌بندی | `docs/pwa-and-sync.md`، README، `docs/phase-audit.md`، تستهای نهایی | پیاده‌سازی‌شده |
 
 ## اعتبارسنجی هر قطعه
@@ -64,6 +64,21 @@ npm run verify:pwa
 - تست یکپارچه اضافه شد: با یادآور فعال در ساعت `00:00`، اعلان ساخته می‌شود
   و `lastNotified` برای امروز ذخیره می‌شود.
 - تست‌های `reminder.test.js` حالت‌های زمانی را پوشش می‌دهند.
+
+## نتیجهٔ 12D (بررسی کامل)
+
+- Push قبل از نوشتن، Snapshot موجود در پوشه را می‌خواند. اگر Snapshot وجود
+  داشته باشد، تاریخ آن نمایش داده می‌شود و کاربر باید جایگزینی را تأیید کند
+  (جلوگیری از بازنویسی ناخواستهٔ دادهٔ دستگاه دیگر).
+- دکمه‌های «انتخاب پوشه»، Push و Pull در نسخهٔ مرورگر غیرفعال‌اند و پیام
+  «فقط در نسخهٔ دسکتاپ» نمایش داده می‌شود.
+- در Pull، Attemptهای finished دوباره نوشته نمی‌شوند (چون در کلاینت و Rust
+  تغییرناپذیرند) و بقیهٔ موجودیت‌ها upsert می‌شوند.
+- تست‌های جدید:
+  - UI: Push یک Snapshot با payload و موجودیت‌ها (شامل منبع IELTS) می‌سازد.
+  - UI: پیام عدم دسترسی در مرورگر نمایش داده می‌شود.
+  - lib: Attempt تمام‌شده هنگام Pull نادیده گرفته می‌شود.
+- تست‌های Rust اتمیک‌بودن نوشتن و خطای پوشهٔ ناموجود را پوشش می‌دهند.
 - **12D:** `src/lib/sync.test.js` و تست‌های Rust `sync_write` / `sync_read`
 - **12E:** اجرای کامل `npm test`، `cargo test`، `lint`، `typecheck` و `build`
 

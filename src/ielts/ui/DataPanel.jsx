@@ -5,7 +5,9 @@ import { ieltsRepository } from '../repository'
 import {
   exportContentBundle, importContentBundle, pickJsonText, saveTextFile,
 } from '../importExport'
-import { applySyncData, buildSyncFile, collectSyncData, parseSyncFile } from '../../lib/sync'
+import {
+  applySyncData, buildSyncFile, collectSyncData, parseSyncFile, syncSummary,
+} from '../../lib/sync'
 
 const backupDay = backup => {
   if (!backup?.createdAt) return backup?.stamp || ''
@@ -97,13 +99,26 @@ export default function DataPanel({ goto, onChanged }) {
     if (!syncBridge) { setError(tr('syncDeviceOnly')); return }
     setBusy(true); setError(''); setSyncNote('')
     try {
+      const existing = await syncBridge.read(syncFolder)
+      if (!existing?.ok) { setError(existing?.error || tr('syncReadFailed')); return }
+      if (existing.exists) {
+        const previous = parseSyncFile(existing.text)
+        const when = previous.ok ? previous.summary.createdAt : ''
+        const okay = await ask({
+          title: tr('syncConflict'),
+          body: when ? `${tr('syncCreatedAt')}: ${fd(when.slice(0, 10))}` : '',
+          ok: tr('syncPush'),
+        })
+        if (!okay) return
+      }
       const ielts = await collectSyncData()
       const payload = { ...S, v: Math.max(VERSION, Number.isFinite(+S.v) ? Math.floor(+S.v) : 0) }
-      const text = JSON.stringify(buildSyncFile({ payload, ielts }))
+      const snapshot = buildSyncFile({ payload, ielts })
+      const text = JSON.stringify(snapshot)
       const result = await syncBridge.write(syncFolder, text)
       if (!result?.ok) { setError(result?.error || tr('syncReadFailed')); return }
-      const summary = parseSyncFile(text).summary
-      setSyncNote(`${tr('syncPushDone')} · ${fd(new Date().toISOString().slice(0, 10))} · ${nf(summary.entities)}`)
+      const summary = syncSummary(snapshot)
+      setSyncNote(`${tr('syncPushDone')} · ${fd(snapshot.createdAt.slice(0, 10))} · ${nf(summary.entities)}`)
       notify(tr('syncPushDone'), '')
     } catch (e) { setError(e?.message || tr('syncReadFailed')) }
     finally { setBusy(false) }
@@ -195,9 +210,9 @@ export default function DataPanel({ goto, onChanged }) {
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <Input value={syncFolder} readOnly aria-label={tr('syncFolder')} placeholder="OneDrive\\focus-recall"
             className="h-9 min-w-56 flex-1 text-[0.75rem]" />
-          <Button size="sm" variant="outline" disabled={busy} onClick={pickSyncFolder}>{tr('syncPickFolder')}</Button>
-          <Button size="sm" variant="outline" disabled={busy || !syncFolder} onClick={pushSnapshot}>{tr('syncPush')}</Button>
-          <Button size="sm" variant="outline" disabled={busy || !syncFolder} onClick={pullSnapshot}>{tr('syncPull')}</Button>
+          <Button size="sm" variant="outline" disabled={busy || !syncBridge} onClick={pickSyncFolder}>{tr('syncPickFolder')}</Button>
+          <Button size="sm" variant="outline" disabled={busy || !syncFolder || !syncBridge} onClick={pushSnapshot}>{tr('syncPush')}</Button>
+          <Button size="sm" variant="outline" disabled={busy || !syncFolder || !syncBridge} onClick={pullSnapshot}>{tr('syncPull')}</Button>
         </div>
         {syncNote && <p className="mt-2 text-[0.75rem] text-muted-foreground">{syncNote}</p>}
       </Card>
