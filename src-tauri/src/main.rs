@@ -3,6 +3,7 @@
 mod db;
 mod b64;
 mod ielts_repo;
+mod speech;
 
 use serde_json::{json, Value};
 use tauri::window::{ProgressBarState, ProgressBarStatus};
@@ -467,7 +468,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             theme,
             window_visible,
             focus_bar,
-            open_external
+            open_external,
+            speech::speech_check,
+            speech::speech_pick,
+            speech::speech_import_gz,
+            speech::speech_run_tts,
+            speech::speech_run_asr
         ])
         .run(tauri::generate_context!())
         .expect("error while running Focus Recall");

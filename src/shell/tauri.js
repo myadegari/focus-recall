@@ -62,6 +62,15 @@ if (isTauri) {
       listBackups: () => invoke('ielts_list_backups'),
       restoreBackup: path => invoke('ielts_restore_backup', { path }),
     },
+    // Optional local speech engines. The engines are separate programs and the
+    // user supplies their binaries and model files; these calls only relay data.
+    speech: {
+      check: paths => invoke('speech_check', { paths }).catch(() => ({ ok: false })),
+      pick: kind => invoke('speech_pick', { kind }).catch(() => ''),
+      importGz: path => invoke('speech_import_gz', { path }),
+      runTts: payload => invoke('speech_run_tts', payload),
+      runAsr: payload => invoke('speech_run_asr', payload),
+    },
     // The countdown, once a second: Rust keeps the taskbar progress line in step, so it is
     // right even while the window is minimised.
     focusBar: s => { invoke('focus_bar', s).catch(() => {}) },

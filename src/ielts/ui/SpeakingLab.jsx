@@ -5,6 +5,10 @@ import { ieltsRepository } from '../repository'
 import { normalizeEntity, newId } from '../model'
 import { loadSampleContent } from '../samples'
 import ErrorNoteForm from './ErrorNoteForm'
+import { requestAi, getApiKey, speakingFeedbackMessages } from '../ai'
+import {
+  asrReady, speechConfig, speechSummary, synthesizeSpeech, transcribeAudio, ttsReady,
+} from '../speech'
 
 const scoreKeys = {
   fluency: 'critFluency',
@@ -15,7 +19,7 @@ const scoreKeys = {
 const initialScores = { fluency: 0, lexical: 0, grammar: 0, pronunciation: 0 }
 
 export default function SpeakingLab() {
-  const { tr, nf, fmt } = useApp()
+  const { S, tr, nf, fmt, notify } = useApp()
   const [prompts, setPrompts] = useState([])
   const [attempts, setAttempts] = useState([])
   const [active, setActive] = useState(null)
@@ -31,6 +35,15 @@ export default function SpeakingLab() {
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [showModel, setShowModel] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState('')
+  const [asrBusy, setAsrBusy] = useState(false)
+  const [asrError, setAsrError] = useState('')
+  const [speechInfo, setSpeechInfo] = useState(null)
+  const [ttsBusy, setTtsBusy] = useState(false)
+  const [ttsError, setTtsError] = useState('')
+  const recordedBlobRef = useRef(null)
+  const speechAudioRef = useRef(null)
   const recorderRef = useRef(null)
   const streamRef = useRef(null)
   const chunksRef = useRef([])
@@ -109,6 +122,10 @@ export default function SpeakingLab() {
       setTranscript('')
       setNotes('')
       setAudioUrl('')
+      recordedBlobRef.current = null
+      setSpeechInfo(null)
+      setAsrError('')
+      setTtsError('')
       setSaved(false)
       setShowModel(false)
     } catch (e) {
@@ -165,6 +182,7 @@ export default function SpeakingLab() {
           selfScores: scores, transcript, notes,
         }
         await saveAttempt(nextAttempt, audioAssetId)
+        recordedBlobRef.current = blob
         setAudioUrl(URL.createObjectURL(blob))
         setPhase('review')
       }
@@ -182,9 +200,54 @@ export default function SpeakingLab() {
   }
   stopRecordingRef.current = stopRecording
 
+  const transcribe = async () => {
+    if (asrBusy || !recordedBlobRef.current) return
+    setAsrBusy(true); setAsrError('')
+    try {
+      const result = await transcribeAudio(recordedBlobRef.current, speechConfig(S.cfg.speech))
+      setTranscript(result.text || '')
+      setSpeechInfo(speechSummary(result.words || [], result.durationSec || 0))
+      notify(tr('transcriptFilled'), '')
+    } catch (e) { setAsrError(e?.message || tr('transcribeFailed')) }
+    finally { setAsrBusy(false) }
+  }
+
+  const playWithPokka = async text => {
+    if (ttsBusy || !text) return
+    setTtsBusy(true); setTtsError('')
+    try {
+      const speech = await synthesizeSpeech(text, speechConfig(S.cfg.speech))
+      const audio = speechAudioRef.current || new Audio()
+      speechAudioRef.current = audio
+      audio.src = speech.url
+      audio.onended = () => URL.revokeObjectURL(speech.url)
+      await audio.play()
+    } catch (e) { setTtsError(e?.message || tr('aiFailed')) }
+    finally { setTtsBusy(false) }
+  }
+
   const saveReview = async () => {
     if (!active) return
     await saveAttempt(active.attempt)
+  }
+
+  const getFeedback = async () => {
+    if (!active || aiBusy) return
+    if (!S.cfg.ai?.consent) { setAiError(tr('aiConsentRequired')); return }
+    if (!transcript.trim()) { setAiError(tr('aiTranscriptRequired')); return }
+    setAiBusy(true); setAiError('')
+    try {
+      const feedback = await requestAi(speakingFeedbackMessages({
+        prompt: active.prompt.prompt, transcript, notes, selfScores: scores, lang: S.cfg.lang,
+      }), { cfg: S.cfg.ai, apiKey: getApiKey() })
+      const entry = {
+        id: newId('fb'), kind: 'ai', text: feedback, provider: S.cfg.ai.provider,
+        model: S.cfg.ai.model, createdAt: new Date().toISOString(),
+      }
+      const result = await saveAttempt({ ...active.attempt, feedbackEntries: [...(active.attempt.feedbackEntries || []), entry] })
+      if (!result?.ok) setAiError(result?.error || tr('aiFailed'))
+    } catch (e) { setAiError(e?.message || tr('aiFailed')) }
+    finally { setAiBusy(false) }
   }
 
   const loadSamples = async () => {
@@ -210,6 +273,7 @@ export default function SpeakingLab() {
     const prep = phase === 'prep'
     const recording = phase === 'recording'
     const review = phase === 'review'
+    const aiFeedback = [...(active.attempt.feedbackEntries || [])].reverse().find(entry => entry.kind === 'ai')
     return (
       <div>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -270,8 +334,33 @@ export default function SpeakingLab() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" onClick={() => start(prompt)}>{tr('reRecord')}</Button>
                     {prompt.modelAnswer && <Button size="sm" variant="ghost" onClick={() => setShowModel(value => !value)}>{showModel ? tr('hideModel') : tr('showModel')}</Button>}
+                    {recordedBlobRef.current && asrReady(S.cfg.speech) && (
+                      <Button size="sm" variant="outline" disabled={asrBusy} onClick={transcribe}>
+                        {asrBusy ? tr('transcribing') : tr('transcribeRecording')}
+                      </Button>
+                    )}
                   </div>
+                  {asrError && <p role="alert" className="mt-2 text-[0.75rem] text-destructive">{asrError}</p>}
+                  {speechInfo && (
+                    <div className="mt-3 rounded-[12px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-3">
+                      <p className="eyebrow">{tr('speechStats')}</p>
+                      <div className="mt-2 grid grid-cols-3 gap-2 text-[0.75rem]">
+                        <span><b className="block tabular-nums text-[0.9375rem]">{nf(speechInfo.wordsPerMinute)}</b>{tr('wordsPerMinute')}</span>
+                        <span><b className="block tabular-nums text-[0.9375rem]">{nf(speechInfo.pauseSec)}s</b>{tr('pauseTotal')}</span>
+                        <span><b className="block tabular-nums text-[0.9375rem]">{nf(speechInfo.longestPauseSec)}s</b>{tr('longestPause')}</span>
+                      </div>
+                      <p className="mt-2 text-[0.6875rem] leading-relaxed text-muted-foreground">{tr('speechStatsHint')}</p>
+                    </div>
+                  )}
                   {showModel && prompt.modelAnswer && <p className="mt-3 rounded-[12px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-4 text-[0.875rem] leading-relaxed">{prompt.modelAnswer}</p>}
+                  {showModel && prompt.modelAnswer && ttsReady(S.cfg.speech) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <Button size="sm" variant="outline" disabled={ttsBusy} onClick={() => playWithPokka(prompt.modelAnswer)}>
+                        {ttsBusy ? tr('aiWorking') : tr('playModelPokka')}
+                      </Button>
+                      {ttsError && <span role="alert" className="text-[0.75rem] text-destructive">{ttsError}</span>}
+                    </div>
+                  )}
                 </div>
               )}
               {error && <p role="alert" className="mt-3 text-[0.75rem] text-destructive">{error}</p>}
@@ -297,6 +386,15 @@ export default function SpeakingLab() {
                 <Textarea id="speaking-notes" value={notes} onChange={event => setNotes(event.target.value)} className="mt-1.5 min-h-20" />
                 <div className="mt-4"><Button size="sm" onClick={saveReview}>{tr('saveScores')}</Button>{saved && <span className="ms-3 text-[0.75rem] text-success">{tr('scoresSaved')}</span>}</div>
                 <ErrorNoteForm sourceType="speaking" sourceId={active.attempt.id} skill="speaking" />
+                <div className="mt-4 border-t border-border/60 pt-4">
+                  <p className="eyebrow">{tr('aiFeedback')}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" disabled={aiBusy} onClick={getFeedback}>{aiBusy ? tr('aiWorking') : tr('getAiFeedback')}</Button>
+                  </div>
+                  {aiError && <p role="alert" className="mt-2 text-[0.75rem] text-destructive">{aiError}</p>}
+                  <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('aiFeedbackEstimate')}</p>
+                  {aiFeedback && <p className="mt-3 whitespace-pre-wrap rounded-[12px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-4 text-[0.8125rem] leading-relaxed">{aiFeedback.text}</p>}
+                </div>
               </Card>
             )}
           </div>

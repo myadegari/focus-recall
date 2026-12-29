@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["pokka-tts", "tinyasr-cli"]
+
+# These are optional helper executables. They are deliberately not dependencies
+# of the Tauri app: TinyASR is GPL-3.0-or-later, and keeping it in a separate
+# program means it does not link into Focus Recall itself.

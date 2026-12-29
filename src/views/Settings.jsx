@@ -9,6 +9,8 @@ import { KeyboardIcon } from '../components/icons/keyboard'
 import { DownloadIcon } from '../components/icons/download'
 import { UploadIcon } from '../components/icons/upload'
 import { APP_VERSION, canUpdate } from '../lib/updater'
+import AISettings from '../ielts/ui/AISettings'
+import AudioSettings from '../ielts/ui/AudioSettings'
 
 const Row = ({ children, className }) => <div className={cn('flex min-h-14 items-center gap-3 px-4 py-3', className)}>{children}</div>
 const Title = ({ children, sub }) => (
@@ -109,6 +111,8 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
             </Row>
           </Card>
         </section>
+        <AISettings />
+        <AudioSettings />
         <section>
           <p className={group}>{tr('grpStartup')}</p>
           <Card className="divide-y divide-border/60">

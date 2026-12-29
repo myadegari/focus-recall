@@ -11,12 +11,12 @@
 ## امکانات
 
 - **امروز:** هدف مطالعه، شمارش معکوس، فاز فعلی، برنامهٔ روز با طول جلسهٔ ۱۵/۳۰/۶۰ دقیقه و مرورهای سررسید.
-- **تمرین:** چهار زبانهٔ Tests، Writing، Speaking و Active Recall؛ آزمون‌های Reading/Listening با تایمر و نمره‌دهی، Writing Lab، Speaking Lab و تمرین‌های بازیابی فعال (پاسخ کوتاه، یادآوری آزاد، توضیح به دیگری، آزمونک زمان‌دار و جلسهٔ ترکیبی).
+- **تمرین:** چهار زبانهٔ Tests، Writing، Speaking و Active Recall؛ آزمون‌های Reading/Listening با تایمر و نمره‌دهی، Writing Lab، Speaking Lab (با رونویسی اختیاری TinyASR و پخش پاسخ نمونه با Pokka) و تمرین‌های بازیابی فعال.
 - **مرور:** داشبورد حافظه با کارت‌های سررسید، بودجهٔ زمانی، کارت‌های مشکل‌دار، پیش‌بینی ۷ روز، صف خطاها و ساخت کارت FSRS از خطاها؛ به‌همراه مرور روزانهٔ فلش‌کارت‌ها.
 - **برنامه:** فازهای مطالعه، سهم هفتگی هر مهارت، تاریخ آزمون‌های آزمایشی و ویرایش هدف.
 - **پیشرفت:** گزارش آمادگی بر اساس Mockها/خودارزیابی، بند کلی و بازهٔ محتمل، روند Band، تاریخ Mockها، ثبت Mock کامل چهارمهارتی، معیارهای Writing/Speaking، پیشرفت حافظه، دقت نوع سؤال، تفکیک خطاها و بار هفته.
 - **کتابخانه:** ورود PDF/EPUB/متن/لینک، خواننده (Reader)، هایلایت و یادداشت، ساخت کارت FSRS از روی هایلایت، خروجی/ورودی محتوای JSON، پشتیبان کامل و دسترسی به مهاجرت Anki.
-- **تنظیمات:** تم روشن و تیره، زبان انگلیسی (پیش‌فرض) و فارسی، شروع خودکار با ویندوز و پشتیبان‌گیری.
+- **تنظیمات:** تم روشن و تیره، زبان انگلیسی (پیش‌فرض) و فارسی، شروع خودکار با ویندوز، پشتیبان‌گیری، بازخورد AI اختیاری و موتورهای محلی گفتار (Pokka و TinyASR). جزئیات راه‌اندازی در [docs/speech-engines.md](docs/speech-engines.md).
 - **داده‌های قدیمی:** تسک‌ها، عادت‌ها، اهداف، کتاب‌ها و یادداشت‌های نسخه‌های قبلی حذف نمی‌شوند؛ از ناوبری جدید پنهان‌اند و در خروجی JSON باقی می‌مانند.
 
 ## میان‌برها
@@ -79,12 +79,12 @@ Desktop app for self-study and IELTS preparation, moving from a productivity too
 ### Features
 
 - **Today:** study goal, countdown, active phase, a daily plan with 15/30/60-minute sessions, and due memory reviews.
-- **Practice:** Tests, Writing, Speaking, and Active Recall tabs. Reading/Listening have a timed runner, autosaved attempts, scoring, review, and an error book. Writing has timed drafts, history, model answers, and rubric self-assessment. Speaking has preparation and speaking timers, recording, playback, and rubric self-assessment. Active Recall supports short answers, free recall, teach-back, timed quizzes, and interleaved sessions.
+- **Practice:** Tests, Writing, Speaking, and Active Recall tabs. Reading/Listening have a timed runner, autosaved attempts, scoring, review, and an error book. Writing has timed drafts, history, model answers, and rubric self-assessment. Speaking has preparation and speaking timers, recording, playback, rubric self-assessment, optional local transcription (TinyASR), and optional model-answer playback (Pokka). Active Recall supports short answers, free recall, teach-back, timed quizzes, and interleaved sessions.
 - **Review:** a memory dashboard with due cards, a time budget, leech cards, a 7-day forecast, an error-retry queue, and error-to-FSRS-card creation, alongside daily flashcard review.
 - **Plan:** study phases, weekly time per skill, mock-test dates, and goal editing.
 - **Progress:** an evidence-based readiness report, overall band and likely range, band trend, mock history, full-mock recording, Writing/Speaking criteria, memory progress, question-type accuracy, error breakdown, and weekly load.
 - **Library:** import PDF/EPUB/text/links, a Reader, highlights and notes, highlight-to-FSRS-card creation, content JSON export/import, full backups, and the Anki migration entry point.
-- **Settings:** light/dark theme, English (default) and Persian, start with Windows, and backups.
+- **Settings:** light/dark theme, English (default) and Persian, start with Windows, backups, optional AI feedback, and optional local speech engines (Pokka and TinyASR). Setup is documented in [docs/speech-engines.md](docs/speech-engines.md).
 - **Legacy data:** tasks, habits, goals, books, and notes from earlier versions are preserved, hidden from the new navigation, and included in JSON export.
 
 ### Shortcuts

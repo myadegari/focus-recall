@@ -1,0 +1,13 @@
+[package]
+name = "pokka-tts"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Optional local text-to-speech helper for Focus Recall, using Pokka."
+
+[[bin]]
+name = "pokka-tts"
+path = "src/main.rs"
+
+[dependencies]
+pokka-core = { git = "https://github.com/bgub/pokka.git", tag = "v1.2.0" }

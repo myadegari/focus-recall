@@ -86,7 +86,14 @@ const shape = s => {
   const cfg = { theme: systemTheme(), lang: 'en', sound: true, autostart: false, quick: true, backupAt: '',
     catchCap: DEFAULT_CATCH_CAP, ladder: DEFAULT_LADDER.slice(), reviewMethod: 'fsrs',
     fsrs: { ...DEFAULT_FSRS, weights: null }, firstReviewDelayDays: 1,
-    lastSeen: '', returnAt: '', returnDays: 0, ...sourceCfg }
+    lastSeen: '', returnAt: '', returnDays: 0, ...sourceCfg,
+    ai: { provider: 'free', baseUrl: '', model: 'openai-fast', consent: false, ...(isObj(sourceCfg.ai) ? sourceCfg.ai : {}) },
+    speech: {
+      ttsEngine: 'browser', asrEnabled: false,
+      pokkaHelper: '', pokkaBundle: '', pokkaVoice: 'en-us-f', pokkaBackend: 'cpu', pokkaQ8Flow: false,
+      asrHelper: '', asrModel: '', asrVad: '', asrLang: 'en',
+      ...(isObj(sourceCfg.speech) ? sourceCfg.speech : {}),
+    } }
   const rc = normCfg(cfg)
   cfg.reviewMethod = rc.reviewMethod; cfg.fsrs = rc.fsrs; cfg.ladder = rc.ladder
   cfg.firstReviewDelayDays = rc.firstReviewDelayDays; cfg.catchCap = rc.catchCap

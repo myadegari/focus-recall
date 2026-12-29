@@ -5,6 +5,7 @@ import { ieltsRepository } from '../repository'
 import { normalizeEntity, newId } from '../model'
 import { loadSampleContent } from '../samples'
 import ErrorNoteForm from './ErrorNoteForm'
+import { requestAi, getApiKey, writingFeedbackMessages } from '../ai'
 
 const criteria = ['task', 'coherence', 'lexical', 'grammar']
 const criteriaKeys = {
@@ -19,7 +20,7 @@ const countWords = text => {
 }
 
 export default function WritingLab() {
-  const { tr, nf, fmt } = useApp()
+  const { S, tr, nf, fmt } = useApp()
   const [prompts, setPrompts] = useState([])
   const [attempts, setAttempts] = useState([])
   const [active, setActive] = useState(null)
@@ -35,6 +36,8 @@ export default function WritingLab() {
   const [showModel, setShowModel] = useState(false)
   const [compare, setCompare] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState('')
   const saveTimer = useRef(null)
 
   const load = async () => {
@@ -140,6 +143,24 @@ export default function WritingLab() {
     if (result?.ok) setSaved(true)
   }
 
+  const getFeedback = async () => {
+    if (!active || aiBusy) return
+    if (!S.cfg.ai?.consent) { setAiError(tr('aiConsentRequired')); return }
+    setAiBusy(true); setAiError('')
+    try {
+      const feedback = await requestAi(writingFeedbackMessages({
+        prompt: active.prompt.prompt, text, selfScores: scores, lang: S.cfg.lang,
+      }), { cfg: S.cfg.ai, apiKey: getApiKey() })
+      const entry = {
+        id: newId('fb'), kind: 'ai', text: feedback, provider: S.cfg.ai.provider,
+        model: S.cfg.ai.model, createdAt: new Date().toISOString(),
+      }
+      const result = await persist({ feedbackEntries: [...(active.attempt.feedbackEntries || []), entry] })
+      if (!result?.ok) setAiError(result?.error || tr('aiFailed'))
+    } catch (e) { setAiError(e?.message || tr('aiFailed')) }
+    finally { setAiBusy(false) }
+  }
+
   const loadSamples = async () => {
     if (busy) return
     setBusy(true)
@@ -159,6 +180,7 @@ export default function WritingLab() {
 
   if (active) {
     const prompt = active.prompt
+    const aiFeedback = [...(active.attempt.feedbackEntries || [])].reverse().find(entry => entry.kind === 'ai')
     return (
       <div>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -218,6 +240,15 @@ export default function WritingLab() {
                   {saved && <span className="text-[0.75rem] text-success">{tr('scoresSaved')}</span>}
                 </div>
                 <ErrorNoteForm sourceType="writing" sourceId={active.attempt.id} skill="writing" />
+                <div className="mt-4 border-t border-border/60 pt-4">
+                  <p className="eyebrow">{tr('aiFeedback')}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" disabled={aiBusy} onClick={getFeedback}>{aiBusy ? tr('aiWorking') : tr('getAiFeedback')}</Button>
+                  </div>
+                  {aiError && <p role="alert" className="mt-2 text-[0.75rem] text-destructive">{aiError}</p>}
+                  <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('aiFeedbackEstimate')}</p>
+                  {aiFeedback && <p className="mt-3 whitespace-pre-wrap rounded-[12px] bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] p-4 text-[0.8125rem] leading-relaxed">{aiFeedback.text}</p>}
+                </div>
               </Card>
             )}
           </div>

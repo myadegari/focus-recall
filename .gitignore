@@ -4,6 +4,14 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 
+# Speech engine helpers are built locally; model weights are downloaded by the
+# user and must never enter the repository.
+src-tauri/engines/target/
+*.tzf
+*.tzf.gz
+*.onnx
+*.onnx.gz
+
 # Local tooling state and attachments
 .freebuff/
 .cloud-attachments/
