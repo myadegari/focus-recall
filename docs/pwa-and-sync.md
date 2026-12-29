@@ -72,4 +72,24 @@ OneDrive/Dropbox/Google Drive همگام می‌شود:
 - `src/lib/reminder.test.js`: زمان معتبر، due شدن یک‌بار در روز
 - `src/lib/sync.test.js`: ساخت/خواندن snapshot، رد فایل نامعتبر، اعمال موجودیت‌ها
 - `src/phase12.test.jsx`: وجود کنترل‌های نصب/یادآور در Settings و ذخیرهٔ آن‌ها
+- `src/lib/pwa.test.js`: حالت standalone، رویدادهای آنلاین/آفلاین و جریان نصب
 - Rust: تست `sync_write` / `sync_read` و اتمیک بودن جایگزینی در `src/sync.rs`
+
+## اعتبارسنجی PWA
+
+بعد از build:
+
+```powershell
+npm run build
+npm run verify:pwa
+```
+
+`verify:pwa` وجود و درستی این موارد را بررسی می‌کند:
+
+- متاتگ‌های manifest، `viewport-fit=cover`، `theme-color` و Apple
+- فیلدهای manifest و تطابق ابعاد واقعی PNG با `sizes`
+- وجود `sw.js` و بخش‌های اصلی آن
+
+نتیجه در ۱۲A۳: manifest معتبر، ۳ آیکون، service worker با ۱۸۰۹ بایت، و
+پاسخ‌های ۲۰۰ برای `/`، `/manifest.webmanifest`، `/sw.js` و `/icon-192.png` از
+`vite preview` روی `localhost:4173`.

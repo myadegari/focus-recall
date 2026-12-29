@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | **12A1** | هستهٔ PWA: manifest، آیکون‌ها، متاتگ‌ها، service worker و ثبت آن | `public/manifest.webmanifest`، `public/sw.js`، آیکون‌ها، `src/lib/pwa.js`، `index.html`، `main.jsx` | پیاده‌سازی و commit شد |
 | **12A2** | رابط PWA: دکمهٔ نصب/وضعیت نصب و بنر آفلاین | `AppSettings.jsx`، `App.jsx`، `src/lib/pwa.js`، `src/lib/pwa.test.js` | پیاده‌سازی و commit شد |
-| **12A3** | اعتبارسنجی PWA و build | `dist` و تست‌های مرتبط | در انتظار انجام نهایی |
+| **12A3** | اعتبارسنجی PWA و build | `scripts/verify-pwa.mjs`، `package.json`، `dist` | پیاده‌سازی و commit شد |
 | **12B** | موبایل و ناوبری | `MobileNav.jsx`، تغییرات `App.jsx`، `h-dvh`، safe-area، CSS `body` | پیاده‌سازی‌شده |
 | **12C** | یادآور روزانه | `src/lib/reminder.js`، `AppSettings.jsx`، افکت یادآور در `App.jsx`، `reminder` در `cfg` | پیاده‌سازی‌شده |
 | **12D** | همگام‌سازی با پوشه | `src-tauri/src/sync.rs`، `src/lib/sync.js`، `DataPanel.jsx`، `speech`-مانند bridge در `tauri.js` | پیاده‌سازی‌شده |
@@ -18,7 +18,30 @@
 
 - **12A1:** `npm run build` و وجود `manifest.webmanifest` / `sw.js` / آیکون‌ها در `dist`
 - **12A2:** تست‌های `pwa.test.jsx` (حالت standalone، رویدادهای آنلاین/آفلاین، نصب) و `phase12.test.jsx`؛ دکمهٔ نصب در Settings در نسخهٔ دسکتاپ پنهان است
-- **12A3:** تست نهایی PWA و ثبت خروجی build
+- **12A3:** `npm run build` و `npm run verify:pwa`؛ همچنین سرو محلی با `vite preview` و بررسی پاسخ ۲۰۰ برای `/`، `/manifest.webmanifest`، `/sw.js` و `/icon-192.png`
+
+## نتیجهٔ 12A3
+
+```
+ok: true
+manifest: { name: "Focus Recall", display: "standalone", icons: 3 }
+serviceWorker: { bytes: 1809 }
+headTags: true
+```
+
+سرو محلی روی `http://localhost:4173`:
+
+- `/` → `text/html` ۲۰۰
+- `/manifest.webmanifest` → `application/manifest+json` ۲۰۰
+- `/sw.js` → `text/javascript` ۲۰۰
+- `/icon-192.png` → `image/png` ۲۰۰
+
+از این به بعد بعد از هر تغییر PWA این دو دستور کافی است:
+
+```powershell
+npm run build
+npm run verify:pwa
+```
 - **12B:** تست‌های `app.test.jsx` برای هفت صفحه و ناوبری
 - **12C:** `src/lib/reminder.test.js` و `src/phase12.test.jsx`
 - **12D:** `src/lib/sync.test.js` و تست‌های Rust `sync_write` / `sync_read`
