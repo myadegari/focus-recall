@@ -7,7 +7,7 @@
 | قطعه | دامنه | وضعیت |
 | --- | --- | --- |
 | **13A** | امنیت ۱: سیاست URL برای لینک‌ها و Endpoint هوش مصنوعی، بررسی CSP و Audit وابستگی‌ها | کامل و commit شد |
-| **13B** | امنیت ۲: رازها، API Key، مسیر فایل‌ها، مرز helperها، مرور Capabilities و سند تهدیدها | برنامه‌ریزی‌شده |
+| **13B** | امنیت ۲: رازها، API Key، مسیر فایل‌ها، مرز helperها، مرور Capabilities و سند تهدیدها | کامل و commit شد |
 | **13C** | قابلیت اطمینان و داده: Error Boundary، خطای ذخیره‌سازی، Backup/Restore، Migration و تغییرناپذیری | برنامه‌ریزی‌شده |
 | **13D** | عملکرد: Lazy-load صفحه‌ها/تب‌های سنگین، کاهش باندل اولیه، بررسی chunkها | برنامه‌ریزی‌شده |
 | **13E** | دسترس‌پذیری: کیبورد، Screen Reader، فوکوس، RTL و کاهش حرکت | برنامه‌ریزی‌شده |
@@ -49,3 +49,20 @@
 - CSP مرورگر و Tauri یکسان و بدون تغییر باقی ماند
 
 - `npm audit` کامل: ۰ آسیب‌پذیری
+
+## 13B — امنیت ۲ (کامل)
+
+- مرور `capabilities/default.json`: فقط core، کنترل‌های پنجره، listen و
+  updater/process؛ بدون fs/shell/http/dialog plugin.
+- بررسی Tauri config: `withGlobalTauri` فعال نیست و CSP اعمال می‌شود.
+- بررسی API Key: فقط در `localStorage` با کلید `focus-recall:ai-key`؛ در
+  `cfg`، خروجی JSON، Sync و Backup کامل نیست؛ در Console لاگ نمی‌شود.
+- بررسی لاگ‌ها: `console.log` در کد برنامه وجود ندارد.
+- سخت‌سازی ورود مدل صوتی: فقط `.tzf.gz` و `.onnx.gz` پذیرفته می‌شود؛ نام
+  مقصد از نام فایل مبدأ می‌آید و `.part` اتمیک است.
+- تست Rust جدید: `speech::tests::imports_only_gzipped_tzf_and_onnx_models`.
+- به‌روزرسانی `docs/security.md` با بخش‌های API Key، Capabilities و لاگ‌ها.
+
+### نتیجهٔ اعتبارسنجی 13B
+- `cargo test speech::`: ۳ تست موفق
+- `cargo test` کامل: ۱۴ تست موفق

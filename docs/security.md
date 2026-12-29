@@ -63,6 +63,40 @@ object-src 'none'; base-uri 'none'; form-action 'none'
 - خروجی/خطای helper به ۶۰۰ نویسه محدود و در صورت خطا نمایش داده می‌شود.
 - مدل‌ها از `.gz` باز می‌شوند و در پوشهٔ دادهٔ برنامه (`speech-models`) ذخیره
   می‌شوند.
+- فقط فایل‌های `.tzf.gz` و `.onnx.gz` پذیرفته می‌شوند؛ نام مقصد از آخرین جزء
+  نام فایل مبدأ ساخته می‌شود و امکان نوشتن خارج از پوشه یا با پسوند دلخواه
+  وجود ندارد.
+
+## API Key و رازها
+
+- کلید API فقط در `localStorage` مرورگر/WebView با کلید
+  `focus-recall:ai-key` ذخیره می‌شود و هیچ‌گاه وارد `cfg`، خروجی JSON،
+  Snapshot همگام‌سازی یا Backup کامل نمی‌شود.
+- ورودی کلید از نوع `password` است و در هیچ‌جا `console.log` نمی‌شود
+  (به‌طور کلی در کد برنامه `console.log` وجود ندارد).
+- کلید فقط در هدر `Authorization` درخواست به Provider سفارشی استفاده می‌شود.
+- درخواست بدون رضایت (`ai.consent`) اصلاً ساخته نمی‌شود.
+
+## Tauri: Capabilities و مجوزها
+
+`src-tauri/capabilities/default.json` فقط این‌ها را می‌دهد:
+
+- `core:default`
+- کنترل‌های پنجرهٔ اصلی: drag، minimize، toggle-maximize، is-maximized،
+  set-title، close، destroy
+- `core:event:allow-listen`
+- `updater:default` و `process:default`
+
+هیچ Plugin برای `fs`، `shell`، `http` یا `dialog` مجاز نیست و دستورهای سفارشی
+همه از `main.rs`/`speech.rs`/`sync.rs` می‌آیند. `withGlobalTauri` فعال نیست
+و CSP هم اعمال می‌شود.
+
+## لاگ‌ها و پیام‌های خطا
+
+- کد فرانت‌اند از `console.log` استفاده نمی‌کند؛ خطاها به‌صورت Toast/متن در
+  UI نمایش داده می‌شوند.
+- خطای Helperهای صدا به ۶۰۰ نویسه محدود شده و خطای Provider به ۳۰۰ نویسه.
+- خطاهای Backup/Sync پیام‌های محلی هستند و مسیر مدل/کلید را برنمی‌گردانند.
 
 ## Audit وابستگی‌ها
 
@@ -71,8 +105,7 @@ object-src 'none'; base-uri 'none'; form-action 'none'
 
 ## کارهای باقی‌مانده (13B و بعد)
 
-- مرور Capabilities و مجوزهای Tauri
-- بررسی لاگ‌ها/پیام‌های خطا برای نشت اطلاعات حساس
+- مرور Rust (cargo audit در صورت نصب)
 - Error Boundary و رفتار خطای ذخیره‌سازی
 - تست Backup/Restore و Migration در مقیاس
 - بررسی دسترس‌پذیری و RTL

@@ -112,45 +112,57 @@ pub async fn speech_pick(kind: String) -> String {
 /// Decompress a `.gz` model file into the app's own models folder. TinyASR needs
 /// an uncompressed `.tzf` and an uncompressed `silero_vad.onnx`; this saves the
 /// user from having to unpack them by hand.
+// Only TinyASR's two model types are accepted here, and the destination name
+// comes from the source file's own final component. That keeps this command
+// from writing arbitrary files into the app data folder.
+fn import_gz_file(source: &Path, folder: &Path) -> Result<PathBuf, String> {
+    if !source.is_file() {
+        return Err("file not found".into());
+    }
+    let name = source
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or_else(|| "the file has no name".to_string())?;
+    if !name.to_ascii_lowercase().ends_with(".gz") {
+        return Err("choose a .gz model file".into());
+    }
+    let output_name = &name[..name.len() - 3];
+    let lower = output_name.to_ascii_lowercase();
+    if !(lower.ends_with(".tzf") || lower.ends_with(".onnx")) {
+        return Err("only .tzf.gz or .onnx.gz model files are supported".into());
+    }
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let destination = folder.join(output_name);
+    let temporary = destination.with_file_name(format!("{output_name}.part"));
+    let result = (|| -> Result<(), String> {
+        let input = std::fs::File::open(source).map_err(|e| e.to_string())?;
+        let mut decoder = flate2::read::GzDecoder::new(input);
+        let mut output = std::fs::File::create(&temporary).map_err(|e| e.to_string())?;
+        std::io::copy(&mut decoder, &mut output).map_err(|e| e.to_string())?;
+        output.flush().map_err(|e| e.to_string())?;
+        std::fs::rename(&temporary, &destination).map_err(|e| e.to_string())?;
+        Ok(())
+    })();
+    match result {
+        Ok(()) => Ok(destination),
+        Err(error) => {
+            let _ = std::fs::remove_file(&temporary);
+            Err(error)
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn speech_import_gz(app: tauri::AppHandle, path: String) -> Value {
     tauri::async_runtime::spawn_blocking(move || {
         let source = PathBuf::from(path.trim());
-        if !source.is_file() {
-            return engine_error("file not found".into());
-        }
-        let name = source
-            .file_name()
-            .and_then(|value| value.to_str())
-            .unwrap_or("model.tzf");
-        let output_name = name.strip_suffix(".gz").unwrap_or(name);
         let folder = match app.path().app_data_dir() {
             Ok(dir) => dir.join("speech-models"),
             Err(error) => return engine_error(error.to_string()),
         };
-        if let Err(error) = std::fs::create_dir_all(&folder) {
-            return engine_error(error.to_string());
-        }
-        let destination = folder.join(output_name);
-        let temporary = destination.with_file_name(format!(
-            "{}.part",
-            destination.file_name().and_then(|value| value.to_str()).unwrap_or("model")
-        ));
-        let result = (|| -> Result<(), String> {
-            let input = std::fs::File::open(&source).map_err(|e| e.to_string())?;
-            let mut decoder = flate2::read::GzDecoder::new(input);
-            let mut output = std::fs::File::create(&temporary).map_err(|e| e.to_string())?;
-            std::io::copy(&mut decoder, &mut output).map_err(|e| e.to_string())?;
-            output.flush().map_err(|e| e.to_string())?;
-            std::fs::rename(&temporary, &destination).map_err(|e| e.to_string())?;
-            Ok(())
-        })();
-        match result {
-            Ok(()) => json!({ "ok": true, "path": destination.to_string_lossy() }),
-            Err(error) => {
-                let _ = std::fs::remove_file(&temporary);
-                engine_error(error)
-            }
+        match import_gz_file(&source, &folder) {
+            Ok(destination) => json!({ "ok": true, "path": destination.to_string_lossy() }),
+            Err(error) => engine_error(error),
         }
     })
     .await
@@ -354,5 +366,40 @@ mod tests {
         assert!(!helper.is_file());
         let error = run_tool(Command::new(&helper), Duration::from_millis(10)).unwrap_err();
         assert!(error.contains("could not start the engine"), "{error}");
+    }
+
+    fn write_gz(path: &Path, bytes: &[u8]) {
+        use flate2::write::GzEncoder;
+        use flate2::Compression;
+        use std::io::Write;
+        let file = std::fs::File::create(path).unwrap();
+        let mut encoder = GzEncoder::new(file, Compression::default());
+        encoder.write_all(bytes).unwrap();
+        encoder.finish().unwrap();
+    }
+
+    #[test]
+    fn imports_only_gzipped_tzf_and_onnx_models() {
+        let root = unique_temp("import-test", "dir");
+        std::fs::create_dir_all(&root).unwrap();
+        let folder = root.join("models");
+        let source = root.join("en-fa.tzf.gz");
+        write_gz(&source, b"model-bytes");
+        let imported = import_gz_file(&source, &folder).unwrap();
+        assert_eq!(
+            imported.file_name().and_then(|value| value.to_str()),
+            Some("en-fa.tzf")
+        );
+        assert_eq!(std::fs::read(&imported).unwrap(), b"model-bytes");
+        assert!(!folder.join("en-fa.tzf.part").exists());
+
+        let unsupported = root.join("notes.txt.gz");
+        write_gz(&unsupported, b"notes");
+        assert!(import_gz_file(&unsupported, &folder).is_err());
+        let plain = root.join("model.tzf");
+        std::fs::write(&plain, b"not gzip").unwrap();
+        assert!(import_gz_file(&plain, &folder).is_err());
+        assert!(!folder.join("notes.txt").exists());
+        let _ = std::fs::remove_dir_all(root);
     }
 }
