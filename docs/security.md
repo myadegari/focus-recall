@@ -66,8 +66,8 @@ object-src 'none'; base-uri 'none'; form-action 'none'
 
 ## Audit وابستگی‌ها
 
-- `npm audit --omit=dev` در 13A: **۰ آسیب‌پذیری**.
-- `npm audit` کامل و بررسی Rust در قطعه‌های بعدی ثبت می‌شود.
+- `npm audit` کامل در 13A: **۰ آسیب‌پذیری**.
+- بررسی Rust (`cargo audit` در صورت نصب) در قطعه‌های بعدی ثبت می‌شود.
 
 ## کارهای باقی‌مانده (13B و بعد)
 
