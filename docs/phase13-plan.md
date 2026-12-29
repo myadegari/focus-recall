@@ -12,7 +12,7 @@
 | **13D** | عملکرد: Lazy-load صفحه‌ها/تب‌های سنگین، کاهش باندل اولیه، بررسی chunkها | کامل و commit شد |
 | **13E** | دسترس‌پذیری: کیبورد، Screen Reader، فوکوس، RTL و کاهش حرکت | کامل و commit شد |
 | **13F** | پاک‌سازی و انتشار: کدهای منسوخ، مستندات، نسخه/CHANGELOG، Third-party notices، چک‌لیست انتشار | کامل و commit شد |
-| **13G** | اعتبارسنجی نهایی: همهٔ تست‌ها، Rust، PWA، build و جمع‌بندی | برنامه‌ریزی‌شده |
+| **13G** | اعتبارسنجی نهایی: همهٔ تست‌ها، Rust، PWA، build و جمع‌بندی | کامل و commit شد |
 
 ## 13A — امنیت ۱ (شروع‌شده)
 
@@ -160,3 +160,30 @@
 - npm run typecheck: موفق
 - npm run build: موفق
 - cargo test: ۱۴ تست موفق
+
+## 13G — اعتبارسنجی نهایی (کامل)
+
+- اسکریپت جدید scripts/verify-release.mjs و دستور npm run verify:release:
+  - یکسانی نسخه در package.json، package-lock.json، tauri.conf.json،
+    Cargo.toml و Cargo.lock
+  - وجود بخش نسخه در CHANGELOG و اشارهٔ README به tag و راهنمای انتشار
+  - وجود فایل‌های انتشار، PWA و helperهای صدا
+- README و release checklist به verify:release به‌روزرسانی شدند.
+
+### نتیجهٔ اعتبارسنجی نهایی
+- npm test: ۴۲ فایل، ۲۲۸ تست موفق (پس از یک اجرای موازی که یک تست در آن
+  fail شد؛ اجرای مستقل دوباره کامل پاس شد)
+- npm run lint: ۰ خطا، ۲۵ هشدار
+- npm run typecheck: موفق
+- npm run build: موفق
+- npm run verify:pwa: موفق
+- npm run verify:release: موفق (نسخه ۰٫۴٫۰)
+- cargo test: ۱۴ تست موفق
+- npm audit: ۰ آسیب‌پذیری
+
+### اعتبارسنجی که در این مرحله انجام نشد
+- ساخت نصب‌کنندهٔ ویندوز با npm run dist
+- تست دستی نصب/ارتقا روی ویندوز تازه
+- تست device واقعی PWA روی HTTPS
+- تست کامل مکالمه/ضبط در محیط واقعی
+این موارد در docs/release-checklist.md به‌عنوان مراحل انتشار ثبت شده‌اند.

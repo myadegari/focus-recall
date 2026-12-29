@@ -21,6 +21,7 @@ npm run lint
 npm run typecheck
 npm run build
 npm run verify:pwa
+npm run verify:release
 cargo test --manifest-path src-tauri/Cargo.toml
 npm run dist
 ```

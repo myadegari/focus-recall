@@ -43,6 +43,7 @@ npm run lint    # بررسی ESLint
 npm run typecheck # بررسی نوع‌ها
 npm run build   # ساخت نسخهٔ وب
 npm run verify:pwa # بررسی خروجی PWA بعد از build
+npm run verify:release # بررسی یکسانی نسخه و مستندات انتشار
 ```
 
 نصب‌کنندهٔ آماده در بخش [Releases](../../releases) همین مخزن است.
@@ -115,6 +116,7 @@ npm run lint    # run ESLint
 npm run typecheck # type-check TypeScript files
 npm run build   # build the web bundle
 npm run verify:pwa # check the PWA output after a build
+npm run verify:release # check release versions and documents
 ```
 
 A ready installer is attached to the [Releases](../../releases) page of this repository.
