@@ -51,3 +51,76 @@ export async function pickJsonText() {
     input.click()
   })
 }
+
+export const CONTENT_BUNDLE_KINDS = [
+  'resources', 'tests', 'writingPrompts', 'speakingPrompts', 'recallPrompts', 'annotations',
+]
+
+export async function exportContentBundle(repository = ieltsRepository) {
+  const bundle = {
+    format: 'focus-recall-ielts-content',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+  }
+  for (const kind of CONTENT_BUNDLE_KINDS) {
+    const result = await repository.list(kind)
+    if (!result?.ok) throw new Error(result?.error || `Could not read ${kind}`)
+    bundle[kind] = (result.items || []).map(row => row.data).filter(Boolean)
+  }
+  return bundle
+}
+
+export function parseContentBundle(text) {
+  let parsed
+  try { parsed = JSON.parse(String(text || '')) } catch (e) {
+    return { ok: false, kinds: {}, errors: [`invalid JSON: ${e.message}`] }
+  }
+  if (!parsed || parsed.format !== 'focus-recall-ielts-content' || parsed.version !== 1) {
+    return { ok: false, kinds: {}, errors: ['unsupported content bundle'] }
+  }
+  const kinds = {}
+  const errors = []
+  for (const kind of CONTENT_BUNDLE_KINDS) {
+    const rows = Array.isArray(parsed[kind]) ? parsed[kind] : []
+    const cleaned = []
+    rows.forEach((value, index) => {
+      const normalized = normalizeEntity(kind, value)
+      const check = validateEntity(kind, normalized)
+      if (check.ok) cleaned.push(normalized)
+      else errors.push(`${kind}[${index}]: ${check.errors.join('; ')}`)
+    })
+    kinds[kind] = cleaned
+  }
+  return { ok: errors.length === 0, kinds, errors }
+}
+
+export async function importContentBundle(text, repository = ieltsRepository) {
+  const parsed = parseContentBundle(text)
+  if (!parsed.ok) return { ok: false, imported: 0, errors: parsed.errors }
+  let imported = 0
+  for (const kind of CONTENT_BUNDLE_KINDS) {
+    for (const value of parsed.kinds[kind]) {
+      const result = await repository.put(kind, value.id, value)
+      if (!result?.ok) return { ok: false, imported, errors: [result?.error || `Could not save ${kind}`] }
+      imported += 1
+    }
+  }
+  return { ok: true, imported, errors: [] }
+}
+
+export async function saveTextFile(name, text) {
+  if (typeof window != 'undefined' && window.api?.saveJson) {
+    return window.api.saveJson(name, text)
+  }
+  if (typeof document == 'undefined') return ''
+  const blob = new Blob([text], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = name
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return name
+}

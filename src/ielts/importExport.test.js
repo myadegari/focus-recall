@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { readingTest } from './fixtures/phase0.js'
-import { parseTestJson, importTestsFromJson } from './importExport.js'
+import {
+  parseTestJson, importTestsFromJson, exportContentBundle, parseContentBundle, importContentBundle,
+} from './importExport.js'
 
 describe('Phase 4 test import', () => {
   it('parses a single test or a tests array', () => {
@@ -25,5 +27,23 @@ describe('Phase 4 test import', () => {
 
     const failing = await importTestsFromJson(JSON.stringify(readingTest), { put: async () => ({ ok: false, error: 'disk full' }) })
     expect(failing).toMatchObject({ ok: false, errors: ['disk full'] })
+  })
+
+  it('exports and imports a validated content bundle', async () => {
+    const repository = {
+      list: async kind => ({ ok: true, items: kind === 'tests' ? [{ data: readingTest }] : [] }),
+    }
+    const bundle = await exportContentBundle(repository)
+    expect(bundle.format).toBe('focus-recall-ielts-content')
+    expect(bundle.tests).toHaveLength(1)
+    expect(parseContentBundle(JSON.stringify(bundle))).toMatchObject({ ok: true })
+    expect(parseContentBundle(JSON.stringify({ ...bundle, format: 'wrong' }))).toMatchObject({ ok: false })
+
+    const written = []
+    const imported = await importContentBundle(JSON.stringify(bundle), {
+      put: async (kind, id) => { written.push([kind, id]); return { ok: true } },
+    })
+    expect(imported).toMatchObject({ ok: true, imported: 1 })
+    expect(written[0]).toEqual(['tests', readingTest.id])
   })
 })

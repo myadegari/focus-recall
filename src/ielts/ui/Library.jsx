@@ -7,11 +7,12 @@ import { normalizeEntity, newId } from '../model'
 import { addReviewCard } from '../cards'
 import { pickDocument, parseDocument } from '../reader'
 import { readingTest } from '../fixtures/phase0.js'
+import DataPanel from './DataPanel'
 
 const titleOfFile = name => String(name || 'document').replace(/\.[^.]+$/, '')
 const mimeOf = type => type === 'pdf' ? 'application/pdf' : type === 'epub' ? 'application/epub+zip' : 'text/plain'
 
-export default function Library() {
+export default function Library({ goto }) {
   const { tr, nf, fd, notify, ask, upFc } = useApp()
   const [resources, setResources] = useState([])
   const [annotations, setAnnotations] = useState([])
@@ -306,6 +307,8 @@ export default function Library() {
           </div>
         </div>
       )}
+
+      {!selected && <DataPanel goto={goto} onChanged={load} />}
 
       <Modal open={textOpen} onOpenChange={setTextOpen} title={tr('addText')} className="sm:max-w-2xl" innerClassName="max-h-[85vh] overflow-y-auto">
         <div className="mt-4 space-y-3">

@@ -8,9 +8,9 @@ import {
 
 const now = new Date('2026-12-28T12:00:00')
 
-function fcWithCard() {
+function fcWithCard(at = now) {
   const fc = normalizeFc(null)
-  const note = addReviewCard(fc, { front: 'paraphrase important', back: 'crucial, vital, significant' })
+  const note = addReviewCard(fc, { front: 'paraphrase important', back: 'crucial, vital, significant' }, { now: at })
   return { fc, note }
 }
 
@@ -46,7 +46,7 @@ describe('Phase 6 memory helpers', () => {
   })
 
   it('summarizes due counts, time budget, retention, leech cards and forecast', () => {
-    const { fc } = fcWithCard()
+    const { fc } = fcWithCard(now)
     fc.cards[0].lapses = 4
     fc.reviewLogs = [
       { rating: 1, itemId: fc.cards[0].id },
