@@ -3,12 +3,12 @@ import { cn } from '../../ui'
 
 // Bottom navigation for phones and narrow PWA windows. The desktop keeps the
 // left sidebar; this appears only when the sidebar is hidden.
-export default function MobileNav({ narrow, pages, label, view, goto }) {
+export default function MobileNav({ narrow, pages, label, view, goto, navLabel }) {
   if (!narrow) return null
   const items = [...pages, 'settings']
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border/60 bg-[var(--sidebar)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
-      aria-label="Main">
+      aria-label={navLabel || 'Main'}>
       {items.map(key => {
         const Icon = key === 'settings' ? SettingsIcon : label[key]?.icon
         const active = view === key

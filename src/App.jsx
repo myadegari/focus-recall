@@ -162,7 +162,7 @@ export default function App() {
             {!narrow && <Sidebar compact={false} pages={PAGES} label={label} view={view} goto={goto}
               nf={nf} />}
             <main className="min-w-0 flex-1 overflow-y-auto">
-                <div className="mx-auto w-full max-w-[1080px] px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-9 md:px-9 md:pt-11">
+                <div className="mx-auto w-full max-w-[1080px] px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[calc(2.25rem+env(safe-area-inset-top))] md:px-9 md:pt-[calc(2.75rem+env(safe-area-inset-top))]">
                   <div className="relative w-full" data-page-root>
                     <Swap key={view} className="w-full" still={vt()}>
                       <View goto={goto} focus={focus} clearFocus={clearFocus} onShortcuts={() => setHelp(true)} onCheckUpdate={checkUpdate} />
@@ -176,9 +176,9 @@ export default function App() {
           tr={tr} onRun={it => it.run()} />
         <UpdateDialog update={update} open={updateOpen} onOpenChange={setUpdateOpen}
           onLater={u => up(s => { s.cfg.skipUpd = u.version })} />
-        <MobileNav narrow={narrow} pages={PAGES} label={label} view={view} goto={goto} />
+        <MobileNav narrow={narrow} pages={PAGES} label={label} view={view} goto={goto} navLabel={tr('mainNav')} />
         {!online && (
-          <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4" role="status">
+          <div className={cn('pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4', narrow ? 'bottom-20' : 'bottom-4')} role="status">
             <span className="rounded-full border border-border/70 bg-[var(--surface)] px-4 py-2 text-[0.75rem] text-muted-foreground shadow-field backdrop-blur">
               {tr('offlineBanner')}
             </span>
