@@ -12,7 +12,7 @@
 | **12B** | موبایل و ناوبری | `MobileNav.jsx`، تغییرات `App.jsx`، `h-dvh`، safe-area، CSS `body`، `phase12b.test.jsx` | بررسی، تکمیل و commit شد |
 | **12C** | یادآور روزانه | `src/lib/reminder.js`، `AppSettings.jsx`، افکت یادآور در `App.jsx`، `reminder` در `cfg`، `phase12.test.jsx` | پیاده‌سازی و commit شد |
 | **12D** | همگام‌سازی با پوشه | `src-tauri/src/sync.rs`، `src/lib/sync.js`، `DataPanel.jsx`، bridge در `tauri.js`، `phase12d.test.jsx` | بررسی، تکمیل و commit شد |
-| **12E** | مستندات و جمع‌بندی | `docs/pwa-and-sync.md`، README، `docs/phase-audit.md`، تستهای نهایی | پیاده‌سازی‌شده |
+| **12E** | مستندات و جمع‌بندی | `docs/pwa-and-sync.md`، README، `docs/phase-audit.md`، تستهای نهایی | کامل و commit شد |
 
 ## اعتبارسنجی هر قطعه
 
@@ -91,5 +91,31 @@ npm run verify:pwa
   Full backup استفاده شود.
 - یادآور فقط وقتی برنامه باز یا PWA در حال اجراست کار می‌کند؛ زمان‌بندی
   پس‌زمینهٔ سیستم‌عامل پیاده نشده است.
-- تغییرات فاز ۱۲ هنوز commit نشده‌اند. در نوبت‌های بعدی، هر قطعه را
-  جداگانه commit می‌کنیم (بدون push).
+- همهٔ قطعه‌های فاز ۱۲ جداگانه commit شده‌اند (بدون push).
+
+## نتیجهٔ 12E (جمع‌بندی فاز ۱۲)
+
+اعتبارسنجی نهایی روی همین درخت کاری:
+
+| بررسی | نتیجه |
+| --- | --- |
+| `npm test` | ۳۹ فایل، ۲۲۰ تست موفق |
+| `npm run lint` | ۰ خطا، ۳۲ هشدار موجود |
+| `npm run typecheck` | موفق |
+| `npm run build` | موفق |
+| `npm run verify:pwa` | موفق؛ manifest، ۳ آیکون، service worker و متاتگ‌ها |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | ۱۳ تست موفق |
+
+### جمع وضعیت فاز ۱۲
+
+- 12A1 تا 12A3: PWA، نصب، service worker، اعتبارسنجی — کامل
+- 12B: ناوبری موبایل و safe-area — کامل
+- 12C: یادآور روزانه — کامل
+- 12D: همگام‌سازی پوشه‌ای — کامل
+- 12E: مستندات و اعتبارسنجی نهایی — کامل
+
+### محدودیت‌های شناخته‌شده (برای فازهای بعد)
+
+- یادآور پس‌زمینه وقتی برنامه کاملاً بسته است کار نمی‌کند.
+- Sync دوطرفهٔ خودکار نیست و تعارض‌ها را حل نمی‌کند؛ Push/Pull دستی است.
+- فایل‌های asset (صوت، PDF و...) در Snapshot همگام‌سازی نیستند.
