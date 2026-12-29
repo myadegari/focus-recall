@@ -37,6 +37,10 @@ export default function AppSettings() {
     }
     notify(title, body)
   }
+  const toggleReminder = async value => {
+    setCfg({ enabled: !!value })
+    if (value && typeof Notification != 'undefined' && Notification.permission === 'default') await askPermission()
+  }
   const install = async () => {
     const accepted = await promptInstall()
     if (accepted) { setStandalone(isStandalone()); notify(tr('installDone'), '') }
@@ -66,7 +70,7 @@ export default function AppSettings() {
             <span className="block text-[0.9375rem] font-medium leading-snug">{tr('reminderEnable')}</span>
             <span className="mt-0.5 block text-[0.75rem] leading-relaxed text-muted-foreground">{tr('reminderHint')}</span>
           </span>
-          <Switch checked={!!cfg.enabled} onCheckedChange={value => setCfg({ enabled: !!value })} aria-label={tr('reminderEnable')} />
+          <Switch checked={!!cfg.enabled} onCheckedChange={toggleReminder} aria-label={tr('reminderEnable')} />
         </div>
         <div className="grid gap-4 px-4 py-4 sm:grid-cols-2">
           <div>
