@@ -269,7 +269,7 @@ export default function Review({ deckId, onExit }) {
           <RefreshCcwIcon className="size-3.5" />{T('undo')}
         </Button>
       </div>
-      <Bar value={total ? done / total * 100 : 100} className="mb-4 h-1.5" />
+      <Bar value={total ? done / total * 100 : 100} className="mb-4 h-1.5" label={`${T('review')} ${done}/${total}`} />
 
       {!card ? (
         <Card className="px-6 py-12 text-center">

@@ -10,7 +10,7 @@
 | **13B** | امنیت ۲: رازها، API Key، مسیر فایل‌ها، مرز helperها، مرور Capabilities و سند تهدیدها | کامل و commit شد |
 | **13C** | قابلیت اطمینان و داده: Error Boundary، خطای ذخیره‌سازی، Backup/Restore، Migration و تغییرناپذیری | کامل و commit شد |
 | **13D** | عملکرد: Lazy-load صفحه‌ها/تب‌های سنگین، کاهش باندل اولیه، بررسی chunkها | کامل و commit شد |
-| **13E** | دسترس‌پذیری: کیبورد، Screen Reader، فوکوس، RTL و کاهش حرکت | برنامه‌ریزی‌شده |
+| **13E** | دسترس‌پذیری: کیبورد، Screen Reader، فوکوس، RTL و کاهش حرکت | کامل و commit شد |
 | **13F** | پاک‌سازی و انتشار: کدهای منسوخ، مستندات، نسخه/CHANGELOG، Third-party notices، چک‌لیست انتشار | برنامه‌ریزی‌شده |
 | **13G** | اعتبارسنجی نهایی: همهٔ تست‌ها، Rust، PWA، build و جمع‌بندی | برنامه‌ریزی‌شده |
 
@@ -109,3 +109,27 @@
 - npm run lint: ۰ خطا
 - npm run typecheck: موفق
 - npm run build: موفق و بدون هشدار chunk
+
+## 13E — دسترس‌پذیری (کامل)
+
+- لینک پرش به محتوای اصلی (Skip to main content) با ظاهر شدن در فوکوس.
+- main دارای id="main-content" و tabIndex=-1 است؛ با تغییر صفحه فوکوس به
+  main منتقل می‌شود تا Screen Reader زمینهٔ صفحهٔ جدید را اعلام کند.
+- زبان و جهت اولیهٔ index.html به en/ltr تغییر کرد (هماهنگ با زبان پیش‌فرض)؛
+  store بعد از راه‌اندازی lang/dir واقعی را اعمال می‌کند.
+- Textarea پاسخ Recall برچسب aria-label گرفت.
+- TabsList صفحهٔ Practice برچسب aria-label گرفت.
+- Bar: با label به role=progressbar و aria-valuenow تبدیل می‌شود؛ بدون
+  label از دید Screen Reader پنهان است. Progress بار مرور فلش‌کارت و
+  بهینه‌ساز FSRS برچسب گرفتند.
+- دکمهٔ بستن Dialog از right به end تغییر کرد (سازگار با RTL).
+- دکمه‌های Toast و MobileNav حلقهٔ فوکوس visible گرفتند.
+- بررسی شد که دکمه‌های icon-only دارای aria-label هستند و آیکون‌ها به‌صورت
+  پیش‌فرض aria-hidden هستند.
+- تست جدید phase13e: skip link، انتقال فوکوس به main و برچسب Bar.
+
+### نتیجهٔ اعتبارسنجی 13E
+- npm test: ۴۲ فایل، ۲۲۸ تست موفق
+- npm run lint: ۰ خطا
+- npm run typecheck: موفق
+- npm run build: موفق

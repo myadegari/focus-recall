@@ -176,7 +176,7 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
               <span className="shrink-0 text-[0.75rem] tabular-nums text-muted-foreground">{nf(Math.min(logCount, OPTIMIZE_AT))}/{nf(OPTIMIZE_AT)}</span>
             </Row>
             <div className="px-4 pb-4">
-              <Bar value={Math.min(100, logCount / OPTIMIZE_AT * 100)} className="h-1.5" />
+              <Bar value={Math.min(100, logCount / OPTIMIZE_AT * 100)} className="h-1.5" label={tr('optimizer')} />
               <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">{canOpt ? tr('optReadySub') : tr('optimizerNeed').replace('{n}', nf(OPTIMIZE_AT - logCount)).replace('{c}', nf(logCount))}</p>
               {rc.fsrs.weights && (
                 <p className="mt-2 text-[0.75rem] leading-relaxed text-success">{tr('optSaved')}

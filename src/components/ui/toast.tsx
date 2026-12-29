@@ -68,7 +68,7 @@ export function ToastProvider({ children, max = 3, position = "bottom-start" }: 
           ))}
         </AnimatePresence>
         {items.length > 1 && (
-          <button type="button" onClick={dismissAll} className="pointer-events-auto self-end rounded-md px-2 py-1 text-[0.75rem] text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={dismissAll} className="pointer-events-auto self-end rounded-md px-2 py-1 text-[0.75rem] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
             {en ? `Dismiss all (${items.length})` : `بستن همه (${fa(items.length)})`}
           </button>
         )}
@@ -111,12 +111,12 @@ export function ToastCard({ toast, onClose, className }: { toast: Omit<Toast, "i
         {toast.description && <p className="text-xs text-muted-foreground">{toast.description}</p>}
       </div>
       {toast.action && (
-        <button type="button" onClick={() => { toast.action?.onClick(); onClose?.(); }} className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs transition-colors hover:bg-accent">
+        <button type="button" onClick={() => { toast.action?.onClick(); onClose?.(); }} className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
           {toast.action.label}
         </button>
       )}
       {onClose && (
-        <button type="button" aria-label={en ? "Dismiss" : "بستن"} onClick={onClose} className="-me-1 cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground">
+        <button type="button" aria-label={en ? "Dismiss" : "بستن"} onClick={onClose} className="-me-1 cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
           <XIcon className="size-3.5" />
         </button>
       )}

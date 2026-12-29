@@ -43,11 +43,22 @@ export const Stat = ({ value, label, hint, tone, className }) => (
     {hint && <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground/80">{hint}</span>}
   </div>
 )
-export const Bar = ({ value, tone = 'bg-primary', className }) => (
-  <div className={cn('h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]', className)}>
-    <span className={cn('block h-full rounded-full transition-[width] duration-500', tone)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
-  </div>
-)
+export const Bar = ({ value, tone = 'bg-primary', className, label }) => {
+  const safe = Math.max(0, Math.min(100, Number(value) || 0))
+  return (
+    <div
+      className={cn('h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]', className)}
+      role={label ? 'progressbar' : undefined}
+      aria-valuemin={label ? 0 : undefined}
+      aria-valuemax={label ? 100 : undefined}
+      aria-valuenow={label ? Math.round(safe) : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      <span className={cn('block h-full rounded-full transition-[width] duration-500', tone)} style={{ width: `${safe}%` }} />
+    </div>
+  )
+}
 // One line of a list: a leading mark, a title and a loose end.
 export const Row = ({ children, className, as: Tag = 'div', ...p }) => (
   <Tag className={cn('group/row flex items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-accent/70', className)} {...p}>{children}</Tag>

@@ -180,7 +180,7 @@ export default function RecallLab() {
         </div>
         <Card className="p-5">
           <p className="eyebrow">{tr('response')}</p>
-          <Textarea value={responseText} onChange={event => setResponseText(event.target.value)} disabled={finished}
+          <Textarea value={responseText} onChange={event => setResponseText(event.target.value)} disabled={finished} aria-label={tr('response')}
             className="mt-2 min-h-56 text-[0.9375rem] leading-relaxed" />
           {timedOut && <p className="mt-3 rounded-[10px] bg-warning/10 px-3 py-2 text-[0.75rem] text-warning">{tr('recallTimeUp')}</p>}
           {error && <p role="alert" className="mt-3 text-[0.75rem] text-destructive">{error}</p>}

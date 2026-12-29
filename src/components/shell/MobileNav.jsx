@@ -15,7 +15,7 @@ export default function MobileNav({ narrow, pages, label, view, goto, navLabel }
         return (
           <button key={key} type="button" onClick={() => goto(key)}
             title={label[key]?.text} aria-current={active ? 'page' : undefined}
-            className={cn('flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 pb-1.5 pt-2 text-[0.625rem] leading-tight transition-colors',
+            className={cn('flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[10px] px-1 pb-1.5 pt-2 text-[0.625rem] leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
               active ? 'text-primary' : 'text-muted-foreground')}>
             {Icon && <Icon className="size-[19px] shrink-0" />}
             <span className="max-w-full truncate">{label[key]?.text}</span>

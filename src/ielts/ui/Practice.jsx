@@ -112,7 +112,7 @@ export default function Practice() {
       <PageHeader title={tr('practice')} sub={tr('practiceSub')} />
       {error && <Card className="mb-4 p-4"><p role="alert" className="text-[0.8125rem] text-destructive">{error}</p></Card>}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-4">
+        <TabsList className="mb-4" aria-label={tr('practice')}>
           <TabsTrigger value="tests">{tr('testsTab')}</TabsTrigger>
           <TabsTrigger value="writing">{tr('skillWriting')}</TabsTrigger>
           <TabsTrigger value="speaking">{tr('skillSpeaking')}</TabsTrigger>

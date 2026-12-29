@@ -115,6 +115,14 @@ export default function App() {
     if (p && VIEWS[p]) setView(p)
     setBooted(true) }, [ready, booted])
   const savedPage = useRef(null)
+  const mainRef = useRef(null)
+  const firstView = useRef(true)
+  // On a page change, move keyboard/screen-reader focus to the main landmark.
+  useEffect(() => {
+    if (!booted) return
+    if (firstView.current) { firstView.current = false; return }
+    mainRef.current?.focus({ preventScroll: true })
+  }, [view, booted])
   useEffect(() => { if (!booted || savedPage.current == view) return
     savedPage.current = view
     if (S.ui?.page == view) return
@@ -161,10 +169,14 @@ export default function App() {
       <DirectionProvider dir={dir}>
         {chrome && <TitleBar />}
         <div className={cn('flex h-dvh flex-col overflow-hidden bg-background', chrome && 'pt-[38px]')}>
+          <a href="#main-content"
+            className="sr-only rounded-[10px] bg-card px-3 py-2 text-[0.8125rem] shadow-field focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[70]">
+            {tr('skipToContent')}
+          </a>
           <div className="flex min-h-0 flex-1">
             {!narrow && <Sidebar compact={false} pages={PAGES} label={label} view={view} goto={goto}
               nf={nf} />}
-            <main className="min-w-0 flex-1 overflow-y-auto">
+            <main id="main-content" ref={mainRef} tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto outline-none">
                 <div className="mx-auto w-full max-w-[1080px] px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[calc(2.25rem+env(safe-area-inset-top))] md:px-9 md:pt-[calc(2.75rem+env(safe-area-inset-top))]">
                   <div className="relative w-full" data-page-root>
                     <ErrorBoundary
