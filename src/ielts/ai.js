@@ -1,6 +1,8 @@
 // Provider-neutral AI feedback client. The default free provider needs no
 // account; a user can point at an OpenAI-compatible endpoint with their own key.
 // The API key is kept in local storage, outside the exported app payload.
+import { safeAiBaseUrl } from '../lib/security'
+
 export const AI_DEFAULTS = { provider: 'free', baseUrl: '', model: 'openai-fast', consent: false }
 export const AI_KEY = 'focus-recall:ai-key'
 export const FREE_ENDPOINT = 'https://text.pollinations.ai/openai'
@@ -24,8 +26,10 @@ export function setApiKey(value) {
 export function aiEndpoint(config) {
   const cfg = aiConfig(config)
   if (cfg.provider !== 'custom') return FREE_ENDPOINT
-  const base = String(cfg.baseUrl || '').trim().replace(/\/+$/, '')
-  if (!base) throw new Error('Set an AI base URL first')
+  const raw = String(cfg.baseUrl || '').trim().replace(/\/+$/, '')
+  if (!raw) throw new Error('Set an HTTPS AI base URL first')
+  if (!safeAiBaseUrl(raw)) throw new Error('the AI base URL must use HTTPS (or localhost)')
+  const base = raw
   if (/\/chat\/completions$/.test(base)) return base
   return `${base}/chat/completions`
 }

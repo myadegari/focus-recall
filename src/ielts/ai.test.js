@@ -22,6 +22,13 @@ describe('Phase 11 AI feedback client', () => {
     expect(getApiKey()).toBe('')
   })
 
+  it('refuses insecure custom endpoints so a key is not sent in clear text', () => {
+    expect(() => aiEndpoint({ provider: 'custom', baseUrl: 'http://example.com/v1' }))
+      .toThrow('must use HTTPS')
+    expect(aiEndpoint({ provider: 'custom', baseUrl: 'http://localhost:11434/v1' }))
+      .toBe('http://localhost:11434/v1/chat/completions')
+  })
+
   it('requires consent and sends an OpenAI-compatible request', async () => {
     const cfg = { provider: 'free', consent: false }
     await expect(requestAi([{ role: 'user', content: 'Hi' }], { cfg, fetchImpl: async () => ({ ok: true }) }))

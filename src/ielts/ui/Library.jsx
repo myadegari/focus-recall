@@ -8,6 +8,7 @@ import { addReviewCard } from '../cards'
 import { pickDocument, parseDocument } from '../reader'
 import { readingTest } from '../fixtures/phase0.js'
 import DataPanel from './DataPanel'
+import { safeHttpUrl } from '../../lib/security'
 
 const titleOfFile = name => String(name || 'document').replace(/\.[^.]+$/, '')
 const mimeOf = type => type === 'pdf' ? 'application/pdf' : type === 'epub' ? 'application/epub+zip' : 'text/plain'
@@ -94,11 +95,13 @@ export default function Library({ goto }) {
 
   const addLink = async () => {
     if (busy || !newUrl.trim()) return
+    const safe = safeHttpUrl(newUrl)
+    if (!safe) { setError(tr('invalidUrl')); return }
     setBusy(true)
     setError('')
     try {
       const resource = normalizeEntity('resources', {
-        id: newId('res'), type: 'link', title: newTitle.trim() || newUrl.trim(), url: newUrl.trim(),
+        id: newId('res'), type: 'link', title: newTitle.trim() || safe.toString(), url: safe.toString(),
       })
       const result = await ieltsRepository.put('resources', resource.id, resource)
       if (!result?.ok) { setError(result?.error || tr('documentError')); return }
@@ -165,8 +168,10 @@ export default function Library({ goto }) {
   }
 
   const openLink = url => {
-    if (window.api?.openExternal) window.api.openExternal(url)
-    else if (typeof window != 'undefined') window.open(url, '_blank', 'noopener,noreferrer')
+    const safe = safeHttpUrl(url)
+    if (!safe) return
+    if (window.api?.openExternal) window.api.openExternal(safe.toString())
+    else if (typeof window != 'undefined') window.open(safe.toString(), '_blank', 'noopener,noreferrer')
   }
 
   const removeResource = async resource => {
