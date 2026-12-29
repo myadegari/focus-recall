@@ -17,6 +17,7 @@
 - **پیشرفت:** گزارش آمادگی بر اساس Mockها/خودارزیابی، بند کلی و بازهٔ محتمل، روند Band، تاریخ Mockها، ثبت Mock کامل چهارمهارتی، معیارهای Writing/Speaking، پیشرفت حافظه، دقت نوع سؤال، تفکیک خطاها و بار هفته.
 - **کتابخانه:** ورود PDF/EPUB/متن/لینک، خواننده (Reader)، هایلایت و یادداشت، ساخت کارت FSRS از روی هایلایت، خروجی/ورودی محتوای JSON، پشتیبان کامل و دسترسی به مهاجرت Anki.
 - **تنظیمات:** تم روشن و تیره، زبان انگلیسی (پیش‌فرض) و فارسی، شروع خودکار با ویندوز، پشتیبان‌گیری، بازخورد AI اختیاری و موتورهای محلی گفتار (Pokka و TinyASR). جزئیات راه‌اندازی در [docs/speech-engines.md](docs/speech-engines.md).
+- **PWA و موبایل:** نسخهٔ وب قابل نصب با manifest و سرویس‌ورکر آفلاین، ناوبری پایین صفحه در حالت باریک، یادآور روزانه، و همگام‌سازی دستی با پوشهٔ درایو ابری. راهنما در [docs/pwa-and-sync.md](docs/pwa-and-sync.md).
 - **داده‌های قدیمی:** تسک‌ها، عادت‌ها، اهداف، کتاب‌ها و یادداشت‌های نسخه‌های قبلی حذف نمی‌شوند؛ از ناوبری جدید پنهان‌اند و در خروجی JSON باقی می‌مانند.
 
 ## میان‌برها
@@ -85,6 +86,7 @@ Desktop app for self-study and IELTS preparation, moving from a productivity too
 - **Progress:** an evidence-based readiness report, overall band and likely range, band trend, mock history, full-mock recording, Writing/Speaking criteria, memory progress, question-type accuracy, error breakdown, and weekly load.
 - **Library:** import PDF/EPUB/text/links, a Reader, highlights and notes, highlight-to-FSRS-card creation, content JSON export/import, full backups, and the Anki migration entry point.
 - **Settings:** light/dark theme, English (default) and Persian, start with Windows, backups, optional AI feedback, and optional local speech engines (Pokka and TinyASR). Setup is documented in [docs/speech-engines.md](docs/speech-engines.md).
+- **PWA and mobile:** installable web build with an offline service worker, bottom navigation on narrow screens, a daily reminder, and manual folder-based sync through a cloud-drive folder. See [docs/pwa-and-sync.md](docs/pwa-and-sync.md).
 - **Legacy data:** tasks, habits, goals, books, and notes from earlier versions are preserved, hidden from the new navigation, and included in JSON export.
 
 ### Shortcuts

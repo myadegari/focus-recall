@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useApp, today } from '../../store'
-import { Card, Button } from '../../ui'
+import { useApp, today, VERSION } from '../../store'
+import { Card, Button, Input } from '../../ui'
 import { ieltsRepository } from '../repository'
 import {
   exportContentBundle, importContentBundle, pickJsonText, saveTextFile,
 } from '../importExport'
+import { applySyncData, buildSyncFile, collectSyncData, parseSyncFile } from '../../lib/sync'
 
 const backupDay = backup => {
   if (!backup?.createdAt) return backup?.stamp || ''
@@ -13,11 +14,14 @@ const backupDay = backup => {
 }
 
 export default function DataPanel({ goto, onChanged }) {
-  const { tr, nf, fd, notify, ask } = useApp()
+  const { S, up, tr, nf, fd, notify, ask, applyImport } = useApp()
   const [backups, setBackups] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [syncNote, setSyncNote] = useState('')
+  const syncFolder = S.cfg.syncFolder || ''
+  const syncBridge = typeof window != 'undefined' ? window.api?.sync : null
 
   const loadBackups = async () => {
     setLoading(true)
@@ -82,6 +86,63 @@ export default function DataPanel({ goto, onChanged }) {
     finally { setBusy(false) }
   }
 
+  const pickSyncFolder = async () => {
+    const picked = await syncBridge?.pickFolder?.()
+    if (picked) { up(s => { s.cfg.syncFolder = picked }); setSyncNote('') }
+  }
+
+  const pushSnapshot = async () => {
+    if (busy) return
+    if (!syncFolder) { setError(tr('syncFolderMissing')); return }
+    if (!syncBridge) { setError(tr('syncDeviceOnly')); return }
+    setBusy(true); setError(''); setSyncNote('')
+    try {
+      const ielts = await collectSyncData()
+      const payload = { ...S, v: Math.max(VERSION, Number.isFinite(+S.v) ? Math.floor(+S.v) : 0) }
+      const text = JSON.stringify(buildSyncFile({ payload, ielts }))
+      const result = await syncBridge.write(syncFolder, text)
+      if (!result?.ok) { setError(result?.error || tr('syncReadFailed')); return }
+      const summary = parseSyncFile(text).summary
+      setSyncNote(`${tr('syncPushDone')} · ${fd(new Date().toISOString().slice(0, 10))} · ${nf(summary.entities)}`)
+      notify(tr('syncPushDone'), '')
+    } catch (e) { setError(e?.message || tr('syncReadFailed')) }
+    finally { setBusy(false) }
+  }
+
+  const pullSnapshot = async () => {
+    if (busy) return
+    if (!syncFolder) { setError(tr('syncFolderMissing')); return }
+    if (!syncBridge) { setError(tr('syncDeviceOnly')); return }
+    setBusy(true); setError(''); setSyncNote('')
+    try {
+      const result = await syncBridge.read(syncFolder)
+      if (!result?.ok) { setError(result?.error || tr('syncReadFailed')); return }
+      if (!result.exists) { setError(tr('syncNoSnapshot')); return }
+      const parsed = parseSyncFile(result.text)
+      if (!parsed.ok) { setError(tr('syncInvalid')); return }
+      const { summary, snapshot } = parsed
+      const okay = await ask({
+        title: tr('syncPullConfirm'),
+        body: `${tr('syncPullBody')}\n\n${tr('syncCreatedAt')}: ${fd(String(summary.createdAt).slice(0, 10))} · ${tr('syncSummary')}: ${nf(summary.entities)}`,
+        ok: tr('syncPull'),
+      })
+      if (!okay) return
+      const safety = await ieltsRepository.backupAll(today())
+      if (!safety?.ok) { setError(safety?.error || 'Could not create a safety backup'); return }
+      // Keep this device's sync folder; it is a local path, not portable data.
+      const payload = { ...snapshot.payload, cfg: { ...(snapshot.payload.cfg || {}), syncFolder } }
+      if (!await applyImport(payload, { askFirst: false })) return
+      const imported = await applySyncData(snapshot)
+      notify(tr('syncPullDone'), String(imported))
+      setSyncNote(`${tr('syncPullDone')} · ${nf(imported)}`)
+      onChanged?.()
+      if (typeof window != 'undefined' && typeof window.location?.reload == 'function') {
+        setTimeout(() => window.location.reload(), 500)
+      }
+    } catch (e) { setError(e?.message || tr('syncReadFailed')) }
+    finally { setBusy(false) }
+  }
+
   return (
     <div className="mt-8 space-y-4">
       <div>
@@ -127,6 +188,19 @@ export default function DataPanel({ goto, onChanged }) {
           </div>
         </Card>
       </div>
+      <Card className="p-5">
+        <p className="eyebrow">{tr('syncFolder')}</p>
+        <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">{tr('syncFolderSub')}</p>
+        {!syncBridge && <p className="mt-2 text-[0.75rem] text-destructive">{tr('syncDeviceOnly')}</p>}
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <Input value={syncFolder} readOnly aria-label={tr('syncFolder')} placeholder="OneDrive\\focus-recall"
+            className="h-9 min-w-56 flex-1 text-[0.75rem]" />
+          <Button size="sm" variant="outline" disabled={busy} onClick={pickSyncFolder}>{tr('syncPickFolder')}</Button>
+          <Button size="sm" variant="outline" disabled={busy || !syncFolder} onClick={pushSnapshot}>{tr('syncPush')}</Button>
+          <Button size="sm" variant="outline" disabled={busy || !syncFolder} onClick={pullSnapshot}>{tr('syncPull')}</Button>
+        </div>
+        {syncNote && <p className="mt-2 text-[0.75rem] text-muted-foreground">{syncNote}</p>}
+      </Card>
     </div>
   )
 }

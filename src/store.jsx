@@ -93,7 +93,9 @@ const shape = s => {
       pokkaHelper: '', pokkaBundle: '', pokkaVoice: 'en-us-f', pokkaBackend: 'cpu', pokkaQ8Flow: false,
       asrHelper: '', asrModel: '', asrVad: '', asrLang: 'en',
       ...(isObj(sourceCfg.speech) ? sourceCfg.speech : {}),
-    } }
+    },
+    reminder: { enabled: false, time: '19:00', lastNotified: '', ...(isObj(sourceCfg.reminder) ? sourceCfg.reminder : {}) },
+    syncFolder: typeof sourceCfg.syncFolder == 'string' ? sourceCfg.syncFolder : '' }
   const rc = normCfg(cfg)
   cfg.reviewMethod = rc.reviewMethod; cfg.fsrs = rc.fsrs; cfg.ladder = rc.ladder
   cfg.firstReviewDelayDays = rc.firstReviewDelayDays; cfg.catchCap = rc.catchCap
@@ -279,21 +281,24 @@ export function AppProvider({ children }) {
         a.href = url; a.download = 'focus-recall-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000) }
       notify(tr('exportDone'), tr('exportSub')); return true
     } catch { warn(tr('exportFail'), tr('exportFailSub')); return false } }
-  const importData = async () => { let raw
-    try { raw = window.api?.openJson ? await window.api.openJson() : await pickFile() } catch { raw = '' }
-    if (!raw) return false
+  const applyImport = async (s, { askFirst = true } = {}) => {
     if (lockedRef.current) { warn(tr('newer'), tr('newerSub')); return false }
-    const s = parse(raw)
     if (!s || !validImport(s)) { warn(tr('importFail'), tr('importFailSub')); return false }
     if (+s.v > VERSION) { warn(tr('newer'), tr('newerSub')); return false }
-    if (!await ask({ title: tr('importJson'), body: tr('importConfirm'), ok: tr('importJson') })) return false
+    if (askFirst && !await ask({ title: tr('importJson'), body: tr('importConfirm'), ok: tr('importJson') })) return false
     if (!await flush()) { warn(tr('saveFailed'), tr('saveFailedSub')); return false }
     if (!await snapshotBackup()) { warn(tr('saveFailed'), tr('saveFailedSub')); return false }
     const n = shape(s); n.cfg.backupAt = today()
     if (!await commit(n, true)) return false
     syncNow()
     if (!await flush()) return false
-    notify(tr('importDone'), tr('importDoneSub')); return true }
+    return true }
+  const importData = async () => { let raw
+    try { raw = window.api?.openJson ? await window.api.openJson() : await pickFile() } catch { raw = '' }
+    if (!raw) return false
+    const ok = await applyImport(parse(raw))
+    if (ok) notify(tr('importDone'), tr('importDoneSub'))
+    return ok }
   const up = (fn, now = false) => { const n = structuredClone(sref.current); fn(n); return commit(n, now) }
   // Flashcards live in the same payload: replace the whole `fc` after an import, or
   // edit it in place. A flashed import commits once, so a failure writes nothing.
@@ -508,5 +513,5 @@ export function AppProvider({ children }) {
         </button>
       </div>
     </div>)
-  return <Ctx.Provider value={{ S, up, P, tr, nf, fd, fmt, ttl, num: parseNum, fa: S.cfg.lang == 'fa', ready, day, syncNow, notify, setMode, toggle, next, setDur, setTask, dur, setStatus, setTag, setQuad, toggleStage, gradeReview, returnInfo, setReturnSpread, dismissReturn, exportData, importData, setPageName, restoreBackup, quickAdd, dailyBackup, setFc, upFc, ask, confirmAsk, answerConfirm }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ S, up, P, tr, nf, fd, fmt, ttl, num: parseNum, fa: S.cfg.lang == 'fa', ready, day, syncNow, notify, setMode, toggle, next, setDur, setTask, dur, setStatus, setTag, setQuad, toggleStage, gradeReview, returnInfo, setReturnSpread, dismissReturn, exportData, importData, applyImport, setPageName, restoreBackup, quickAdd, dailyBackup, setFc, upFc, ask, confirmAsk, answerConfirm }}>{children}</Ctx.Provider>
 }

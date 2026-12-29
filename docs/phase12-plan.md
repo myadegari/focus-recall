@@ -1,0 +1,37 @@
+# تقسیم فاز ۱۲ به قطعه‌های کوچک
+
+برای جلوگیری از خطای سقف درخواست مدل و کوچک‌تر شدن دامنهٔ هر تغییر، فاز ۱۲
+به پنج قطعهٔ مستقل شکسته شد. هر قطعه باید جداگانه تست شود و در صورت تأیید،
+جداگانه commit شود.
+
+| قطعه | دامنه | فایل‌های اصلی | وضعیت |
+| --- | --- | --- | --- |
+| **12A1** | هستهٔ PWA: manifest، آیکون‌ها، متاتگ‌ها، service worker و ثبت آن | `public/manifest.webmanifest`، `public/sw.js`، آیکون‌ها، `src/lib/pwa.js`، `index.html`، `main.jsx` | پیاده‌سازی و commit شد |
+| **12A2** | رابط PWA: دکمهٔ نصب/وضعیت نصب و بنر آفلاین | `AppSettings.jsx`، `App.jsx`، `src/lib/pwa.js` | پیاده‌سازی‌شده، در انتظار commit |
+| **12A3** | اعتبارسنجی PWA و build | `dist` و تست‌های مرتبط | در انتظار انجام نهایی |
+| **12B** | موبایل و ناوبری | `MobileNav.jsx`، تغییرات `App.jsx`، `h-dvh`، safe-area، CSS `body` | پیاده‌سازی‌شده |
+| **12C** | یادآور روزانه | `src/lib/reminder.js`، `AppSettings.jsx`، افکت یادآور در `App.jsx`، `reminder` در `cfg` | پیاده‌سازی‌شده |
+| **12D** | همگام‌سازی با پوشه | `src-tauri/src/sync.rs`، `src/lib/sync.js`، `DataPanel.jsx`، `speech`-مانند bridge در `tauri.js` | پیاده‌سازی‌شده |
+| **12E** | مستندات و جمع‌بندی | `docs/pwa-and-sync.md`، README، `docs/phase-audit.md`، تستهای نهایی | پیاده‌سازی‌شده |
+
+## اعتبارسنجی هر قطعه
+
+- **12A1:** `npm run build` و وجود `manifest.webmanifest` / `sw.js` / آیکون‌ها در `dist`
+- **12A2:** نمایش دکمهٔ نصب در Settings و بنر آفلاین در وضعیت offline
+- **12A3:** تست نهایی PWA و ثبت خروجی build
+- **12B:** تست‌های `app.test.jsx` برای هفت صفحه و ناوبری
+- **12C:** `src/lib/reminder.test.js` و `src/phase12.test.jsx`
+- **12D:** `src/lib/sync.test.js` و تست‌های Rust `sync_write` / `sync_read`
+- **12E:** اجرای کامل `npm test`، `cargo test`، `lint`، `typecheck` و `build`
+
+## نکته‌های مهم برای ادامه
+
+- در تست `sync`، Attemptهای تمام‌شده هنگام Pull دوباره نوشته نمی‌شوند؛ این
+  مورد در `applySyncData` هندل شده است تا Pull دوباره روی آیتم‌های
+  تغییرناپذیر خطا ندهد.
+- محتوای `sync` شامل assetهای صوتی/سندی نیست؛ برای انتقال کامل فایل‌ها از
+  Full backup استفاده شود.
+- یادآور فقط وقتی برنامه باز یا PWA در حال اجراست کار می‌کند؛ زمان‌بندی
+  پس‌زمینهٔ سیستم‌عامل پیاده نشده است.
+- تغییرات فاز ۱۲ هنوز commit نشده‌اند. در نوبت‌های بعدی، هر قطعه را
+  جداگانه commit می‌کنیم (بدون push).

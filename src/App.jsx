@@ -14,6 +14,7 @@ import { Button, cn } from './ui'
 import { DirectionProvider } from './components/ui/direction'
 import { Kbd, KbdGroup } from './components/ui/kbd'
 import Sidebar from './components/shell/Sidebar'
+import MobileNav from './components/shell/MobileNav'
 import CommandPalette from './components/shell/CommandPalette'
 import Modal from './components/Modal'
 import UpdateDialog from './components/UpdateDialog'
@@ -26,6 +27,8 @@ import Plan from './ielts/ui/Plan'
 import Progress from './ielts/ui/Progress'
 import Library from './ielts/ui/Library'
 import { searchAll, normText } from './lib/features'
+import { useOnlineStatus } from './lib/pwa'
+import { localDay, reminderConfig, reminderDue } from './lib/reminder'
 
 const VIEWS = {
   today: [SunriseIcon, Today],
@@ -51,7 +54,8 @@ const useNarrow = () => {
 }
 
 export default function App() {
-  const { S, up, tr, nf, setPageName, ttl, ready, confirmAsk, answerConfirm } = useApp()
+  const { S, up, tr, nf, setPageName, ttl, ready, confirmAsk, answerConfirm, notify } = useApp()
+  const online = useOnlineStatus()
   const [view, setView] = useState(() => (S.ui?.page && VIEWS[S.ui.page]) ? S.ui.page : 'today')
   const [focus, setFocus] = useState(null)
   const [help, setHelp] = useState(false)
@@ -70,6 +74,30 @@ export default function App() {
     const t = setTimeout(checkUpdate, 4000)
     return () => clearTimeout(t)
   }, [ready])
+  // Daily study reminder: once per day, at or after the chosen time, while the
+  // app is open. A system notification is used when the user allowed it, with
+  // an in-app toast as the fallback.
+  useEffect(() => {
+    if (!ready) return
+    const check = () => {
+      const reminder = reminderConfig(S.cfg.reminder)
+      if (!reminderDue(reminder, new Date())) return
+      const title = tr('reminderTitle')
+      const body = tr('reminderBody')
+      let shown = false
+      if (typeof Notification != 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body, icon: './icon-192.png', tag: 'focus-recall-daily' })
+          shown = true
+        } catch { shown = false }
+      }
+      if (!shown) notify(title, body)
+      up(s => { s.cfg.reminder = { ...reminderConfig(s.cfg.reminder), lastNotified: localDay(new Date()) } })
+    }
+    check()
+    const id = setInterval(check, 30000)
+    return () => clearInterval(id)
+  }, [ready, S.cfg.reminder])
   const [palette, setPalette] = useState(false), [q, setQ] = useState('')
   const goto = (v, _tab, intent = null) => {
     setFocus(intent)
@@ -129,12 +157,12 @@ export default function App() {
     <MotionConfig reducedMotion="user" transition={{ duration: .2, ease: [.22, 1, .36, 1] }}>
       <DirectionProvider dir={dir}>
         {chrome && <TitleBar />}
-        <div className={cn('flex h-screen flex-col overflow-hidden bg-background', chrome && 'pt-[38px]')}>
+        <div className={cn('flex h-dvh flex-col overflow-hidden bg-background', chrome && 'pt-[38px]')}>
           <div className="flex min-h-0 flex-1">
-            <Sidebar compact={narrow} pages={PAGES} label={label} view={view} goto={goto}
-              nf={nf} />
+            {!narrow && <Sidebar compact={false} pages={PAGES} label={label} view={view} goto={goto}
+              nf={nf} />}
             <main className="min-w-0 flex-1 overflow-y-auto">
-                <div className="mx-auto w-full max-w-[1080px] px-5 pb-24 pt-9 md:px-9 md:pt-11">
+                <div className="mx-auto w-full max-w-[1080px] px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-9 md:px-9 md:pt-11">
                   <div className="relative w-full" data-page-root>
                     <Swap key={view} className="w-full" still={vt()}>
                       <View goto={goto} focus={focus} clearFocus={clearFocus} onShortcuts={() => setHelp(true)} onCheckUpdate={checkUpdate} />
@@ -148,6 +176,14 @@ export default function App() {
           tr={tr} onRun={it => it.run()} />
         <UpdateDialog update={update} open={updateOpen} onOpenChange={setUpdateOpen}
           onLater={u => up(s => { s.cfg.skipUpd = u.version })} />
+        <MobileNav narrow={narrow} pages={PAGES} label={label} view={view} goto={goto} />
+        {!online && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4" role="status">
+            <span className="rounded-full border border-border/70 bg-[var(--surface)] px-4 py-2 text-[0.75rem] text-muted-foreground shadow-field backdrop-blur">
+              {tr('offlineBanner')}
+            </span>
+          </div>
+        )}
         <Modal open={!!confirmAsk} onOpenChange={o => !o && answerConfirm(false)} title={confirmAsk?.title || ''} description={confirmAsk?.body || ''}>
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => answerConfirm(false)} className="px-4">{tr('cancel')}</Button>

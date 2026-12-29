@@ -71,6 +71,12 @@ if (isTauri) {
       runTts: payload => invoke('speech_run_tts', payload),
       runAsr: payload => invoke('speech_run_asr', payload),
     },
+    // Folder-based sync: one snapshot file in a user-chosen folder.
+    sync: {
+      pickFolder: () => invoke('sync_pick_folder').catch(() => ''),
+      write: (folder, text) => invoke('sync_write', { folder, text }),
+      read: folder => invoke('sync_read', { folder }),
+    },
     // The countdown, once a second: Rust keeps the taskbar progress line in step, so it is
     // right even while the window is minimised.
     focusBar: s => { invoke('focus_bar', s).catch(() => {}) },

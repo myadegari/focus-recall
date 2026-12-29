@@ -168,6 +168,11 @@
 [data-slot=dialog-overlay][data-state=open] { animation: overlay-in .2s ease-out; }
 [data-slot=dialog-overlay][data-state=closed] { animation: overlay-out .14s ease-in; }
 
+/* PWA/phone ergonomics: no rubber-band surprise around the app shell and no
+   grey tap flash on buttons that already have their own pressed state. */
+html, body, #root { height: 100%; }
+body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+
 /* page swaps keep the calm: the old page fades into the paper, the new one rises */
 ::view-transition-group(page), ::view-transition-group(tab) { background: var(--background); animation-duration: .62s; }
 ::view-transition-old(page), ::view-transition-old(tab) { animation: vt-out .24s cubic-bezier(.4, 0, 1, 1) both; }

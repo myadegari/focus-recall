@@ -11,6 +11,7 @@ import { UploadIcon } from '../components/icons/upload'
 import { APP_VERSION, canUpdate } from '../lib/updater'
 import AISettings from '../ielts/ui/AISettings'
 import AudioSettings from '../ielts/ui/AudioSettings'
+import AppSettings from '../components/AppSettings'
 
 const Row = ({ children, className }) => <div className={cn('flex min-h-14 items-center gap-3 px-4 py-3', className)}>{children}</div>
 const Title = ({ children, sub }) => (
@@ -113,6 +114,7 @@ export default function Settings({ onShortcuts, onCheckUpdate }) {
         </section>
         <AISettings />
         <AudioSettings />
+        <AppSettings />
         <section>
           <p className={group}>{tr('grpStartup')}</p>
           <Card className="divide-y divide-border/60">
