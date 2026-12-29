@@ -9,7 +9,7 @@
 | **13A** | امنیت ۱: سیاست URL برای لینک‌ها و Endpoint هوش مصنوعی، بررسی CSP و Audit وابستگی‌ها | کامل و commit شد |
 | **13B** | امنیت ۲: رازها، API Key، مسیر فایل‌ها، مرز helperها، مرور Capabilities و سند تهدیدها | کامل و commit شد |
 | **13C** | قابلیت اطمینان و داده: Error Boundary، خطای ذخیره‌سازی، Backup/Restore، Migration و تغییرناپذیری | کامل و commit شد |
-| **13D** | عملکرد: Lazy-load صفحه‌ها/تب‌های سنگین، کاهش باندل اولیه، بررسی chunkها | برنامه‌ریزی‌شده |
+| **13D** | عملکرد: Lazy-load صفحه‌ها/تب‌های سنگین، کاهش باندل اولیه، بررسی chunkها | کامل و commit شد |
 | **13E** | دسترس‌پذیری: کیبورد، Screen Reader، فوکوس، RTL و کاهش حرکت | برنامه‌ریزی‌شده |
 | **13F** | پاک‌سازی و انتشار: کدهای منسوخ، مستندات، نسخه/CHANGELOG، Third-party notices، چک‌لیست انتشار | برنامه‌ریزی‌شده |
 | **13G** | اعتبارسنجی نهایی: همهٔ تست‌ها، Rust، PWA، build و جمع‌بندی | برنامه‌ریزی‌شده |
@@ -83,3 +83,29 @@
 - npm run lint: ۰ خطا
 - npm run typecheck: موفق
 - npm run build: موفق
+
+## 13D — عملکرد و باندل (کامل)
+
+- صفحه‌های اصلی (Today، Practice، Review، Plan، Progress، Library، Settings)
+  با React.lazy بارگذاری می‌شوند؛ هر صفحه chunk جداگانه دارد.
+- تب‌های سنگین Practice (TestRunner، WritingLab، SpeakingLab، RecallLab) نیز
+  lazy هستند.
+- کتابخانه‌های پایه در chunkهای پایدار جدا شدند: vendor-react، vendor-motion،
+  vendor-radix، vendor-ui و vendor-tauri.
+- PDF.js همچنان فقط هنگام باز کردن یک سند PDF بارگذاری می‌شود.
+
+### نتیجهٔ باندل
+- قبل: chunk اصلی ۱٬۰۳۳٫۴۶ kB (gzip ۳۲۷٫۹۲ kB)
+- بعد: chunk اصلی ۲۲۱٫۵۲ kB (gzip ۷۵٫۴۱ kB)
+- chunkهای پایه: react ۱۶۶٫۳۰ (gzip ۵۴٫۷۷)، motion ۱۱۴٫۶۴ (۳۷٫۸۶)،
+  radix ۸۹٫۲۳ (۲۹٫۱۹)، ui ۲۱٫۰۴ (۷٫۱۵)، tauri ۱۷٫۸۷ (۴٫۷۰)
+- جمع اولیهٔ JS بعد از lazy-loading حدود ۶۳۰٫۶۰ kB (gzip ۲۰۹٫۰۸) در مقابل
+  ۱٬۰۳۳٫۴۶ kB (gzip ۳۲۷٫۹۲) قبل؛ حدود ۳۹٪ کاهش در gzip.
+- PDF chunk (۵۵۸٫۱۳ kB) فقط در صورت باز کردن PDF دانلود می‌شود؛ حد هشدار
+  chunk روی ۶۵۰ تنظیم شد.
+
+### نتیجهٔ اعتبارسنجی 13D
+- npm test: ۴۱ فایل، ۲۲۶ تست موفق (تست‌های ناوبری، lazy pages را پوشش می‌دهند)
+- npm run lint: ۰ خطا
+- npm run typecheck: موفق
+- npm run build: موفق و بدون هشدار chunk

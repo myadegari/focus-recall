@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { Swap, swapContent, shown, vt } from './components/swap'
 import { ListChecksIcon } from './components/icons/list-checks'
@@ -20,13 +20,15 @@ import CommandPalette from './components/shell/CommandPalette'
 import Modal from './components/Modal'
 import UpdateDialog from './components/UpdateDialog'
 import { findUpdate } from './lib/updater'
-import Settings from './views/Settings'
-import Today from './ielts/ui/Today'
-import Practice from './ielts/ui/Practice'
-import Review from './ielts/ui/Review'
-import Plan from './ielts/ui/Plan'
-import Progress from './ielts/ui/Progress'
-import Library from './ielts/ui/Library'
+// Pages are split into their own chunks so the first window does not have to
+// download every lab, the PDF reader or the settings screens.
+const Settings = lazy(() => import('./views/Settings'))
+const Today = lazy(() => import('./ielts/ui/Today'))
+const Practice = lazy(() => import('./ielts/ui/Practice'))
+const Review = lazy(() => import('./ielts/ui/Review'))
+const Plan = lazy(() => import('./ielts/ui/Plan'))
+const Progress = lazy(() => import('./ielts/ui/Progress'))
+const Library = lazy(() => import('./ielts/ui/Library'))
 import { searchAll, normText } from './lib/features'
 import { useOnlineStatus } from './lib/pwa'
 import { localDay, reminderConfig, reminderDue } from './lib/reminder'
@@ -178,9 +180,11 @@ export default function App() {
                         </div>
                       )}
                     >
-                      <Swap key={view} className="w-full" still={vt()}>
-                        <View goto={goto} focus={focus} clearFocus={clearFocus} onShortcuts={() => setHelp(true)} onCheckUpdate={checkUpdate} />
-                      </Swap>
+                      <Suspense fallback={<div className="flex min-h-[40vh] items-center justify-center text-[0.8125rem] text-muted-foreground">{tr('loading')}</div>}>
+                        <Swap key={view} className="w-full" still={vt()}>
+                          <View goto={goto} focus={focus} clearFocus={clearFocus} onShortcuts={() => setHelp(true)} onCheckUpdate={checkUpdate} />
+                        </Swap>
+                      </Suspense>
                     </ErrorBoundary>
                   </div>
                 </div>

@@ -25,5 +25,24 @@ export default defineConfig({
   // output must stay out of the watcher: watching it locks `target/**` artifacts (EBUSY) and
   // takes the dev server down with it.
   server: { port: 5173, strictPort: true, headers: isolationHeaders, watch: { ignored: ['**/src-tauri/**'] } },
+  build: {
+    // PDF.js is intentionally lazy-loaded and is the only chunk above 500 kB.
+    chunkSizeWarningLimit: 650,
+    rollupOptions: {
+      output: {
+        // Keep long-lived libraries in stable chunks, separately from the app
+        // code and the lazily loaded pages.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('framer-motion')) return 'vendor-motion'
+          if (id.includes('radix-ui')) return 'vendor-radix'
+          if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) return 'vendor-react'
+          if (id.includes('@tauri-apps')) return 'vendor-tauri'
+          if (id.includes('/clsx/') || id.includes('tailwind-merge') || id.includes('class-variance-authority')) return 'vendor-ui'
+          return undefined
+        },
+      },
+    },
+  },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
 })

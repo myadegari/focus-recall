@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useApp } from '../../store'
 import { PageHeader, Card, Button, Badge, Tabs, TabsList, TabsTrigger } from '../../ui'
 import { ieltsRepository } from '../repository'
 import { normalizeEntity, newId } from '../model'
 import { loadSampleContent } from '../samples'
 import { importTestsFromJson, pickJsonText } from '../importExport'
-import TestRunner from './TestRunner'
-import WritingLab from './WritingLab'
-import SpeakingLab from './SpeakingLab'
-import RecallLab from './RecallLab'
+const TestRunner = lazy(() => import('./TestRunner'))
+const WritingLab = lazy(() => import('./WritingLab'))
+const SpeakingLab = lazy(() => import('./SpeakingLab'))
+const RecallLab = lazy(() => import('./RecallLab'))
 
 export default function Practice() {
   const { tr, nf, notify } = useApp()
@@ -98,9 +98,13 @@ export default function Practice() {
   }
 
   if (run) {
-    return <TestRunner test={run.test} attempt={run.attempt}
-      onExit={() => { setRun(null); load() }}
-      onFinished={() => { load() }} />
+    return (
+      <Suspense fallback={<Card className="p-6"><p className="text-[0.875rem] text-muted-foreground">{tr('loading')}</p></Card>}>
+        <TestRunner test={run.test} attempt={run.attempt}
+          onExit={() => { setRun(null); load() }}
+          onFinished={() => { load() }} />
+      </Suspense>
+    )
   }
 
   return (
@@ -116,9 +120,11 @@ export default function Practice() {
         </TabsList>
       </Tabs>
 
-      {tab === 'writing' && <WritingLab />}
-      {tab === 'speaking' && <SpeakingLab />}
-      {tab === 'recall' && <RecallLab />}
+      <Suspense fallback={<Card className="p-6"><p className="text-[0.875rem] text-muted-foreground">{tr('loading')}</p></Card>}>
+        {tab === 'writing' && <WritingLab />}
+        {tab === 'speaking' && <SpeakingLab />}
+        {tab === 'recall' && <RecallLab />}
+      </Suspense>
 
       {tab === 'tests' && inProgress.length > 0 && (
         <Card className="mb-4 p-5">
