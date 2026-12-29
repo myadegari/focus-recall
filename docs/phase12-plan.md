@@ -7,7 +7,7 @@
 | قطعه | دامنه | فایل‌های اصلی | وضعیت |
 | --- | --- | --- | --- |
 | **12A1** | هستهٔ PWA: manifest، آیکون‌ها، متاتگ‌ها، service worker و ثبت آن | `public/manifest.webmanifest`، `public/sw.js`، آیکون‌ها، `src/lib/pwa.js`، `index.html`، `main.jsx` | پیاده‌سازی و commit شد |
-| **12A2** | رابط PWA: دکمهٔ نصب/وضعیت نصب و بنر آفلاین | `AppSettings.jsx`، `App.jsx`، `src/lib/pwa.js` | پیاده‌سازی‌شده، در انتظار commit |
+| **12A2** | رابط PWA: دکمهٔ نصب/وضعیت نصب و بنر آفلاین | `AppSettings.jsx`، `App.jsx`، `src/lib/pwa.js`، `src/lib/pwa.test.js` | پیاده‌سازی و commit شد |
 | **12A3** | اعتبارسنجی PWA و build | `dist` و تست‌های مرتبط | در انتظار انجام نهایی |
 | **12B** | موبایل و ناوبری | `MobileNav.jsx`، تغییرات `App.jsx`، `h-dvh`، safe-area، CSS `body` | پیاده‌سازی‌شده |
 | **12C** | یادآور روزانه | `src/lib/reminder.js`، `AppSettings.jsx`، افکت یادآور در `App.jsx`، `reminder` در `cfg` | پیاده‌سازی‌شده |
@@ -17,7 +17,7 @@
 ## اعتبارسنجی هر قطعه
 
 - **12A1:** `npm run build` و وجود `manifest.webmanifest` / `sw.js` / آیکون‌ها در `dist`
-- **12A2:** نمایش دکمهٔ نصب در Settings و بنر آفلاین در وضعیت offline
+- **12A2:** تست‌های `pwa.test.jsx` (حالت standalone، رویدادهای آنلاین/آفلاین، نصب) و `phase12.test.jsx`؛ دکمهٔ نصب در Settings در نسخهٔ دسکتاپ پنهان است
 - **12A3:** تست نهایی PWA و ثبت خروجی build
 - **12B:** تست‌های `app.test.jsx` برای هفت صفحه و ناوبری
 - **12C:** `src/lib/reminder.test.js` و `src/phase12.test.jsx`

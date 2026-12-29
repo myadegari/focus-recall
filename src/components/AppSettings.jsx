@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../store'
 import { Card, Button, Input, Label, Switch } from '../ui'
-import { isStandalone, useInstallPrompt } from '../lib/pwa'
+import { isStandalone, isTauri, useInstallPrompt } from '../lib/pwa'
 import { reminderConfig, validReminderTime } from '../lib/reminder'
 
 export default function AppSettings() {
   const { S, up, tr, notify } = useApp()
   const cfg = reminderConfig(S.cfg.reminder)
   const { canInstall, promptInstall } = useInstallPrompt()
+  const desktop = isTauri()
   const [standalone, setStandalone] = useState(() => isStandalone())
   const [permission, setPermission] = useState(() => (typeof Notification != 'undefined' ? Notification.permission : 'unsupported'))
 
@@ -43,21 +44,23 @@ export default function AppSettings() {
 
   const permissionText = permission === 'granted' ? tr('reminderGranted')
     : permission === 'denied' ? tr('reminderDenied')
-      : permission === 'unsupported' ? tr('grpReminder') : tr('reminderDefault')
+      : permission === 'unsupported' ? tr('reminderUnsupported') : tr('reminderDefault')
 
   return (
     <section>
       <p className="mb-2 px-1 text-[0.6875rem] font-semibold tracking-[.07em] text-muted-foreground/80">{tr('grpApp')}</p>
       <Card className="divide-y divide-border/60">
-        <div className="flex min-h-14 items-center gap-3 px-4 py-3">
-          <span className="min-w-0 flex-1">
-            <span className="block text-[0.9375rem] font-medium leading-snug">{tr('installApp')}</span>
-            <span className="mt-0.5 block text-[0.75rem] leading-relaxed text-muted-foreground">
-              {standalone ? tr('installedApp') : canInstall ? tr('installHint') : tr('installUnavailable')}
+        {!desktop && (
+          <div className="flex min-h-14 items-center gap-3 px-4 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.9375rem] font-medium leading-snug">{tr('installApp')}</span>
+              <span className="mt-0.5 block text-[0.75rem] leading-relaxed text-muted-foreground">
+                {standalone ? tr('installedApp') : canInstall ? tr('installHint') : tr('installUnavailable')}
+              </span>
             </span>
-          </span>
-          {!standalone && canInstall && <Button size="sm" variant="outline" className="shrink-0" onClick={install}>{tr('installApp')}</Button>}
-        </div>
+            {!standalone && canInstall && <Button size="sm" variant="outline" className="shrink-0" onClick={install}>{tr('installApp')}</Button>}
+          </div>
+        )}
         <div className="flex min-h-14 items-center gap-3 px-4 py-3">
           <span className="min-w-0 flex-1">
             <span className="block text-[0.9375rem] font-medium leading-snug">{tr('reminderEnable')}</span>
